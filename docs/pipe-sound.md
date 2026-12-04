@@ -1,6 +1,7 @@
 # Pipe spec: `sound` analysis (the decoded samples)
 
-Status: implemented in `praatfan-open-pipe` (MIT) on 2026-12-03 for 0.1.18;
+Status: implemented in `praatfan-open-pipe` (MIT) on 2026-12-03 for 0.1.18
+(`sound`, then the top-level `gapless` key the same day);
 proposed to `praatfan-gpl-pipe` (GPL). Both engines implement this text
 independently. It describes requests and responses only; no implementation
 is shared.
@@ -24,6 +25,28 @@ without a decoder of their own.
 Every key is optional; unknown keys are errors, as for every analysis. The
 sound is the request's single channel (`channel` for multichannel files), the
 same samples every other analysis in the request sees.
+
+## 1a. Top-level `gapless` (decoding; affects every analysis)
+
+```json
+{"wav_path": "x.mp3", "channel": null, "gapless": false, "analyses": [...]}
+```
+
+| value | meaning |
+|---|---|
+| `true` | trim the MP3 encoder delay and padding (LAME/Xing header): the samples line up with the original audio, as libsndfile returns them |
+| `false` | keep them, as Praat does: an ffmpeg/LAME MP3 comes out 1105 samples late and 1152 samples longer than with `true` |
+| absent | the engine's default: `true` on the open engine, `false` on the GPL engine (each engine's pre-existing behaviour, so no existing result changes) |
+
+- It concerns MP3 only. Every other format decodes to the same samples
+  either way: Ogg Vorbis is always trimmed by its granule positions; WAV,
+  FLAC and SPHERE have nothing to trim.
+- It is a top-level request field, next to `channel`, because a request
+  decodes its file once and every analysis sees that audio. Inside an
+  analysis object it is an unknown key (an error).
+- The samples transport (already-decoded samples) refuses it, as it refuses
+  `wav_path` and `channel`.
+- `null` means absent; any other non-boolean is an error.
 
 ## 2. Result
 
