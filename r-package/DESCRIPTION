@@ -7,7 +7,8 @@ Description: R interface to praatfan, a clean-room reimplementation of
     Praat's core acoustic analysis algorithms. Computes pitch (F0),
     formants (Burg LPC), intensity, harmonicity (HNR), spectral moments
     and band energy, with values validated frame-by-frame against Praat,
-    and spectrograms with a plot method.
+    and spectrograms with a plot method. It also returns the decoded
+    samples, so R can read every format the engine reads.
     The Rust engine ships inside the package as WebAssembly and runs in R
     through 'V8', so nothing else needs installing; the native binary
     (praatfan-open-pipe, installed by pf_setup()) is an optional speed-up
@@ -26,7 +27,8 @@ Imports:
     utils,
     V8
 Suggests:
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    tuneR
 Config/testthat/edition: 3
 URL: https://github.com/ucpresearch/praatfan-core-clean
 BugReports: https://github.com/ucpresearch/praatfan-core-clean/issues
