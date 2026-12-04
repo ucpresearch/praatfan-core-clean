@@ -35,14 +35,17 @@
 //!   no filesystem). They are decoded exactly as from disk; `wav_path`, when
 //!   given, only names the file (format hint from its extension, error text).
 //! - `handle_request_samples` — decoded mono samples and their rate are handed
-//!   in. `wav_path` and `channel` describe a file and are refused.
+//!   in. `wav_path`, `channel` and `gapless` describe a file and are refused.
+//!
+//! `gapless` (top level, default `true`): `false` keeps an MP3's encoder delay
+//! and padding, as Praat does. No other format changes.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
 use crate::pitch::{FrameTiming, PitchMethod};
-use crate::sound::Sound;
+use crate::sound::{DecodeOptions, DecodedAudio, Sound};
 use crate::spectrum::Spectrum;
 
 // ── Request ──────────────────────────────────────────────────────────
@@ -56,6 +59,11 @@ pub struct PipeRequest {
     /// Channel to read from a multi-channel file (0-based). Omit for mono.
     #[serde(default)]
     pub channel: Option<usize>,
+    /// MP3 encoder delay and padding: `true` (default) trims them, `false`
+    /// keeps them, as Praat does. Every other format decodes the same either
+    /// way (Ogg Vorbis is always trimmed). See docs/pipe-sound.md.
+    #[serde(default)]
+    pub gapless: Option<bool>,
     pub analyses: Vec<serde_json::Value>,
 }
 
@@ -356,16 +364,38 @@ fn respond(input: &str, audio: Audio) -> String {
     }
 }
 
+/// Decode with the request's `gapless` choice and make the mono `Sound`.
+///
+/// `gapless: false` is about MP3 only (keep the encoder delay and padding,
+/// as Praat does). The decoder's own switch also leaves Ogg Vorbis padding
+/// in, so a lossy file that turns out not to be MP3 is decoded again with
+/// trimming; lossless files never are.
+fn decode_to_sound(
+    decode: impl Fn(&DecodeOptions) -> crate::Result<DecodedAudio>,
+    gapless: bool,
+    channel: Option<usize>,
+) -> crate::Result<Sound> {
+    let mut d = decode(&DecodeOptions::default().gapless(gapless))?;
+    if !gapless && d.lossy && d.codec != "mp3" {
+        d = decode(&DecodeOptions::default().gapless(true))?;
+    }
+    if channel.is_none() && d.channels != 1 {
+        return Err(crate::Error::NotMono(d.channels as u16));
+    }
+    Ok(Sound::new(ndarray::Array1::from_vec(d.samples), d.sample_rate as f64))
+}
+
 fn load_sound(req: &PipeRequest, audio: Audio) -> Result<Sound, String> {
+    let gapless = req.gapless.unwrap_or(true);
     match audio {
+        #[cfg(not(target_arch = "wasm32"))]
         Audio::File => {
             let path = req.wav_path.as_deref().ok_or("wav_path required")?;
-            match req.channel {
-                Some(ch) => Sound::from_file_channel(path, ch),
-                None => Sound::from_file(path),
-            }
-            .map_err(|e| format!("failed to load {}: {}", path, e))
+            decode_to_sound(|o| crate::decode_file_with(path, req.channel, o), gapless, req.channel)
+                .map_err(|e| format!("failed to load {}: {}", path, e))
         }
+        #[cfg(target_arch = "wasm32")]
+        Audio::File => Err("no filesystem on wasm32: use the bytes transport".to_string()),
         Audio::Bytes(bytes) => {
             let name = req.wav_path.as_deref().unwrap_or("<bytes>");
             let ext = req
@@ -373,13 +403,18 @@ fn load_sound(req: &PipeRequest, audio: Audio) -> Result<Sound, String> {
                 .as_deref()
                 .and_then(|p| std::path::Path::new(p).extension())
                 .and_then(|e| e.to_str());
-            Sound::from_bytes(bytes, ext, req.channel)
-                .map_err(|e| format!("failed to load {}: {}", name, e))
+            let bytes: std::sync::Arc<[u8]> = bytes.into();
+            decode_to_sound(
+                |o| crate::decode_bytes_with(bytes.clone(), ext, req.channel, o),
+                gapless,
+                req.channel,
+            )
+            .map_err(|e| format!("failed to load {}: {}", name, e))
         }
         Audio::Samples(samples, sample_rate) => {
-            if req.wav_path.is_some() || req.channel.is_some() {
-                return Err("wav_path and channel describe a file; the samples transport \
-                            takes decoded mono samples and refuses them"
+            if req.wav_path.is_some() || req.channel.is_some() || req.gapless.is_some() {
+                return Err("wav_path, channel and gapless describe a file; the samples \
+                            transport takes decoded mono samples and refuses them"
                     .to_string());
             }
             if !(sample_rate.is_finite() && sample_rate > 0.0) {
@@ -1183,5 +1218,58 @@ mod tests {
             let resp = request(&format!(r#"[{{"type": "sound", {}}}]"#, bad));
             assert_eq!(resp["ok"], false, "{}", bad);
         }
+    }
+
+    fn sound_of(path: &str, gapless: Option<bool>) -> (Vec<f64>, serde_json::Value) {
+        let g = gapless.map_or(String::new(), |g| format!(r#""gapless": {},"#, g));
+        let input = format!(r#"{{"wav_path": {:?}, {} "analyses": [{{"type": "sound"}}]}}"#, path, g);
+        let resp: serde_json::Value = serde_json::from_str(&handle_request(&input)).unwrap();
+        assert_eq!(resp["ok"], true, "{}", resp);
+        let b = b64_decode(resp["results"][0]["samples_b64"].as_str().unwrap());
+        (b.chunks(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect(), resp)
+    }
+
+    /// `gapless: false` keeps an MP3's encoder delay and padding (as Praat
+    /// does) and changes nothing else: Ogg Vorbis stays trimmed, WAV is
+    /// untouched, and both transports agree.
+    #[test]
+    fn gapless_false_keeps_the_mp3_delay_only() {
+        use crate::{decode_file_with, DecodeOptions};
+        let data = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/");
+        let mp3 = format!("{data}one_two_three_four_five.mp3");
+        let ogg = format!("{data}one_two_three_four_five.ogg");
+        let opts = |g: bool| DecodeOptions::default().gapless(g);
+
+        let (trimmed, resp) = sound_of(&mp3, None);
+        assert_eq!(sound_of(&mp3, Some(true)).0, trimmed);
+        assert_eq!(trimmed, decode_file_with(&mp3, None, &opts(true)).unwrap().samples);
+        let (kept, kresp) = sound_of(&mp3, Some(false));
+        assert_eq!(kept, decode_file_with(&mp3, None, &opts(false)).unwrap().samples);
+        assert_eq!(kept.len(), trimmed.len() + 1152);
+        assert_ne!(kresp["duration"], resp["duration"]);
+
+        let (ogg_on, _) = sound_of(&ogg, Some(true));
+        assert_eq!(sound_of(&ogg, Some(false)).0, ogg_on);
+        assert_ne!(ogg_on.len(), decode_file_with(&ogg, None, &opts(false)).unwrap().samples.len(),
+                   "the fixture must have Vorbis padding for this test to mean anything");
+
+        assert_eq!(sound_of(FIXTURE, Some(false)).0, sound_of(FIXTURE, None).0);
+
+        let bytes = std::fs::read(&mp3).unwrap();
+        let by_bytes: serde_json::Value = serde_json::from_str(&handle_request_bytes(
+            bytes,
+            &format!(r#"{{"wav_path": {:?}, "gapless": false, "analyses": [{{"type": "sound"}}]}}"#, mp3),
+        ))
+        .unwrap();
+        assert_eq!(by_bytes["results"][0]["samples_b64"], kresp["results"][0]["samples_b64"]);
+    }
+
+    #[test]
+    fn gapless_is_a_file_option() {
+        let resp: serde_json::Value = serde_json::from_str(&handle_request_samples(
+            vec![0.0; 100], 16000.0, r#"{"gapless": true, "analyses": []}"#)).unwrap();
+        assert_eq!(resp["ok"], false);
+        let resp = request(r#"[{"type": "sound", "gapless": false}]"#);
+        assert_eq!(resp["ok"], false, "gapless is top-level, not per analysis");
     }
 }
