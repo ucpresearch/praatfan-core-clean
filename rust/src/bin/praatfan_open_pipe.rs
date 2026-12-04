@@ -58,6 +58,15 @@ ANALYSES (defaults shown):
           n_times×n_freqs little-endian values, frame by frame; linear power).
         A plain STFT: the grid and values are not Praat-exact.
 
+    sound
+        dtype "f64le" | "f32le", start_time / end_time (optional: only the
+        samples whose centre time lies in [start_time, end_time])
+        → sample_rate, n_samples, first_sample (0-based index in the file),
+          x1 (centre time of that sample, s), dtype, samples_b64 (base64 of
+          n_samples little-endian values in [-1, 1]).
+        The decoded audio itself (after channel selection), so callers can
+        read any format the engine reads.
+
 RESPONSE:
     { "ok": true, "version": "...", "duration": ..., "sample_rate": ..., "results": [...],
       "warnings": [...] }               // only when there are any; also printed to stderr
