@@ -11,7 +11,8 @@ pf_harmonicity(
   min_pitch = 75,
   silence_threshold = 0.1,
   periods_per_window = NULL,
-  channel = NULL
+  channel = NULL,
+  gapless = NULL
 )
 }
 \arguments{
@@ -32,6 +33,8 @@ estimator is ill-conditioned and frames come back as \code{NA}.  1.0 is
 the cc default, not an ac value.}
 
 \item{channel}{0-based channel for multi-channel files.}
+
+\item{gapless}{MP3 decoding (see \code{\link{pf_analyze}}).}
 }
 \value{
 A data.frame with columns \code{file}, \code{time}, \code{hnr}

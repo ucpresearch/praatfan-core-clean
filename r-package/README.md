@@ -121,8 +121,10 @@ tuneR::writeWave(w, "clip.wav")
 pf_read_sound("audio.flac", start_time = 1, end_time = 1.5)  # part of a file
 ```
 
-The samples are exactly the ones the analyses use. MP3 decodes differently
-on the GPL engine, which keeps the encoder delay and padding, as Praat does.
+The samples are exactly the ones the analyses use. By default the open
+engines trim an MP3's encoder delay and padding and the GPL engine keeps
+them, as Praat does. Every function takes `gapless = TRUE` / `FALSE` to get
+the same decoding, and the same numbers, on every engine.
 
 ## Engines
 

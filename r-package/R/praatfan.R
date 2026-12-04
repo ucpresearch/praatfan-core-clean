@@ -55,11 +55,20 @@
 #'   Default \code{NULL} = the session engine (see \code{\link{pf_engine}}).
 #'   Both engines speak the same schema, so this is handy for side-by-side
 #'   comparisons.
+#' @param gapless  How to decode MP3 files: \code{TRUE} trims the encoder
+#'   delay and padding, so the samples line up with the original audio;
+#'   \code{FALSE} keeps them, as Praat does (an ffmpeg/LAME MP3 then starts
+#'   1105 samples late and is 1152 samples longer).  \code{NULL} (default)
+#'   uses the engine's default: trim on the open engines (\code{"open"},
+#'   \code{"wasm"}), keep on the GPL engines.  Pass \code{TRUE} or
+#'   \code{FALSE} to get the same samples on every engine.  Other formats
+#'   (WAV, FLAC, Ogg, SPHERE) decode the same either way.
 #' @return The parsed response: a list with \code{duration},
 #'   \code{sample_rate}, \code{version}, and \code{results} — one entry per
 #'   analysis, in request order, each a list of parallel vectors.
 #' @export
-pf_analyze <- function(wav, analyses, channel = NULL, engine = NULL) {
+pf_analyze <- function(wav, analyses, channel = NULL, engine = NULL,
+                       gapless = NULL) {
   eng <- .pf_runtime_engine(.pf_engine_of(engine))
   if (is.null(eng$wasm)) .pf_ensure_ready(eng)
   req <- list(
@@ -67,7 +76,21 @@ pf_analyze <- function(wav, analyses, channel = NULL, engine = NULL) {
     analyses = analyses
   )
   if (!is.null(channel)) req$channel <- channel
-  .pf_pipe_call(req, eng$name)
+  if (!is.null(gapless)) {
+    stopifnot(is.logical(gapless), length(gapless) == 1, !is.na(gapless))
+    req$gapless <- gapless
+  }
+  tryCatch(
+    .pf_pipe_call(req, eng$name),
+    error = function(e) {
+      msg <- conditionMessage(e)
+      if (!is.null(gapless) && grepl("unknown field `gapless`", msg, fixed = TRUE)) {
+        msg <- paste0(msg, "\nThis engine's installed version predates the ",
+                      "gapless option; update it with pf_setup(engine = \"",
+                      eng$name, "\", force = TRUE), or leave gapless = NULL.")
+      }
+      stop(msg, call. = FALSE)
+    })
 }
 
 # ---------------------------------------------------------------------------
@@ -89,6 +112,7 @@ pf_analyze <- function(wav, analyses, channel = NULL, engine = NULL) {
 #'   Optional tuning parameters (Boersma 1993).  \code{NULL} (default) uses
 #'   the engine defaults 0.45 / 0.03 / 0.01 / 0.35 / 0.14.
 #' @param channel       0-based channel for multi-channel files.
+#' @param gapless       MP3 decoding (see \code{\link{pf_analyze}}).
 #' @return A data.frame with columns \code{file}, \code{time}, \code{f0}
 #'   (Hz; \code{NA} for unvoiced frames), \code{strength}, \code{voiced}.
 #' @export
@@ -96,7 +120,7 @@ pf_pitch <- function(wav, method = c("ac", "cc"), time_step = 0,
                      pitch_floor = 75, pitch_ceiling = 600,
                      voicing_threshold = NULL, silence_threshold = NULL,
                      octave_cost = NULL, octave_jump_cost = NULL,
-                     voiced_unvoiced_cost = NULL, channel = NULL) {
+                     voiced_unvoiced_cost = NULL, channel = NULL, gapless = NULL) {
   method <- match.arg(method)
   spec <- list(
     type = paste0("pitch_", method),
@@ -110,7 +134,7 @@ pf_pitch <- function(wav, method = c("ac", "cc"), time_step = 0,
   spec$octave_jump_cost <- octave_jump_cost
   spec$voiced_unvoiced_cost <- voiced_unvoiced_cost
 
-  r <- pf_analyze(wav, list(spec), channel)$results[[1]]
+  r <- pf_analyze(wav, list(spec), channel, gapless = gapless)$results[[1]]
   f0 <- r$frequencies
   voiced <- f0 > 0
   f0[!voiced] <- NA_real_
@@ -133,13 +157,14 @@ pf_pitch <- function(wav, method = c("ac", "cc"), time_step = 0,
 #'   0.025; the effective window is twice this, per Praat).
 #' @param pre_emphasis_from Pre-emphasis onset frequency in Hz (default 50).
 #' @param channel          0-based channel for multi-channel files.
+#' @param gapless          MP3 decoding (see \code{\link{pf_analyze}}).
 #' @return A data.frame with columns \code{file}, \code{time},
 #'   \code{n_formants}, then \code{F1..Fk} and \code{B1..Bk} (Hz; \code{NA}
 #'   where a formant was not found).
 #' @export
 pf_formants <- function(wav, time_step = 0, max_num_formants = 5,
                         max_formant_hz = 5500, window_length = 0.025,
-                        pre_emphasis_from = 50, channel = NULL) {
+                        pre_emphasis_from = 50, channel = NULL, gapless = NULL) {
   spec <- list(
     type = "formant_burg",
     time_step = time_step,
@@ -148,7 +173,7 @@ pf_formants <- function(wav, time_step = 0, max_num_formants = 5,
     window_length = window_length,
     pre_emphasis_from = pre_emphasis_from
   )
-  r <- pf_analyze(wav, list(spec), channel)$results[[1]]
+  r <- pf_analyze(wav, list(spec), channel, gapless = gapless)$results[[1]]
 
   df <- data.frame(file = basename(wav), time = r$times,
                    n_formants = r$n_formants, stringsAsFactors = FALSE)
@@ -171,14 +196,15 @@ pf_formants <- function(wav, time_step = 0, max_num_formants = 5,
 #'   (default 100).
 #' @param time_step Frame step in seconds; 0 = auto (0.8/min_pitch).
 #' @param channel   0-based channel for multi-channel files.
+#' @param gapless   MP3 decoding (see \code{\link{pf_analyze}}).
 #' @return A data.frame with columns \code{file}, \code{time},
 #'   \code{intensity} (dB).
 #' @export
 pf_intensity <- function(wav, min_pitch = 100, time_step = 0,
-                         channel = NULL) {
+                         channel = NULL, gapless = NULL) {
   spec <- list(type = "intensity", min_pitch = min_pitch,
                time_step = time_step)
-  r <- pf_analyze(wav, list(spec), channel)$results[[1]]
+  r <- pf_analyze(wav, list(spec), channel, gapless = gapless)$results[[1]]
   data.frame(file = basename(wav), time = r$times, intensity = r$values,
              stringsAsFactors = FALSE)
 }
@@ -199,6 +225,7 @@ pf_intensity <- function(wav, min_pitch = 100, time_step = 0,
 #'   estimator is ill-conditioned and frames come back as \code{NA}.  1.0 is
 #'   the cc default, not an ac value.
 #' @param channel            0-based channel for multi-channel files.
+#' @param gapless            MP3 decoding (see \code{\link{pf_analyze}}).
 #' @return A data.frame with columns \code{file}, \code{time}, \code{hnr}
 #'   (dB).  Two kinds of "no reading" are distinguished and neither is a dB
 #'   value: \code{-200} means no periodicity was found (silence, DC,
@@ -209,7 +236,7 @@ pf_intensity <- function(wav, min_pitch = 100, time_step = 0,
 #' @export
 pf_harmonicity <- function(wav, method = c("ac", "cc"), time_step = 0.01,
                            min_pitch = 75, silence_threshold = 0.1,
-                           periods_per_window = NULL, channel = NULL) {
+                           periods_per_window = NULL, channel = NULL, gapless = NULL) {
   method <- match.arg(method)
   spec <- list(
     type = paste0("harmonicity_", method),
@@ -218,7 +245,7 @@ pf_harmonicity <- function(wav, method = c("ac", "cc"), time_step = 0.01,
     silence_threshold = silence_threshold
   )
   spec$periods_per_window <- periods_per_window
-  r <- pf_analyze(wav, list(spec), channel)$results[[1]]
+  r <- pf_analyze(wav, list(spec), channel, gapless = gapless)$results[[1]]
   data.frame(file = basename(wav), time = r$times, hnr = r$values,
              stringsAsFactors = FALSE)
 }
@@ -236,15 +263,16 @@ pf_harmonicity <- function(wav, method = c("ac", "cc"), time_step = 0.01,
 #' @param window_length Window length in seconds (default 0.025).
 #' @param power         Moment power parameter (default 2, as Praat).
 #' @param channel       0-based channel for multi-channel files.
+#' @param gapless       MP3 decoding (see \code{\link{pf_analyze}}).
 #' @return A data.frame with columns \code{file}, \code{time},
 #'   \code{center_of_gravity}, \code{standard_deviation} (Hz),
 #'   \code{skewness}, \code{kurtosis}.
 #' @export
 pf_spectral_moments <- function(wav, times, window_length = 0.025,
-                                power = 2, channel = NULL) {
+                                power = 2, channel = NULL, gapless = NULL) {
   spec <- list(type = "spectral_moments", times = I(as.numeric(times)),
                window_length = window_length, power = power)
-  r <- pf_analyze(wav, list(spec), channel)$results[[1]]
+  r <- pf_analyze(wav, list(spec), channel, gapless = gapless)$results[[1]]
   data.frame(file = basename(wav), time = r$times,
              center_of_gravity = r$center_of_gravity,
              standard_deviation = r$standard_deviation,
@@ -265,15 +293,16 @@ pf_spectral_moments <- function(wav, times, window_length = 0.025,
 #' @param f_max         Upper band edge in Hz; 0 (default) = Nyquist.
 #' @param window_length Window length in seconds (default 0.025).
 #' @param channel       0-based channel for multi-channel files.
+#' @param gapless       MP3 decoding (see \code{\link{pf_analyze}}).
 #' @return A data.frame with columns \code{file}, \code{time},
 #'   \code{energy} (Pa^2 s).
 #' @export
 pf_band_energy <- function(wav, times, f_min = 0, f_max = 0,
-                           window_length = 0.025, channel = NULL) {
+                           window_length = 0.025, channel = NULL, gapless = NULL) {
   spec <- list(type = "band_energy", times = I(as.numeric(times)),
                f_min = f_min, f_max = f_max,
                window_length = window_length)
-  r <- pf_analyze(wav, list(spec), channel)$results[[1]]
+  r <- pf_analyze(wav, list(spec), channel, gapless = gapless)$results[[1]]
   data.frame(file = basename(wav), time = r$times, energy = r$values,
              stringsAsFactors = FALSE)
 }

@@ -11,7 +11,8 @@ pf_read_sound(
   precision = c("double", "single"),
   as = c("list", "tuneR"),
   channel = NULL,
-  engine = NULL
+  engine = NULL,
+  gapless = NULL
 )
 }
 \arguments{
@@ -34,6 +35,8 @@ float \code{tuneR::Wave} (\code{pcm = FALSE}, \code{bit = 32}), which
 \item{channel}{0-based channel for multi-channel files.}
 
 \item{engine}{Engine for this call (see \code{\link{pf_engine}}).}
+
+\item{gapless}{MP3 decoding (see \code{\link{pf_analyze}}).}
 }
 \value{
 With \code{as = "list"}, an object of class \code{pf_sound}: a
@@ -58,11 +61,12 @@ decoded them: no rescaling, dithering or resampling.  With
 \code{precision = "double"} they are bit-identical to what every other
 \code{pf_*} function analyses.
 
-Engines decode MP3 differently: the open engines (\code{"open"},
-\code{"wasm"}) remove the encoder delay and padding (gapless), while the
-GPL engine keeps them, as Praat does.  So an MP3 file's samples, and
-its length, depend on the engine.  WAV, FLAC, Ogg and SPHERE decode to
-the same samples on every engine.
+Engines decode MP3 differently by default: the open engines
+(\code{"open"}, \code{"wasm"}) remove the encoder delay and padding,
+while the GPL engine keeps them, as Praat does.  Pass
+\code{gapless = TRUE} or \code{FALSE} to get the same samples, and
+length, on every engine (see \code{\link{pf_analyze}}).  WAV, FLAC, Ogg
+and SPHERE decode the same on every engine.
 }
 \examples{
 \dontrun{

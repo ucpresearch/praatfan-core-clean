@@ -10,7 +10,8 @@ pf_band_energy(
   f_min = 0,
   f_max = 0,
   window_length = 0.025,
-  channel = NULL
+  channel = NULL,
+  gapless = NULL
 )
 }
 \arguments{
@@ -25,6 +26,8 @@ pf_band_energy(
 \item{window_length}{Window length in seconds (default 0.025).}
 
 \item{channel}{0-based channel for multi-channel files.}
+
+\item{gapless}{MP3 decoding (see \code{\link{pf_analyze}}).}
 }
 \value{
 A data.frame with columns \code{file}, \code{time},

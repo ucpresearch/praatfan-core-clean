@@ -11,7 +11,8 @@ pf_formants(
   max_formant_hz = 5500,
   window_length = 0.025,
   pre_emphasis_from = 50,
-  channel = NULL
+  channel = NULL,
+  gapless = NULL
 )
 }
 \arguments{
@@ -30,6 +31,8 @@ for a typical male speaker).}
 \item{pre_emphasis_from}{Pre-emphasis onset frequency in Hz (default 50).}
 
 \item{channel}{0-based channel for multi-channel files.}
+
+\item{gapless}{MP3 decoding (see \code{\link{pf_analyze}}).}
 }
 \value{
 A data.frame with columns \code{file}, \code{time},

@@ -26,6 +26,7 @@
 #'   engine sends the values (single halves the transfer; the matrix in R is
 #'   double either way).
 #' @param channel        0-based channel for multi-channel files.
+#' @param gapless        MP3 decoding (see \code{\link{pf_analyze}}).
 #' @param engine         Engine for this call (see \code{\link{pf_engine}}).
 #' @return An object of class \code{pf_spectrogram}: a list with
 #'   \code{file}, \code{times} (frame centres, s), \code{freqs} (Hz),
@@ -45,7 +46,8 @@ pf_spectrogram <- function(wav, window_length = "wide", max_frequency = 5000,
                            window_shape = c("gaussian", "hanning"),
                            start_time = NULL, end_time = NULL,
                            precision = c("double", "single"),
-                           channel = NULL, engine = NULL) {
+                           channel = NULL, engine = NULL,
+                           gapless = NULL) {
   window_shape <- match.arg(window_shape)
   precision <- match.arg(precision)
   if (is.character(window_length)) {
@@ -60,7 +62,7 @@ pf_spectrogram <- function(wav, window_length = "wide", max_frequency = 5000,
   if (!is.null(start_time)) spec$start_time <- start_time
   if (!is.null(end_time)) spec$end_time <- end_time
   r <- tryCatch(
-    pf_analyze(wav, list(spec), channel, engine)$results[[1]],
+    pf_analyze(wav, list(spec), channel, engine, gapless)$results[[1]],
     error = function(e) {
       msg <- conditionMessage(e)
       if (grepl("unknown type \"spectrogram\"", msg, fixed = TRUE)) {

@@ -57,3 +57,19 @@ test_that("pf_read_sound picks a channel and builds a tuneR Wave", {
   expect_identical(w@samp.rate, 16000)
   expect_identical(w@left, l / 32768)
 })
+
+test_that("gapless = FALSE keeps the MP3 encoder delay; NULL is the engine default", {
+  skip_if(!is.null(praatfan:::.pf_wasm_unavailable()), "no WASM engine")
+  f <- test_path("one_two_three_four_five.mp3")
+  dflt <- pf_read_sound(f, engine = "wasm")
+  on <- pf_read_sound(f, engine = "wasm", gapless = TRUE)
+  off <- pf_read_sound(f, engine = "wasm", gapless = FALSE)
+  expect_identical(dflt$samples, on$samples)
+  expect_length(off$samples, length(on$samples) + 1152)
+  expect_identical(off$file_duration, length(off$samples) / off$sample_rate)
+  # the delay shifts every analysis, not just the samples
+  p_on <- pf_pitch(f, gapless = TRUE)
+  p_off <- pf_pitch(f, gapless = FALSE)
+  expect_false(identical(nrow(p_on), nrow(p_off)) && identical(p_on$f0, p_off$f0))
+  expect_error(pf_read_sound(f, engine = "wasm", gapless = NA))
+})

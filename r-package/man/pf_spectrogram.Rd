@@ -15,7 +15,8 @@ pf_spectrogram(
   end_time = NULL,
   precision = c("double", "single"),
   channel = NULL,
-  engine = NULL
+  engine = NULL,
+  gapless = NULL
 )
 }
 \arguments{
@@ -48,6 +49,8 @@ double either way).}
 \item{channel}{0-based channel for multi-channel files.}
 
 \item{engine}{Engine for this call (see \code{\link{pf_engine}}).}
+
+\item{gapless}{MP3 decoding (see \code{\link{pf_analyze}}).}
 }
 \value{
 An object of class \code{pf_spectrogram}: a list with
