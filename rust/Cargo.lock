@@ -720,7 +720,7 @@ dependencies = [
 
 [[package]]
 name = "praatfan_rust"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "approx",
  "console_error_panic_hook",
