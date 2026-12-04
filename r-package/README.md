@@ -108,6 +108,22 @@ grid matches Praat's at common settings, but the frequency grid and values
 are close to Praat's, not identical. Use the `"gpl"` engine when you need
 Praat's exact spectrogram.
 
+### Reading audio
+
+`pf_read_sound()` returns the samples the engine decodes, so R can read
+every format the engine reads (FLAC, MP3, Ogg, shorten SPHERE...), not only
+the ones tuneR reads:
+
+```r
+s <- pf_read_sound("speaker.sph")              # $samples, $sample_rate, ...
+w <- pf_read_sound("clip.mp3", as = "tuneR")   # a float tuneR::Wave
+tuneR::writeWave(w, "clip.wav")
+pf_read_sound("audio.flac", start_time = 1, end_time = 1.5)  # part of a file
+```
+
+The samples are exactly the ones the analyses use. MP3 decodes differently
+on the GPL engine, which keeps the encoder delay and padding, as Praat does.
+
 ## Engines
 
 Four interchangeable engines speak the same JSON schema; every analysis
