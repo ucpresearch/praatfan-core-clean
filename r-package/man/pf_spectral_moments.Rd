@@ -9,7 +9,8 @@ pf_spectral_moments(
   times,
   window_length = 0.025,
   power = 2,
-  channel = NULL
+  channel = NULL,
+  gapless = NULL
 )
 }
 \arguments{
@@ -22,6 +23,8 @@ pf_spectral_moments(
 \item{power}{Moment power parameter (default 2, as Praat).}
 
 \item{channel}{0-based channel for multi-channel files.}
+
+\item{gapless}{MP3 decoding (see \code{\link{pf_analyze}}).}
 }
 \value{
 A data.frame with columns \code{file}, \code{time},
