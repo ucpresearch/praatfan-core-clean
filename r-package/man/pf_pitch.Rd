@@ -15,7 +15,8 @@ pf_pitch(
   octave_cost = NULL,
   octave_jump_cost = NULL,
   voiced_unvoiced_cost = NULL,
-  channel = NULL
+  channel = NULL,
+  gapless = NULL
 )
 }
 \arguments{
@@ -35,6 +36,8 @@ pf_pitch(
 the engine defaults 0.45 / 0.03 / 0.01 / 0.35 / 0.14.}
 
 \item{channel}{0-based channel for multi-channel files.}
+
+\item{gapless}{MP3 decoding (see \code{\link{pf_analyze}}).}
 }
 \value{
 A data.frame with columns \code{file}, \code{time}, \code{f0}

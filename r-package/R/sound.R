@@ -11,11 +11,12 @@
 #' \code{precision = "double"} they are bit-identical to what every other
 #' \code{pf_*} function analyses.
 #'
-#' Engines decode MP3 differently: the open engines (\code{"open"},
-#' \code{"wasm"}) remove the encoder delay and padding (gapless), while the
-#' GPL engine keeps them, as Praat does.  So an MP3 file's samples, and
-#' its length, depend on the engine.  WAV, FLAC, Ogg and SPHERE decode to
-#' the same samples on every engine.
+#' Engines decode MP3 differently by default: the open engines
+#' (\code{"open"}, \code{"wasm"}) remove the encoder delay and padding,
+#' while the GPL engine keeps them, as Praat does.  Pass
+#' \code{gapless = TRUE} or \code{FALSE} to get the same samples, and
+#' length, on every engine (see \code{\link{pf_analyze}}).  WAV, FLAC, Ogg
+#' and SPHERE decode the same on every engine.
 #'
 #' @param wav        Path to an audio file.
 #' @param start_time,end_time Optional: return only the samples whose
@@ -30,6 +31,7 @@
 #'   \pkg{tuneR}.  To get 16-bit PCM instead, use
 #'   \code{tuneR::normalize(w, "16")}.
 #' @param channel    0-based channel for multi-channel files.
+#' @param gapless    MP3 decoding (see \code{\link{pf_analyze}}).
 #' @param engine     Engine for this call (see \code{\link{pf_engine}}).
 #' @return With \code{as = "list"}, an object of class \code{pf_sound}: a
 #'   list with \code{file}, \code{samples} (numeric vector),
@@ -51,7 +53,8 @@
 pf_read_sound <- function(wav, start_time = NULL, end_time = NULL,
                           precision = c("double", "single"),
                           as = c("list", "tuneR"),
-                          channel = NULL, engine = NULL) {
+                          channel = NULL, engine = NULL,
+                          gapless = NULL) {
   precision <- match.arg(precision)
   as <- match.arg(as)
   if (as == "tuneR" && !requireNamespace("tuneR", quietly = TRUE)) {
@@ -63,7 +66,7 @@ pf_read_sound <- function(wav, start_time = NULL, end_time = NULL,
   if (!is.null(start_time)) spec$start_time <- start_time
   if (!is.null(end_time)) spec$end_time <- end_time
   resp <- tryCatch(
-    pf_analyze(wav, list(spec), channel, engine),
+    pf_analyze(wav, list(spec), channel, engine, gapless),
     error = function(e) {
       msg <- conditionMessage(e)
       if (grepl("unknown type \"sound\"", msg, fixed = TRUE)) {

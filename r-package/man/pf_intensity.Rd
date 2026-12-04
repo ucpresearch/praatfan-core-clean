@@ -4,7 +4,13 @@
 \alias{pf_intensity}
 \title{Intensity contour.}
 \usage{
-pf_intensity(wav, min_pitch = 100, time_step = 0, channel = NULL)
+pf_intensity(
+  wav,
+  min_pitch = 100,
+  time_step = 0,
+  channel = NULL,
+  gapless = NULL
+)
 }
 \arguments{
 \item{wav}{Path to an audio file.}
@@ -15,6 +21,8 @@ pf_intensity(wav, min_pitch = 100, time_step = 0, channel = NULL)
 \item{time_step}{Frame step in seconds; 0 = auto (0.8/min_pitch).}
 
 \item{channel}{0-based channel for multi-channel files.}
+
+\item{gapless}{MP3 decoding (see \code{\link{pf_analyze}}).}
 }
 \value{
 A data.frame with columns \code{file}, \code{time},

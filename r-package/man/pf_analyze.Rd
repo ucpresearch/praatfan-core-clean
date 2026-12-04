@@ -4,7 +4,7 @@
 \alias{pf_analyze}
 \title{Run a batch of analyses against one audio file.}
 \usage{
-pf_analyze(wav, analyses, channel = NULL, engine = NULL)
+pf_analyze(wav, analyses, channel = NULL, engine = NULL, gapless = NULL)
 }
 \arguments{
 \item{wav}{Path to an audio file.}
@@ -26,6 +26,15 @@ Default \code{NULL} (file must be mono).}
 Default \code{NULL} = the session engine (see \code{\link{pf_engine}}).
 Both engines speak the same schema, so this is handy for side-by-side
 comparisons.}
+
+\item{gapless}{How to decode MP3 files: \code{TRUE} trims the encoder
+delay and padding, so the samples line up with the original audio;
+\code{FALSE} keeps them, as Praat does (an ffmpeg/LAME MP3 then starts
+1105 samples late and is 1152 samples longer).  \code{NULL} (default)
+uses the engine's default: trim on the open engines (\code{"open"},
+\code{"wasm"}), keep on the GPL engines.  Pass \code{TRUE} or
+\code{FALSE} to get the same samples on every engine.  Other formats
+(WAV, FLAC, Ogg, SPHERE) decode the same either way.}
 }
 \value{
 The parsed response: a list with \code{duration},
