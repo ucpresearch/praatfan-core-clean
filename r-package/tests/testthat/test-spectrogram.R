@@ -22,11 +22,11 @@ test_that("format = \"long\" holds the same grid and values as the matrix", {
   expect_identical(attr(d, "frequency_step"), sg$frequency_step)
   expect_identical(attr(d, "settings"), sg$settings)
 
-  # the same rows as as.data.frame(), in time-major order
-  df <- as.data.frame(sg)
-  df <- df[order(df$time, df$frequency), ]
-  rownames(df) <- NULL
-  expect_equal(as.data.frame(d), df, ignore_attr = TRUE)
+  # exactly as.data.frame() of the matrix result, plus class and attributes
+  expect_identical(structure(d, class = "data.frame", time_step = NULL,
+                             frequency_step = NULL, settings = NULL),
+                   as.data.frame(sg))
+  expect_identical(sg$file, f)
 
   out <- capture.output(print(d))
   expect_match(out[1], sprintf("%d frames x %d bins", nt, nf), fixed = TRUE)

@@ -12,11 +12,17 @@ pf_harmonicity(
   silence_threshold = 0.1,
   periods_per_window = NULL,
   channel = NULL,
-  gapless = NULL
+  gapless = NULL,
+  undefined = -200,
+  engine = NULL,
+  on_error = c("stop", "warn")
 )
 }
 \arguments{
-\item{wav}{Path to an audio file.}
+\item{wav}{Path to an audio file, a vector of paths (the
+results are stacked; see \code{on_error}), or a \code{pf_sound} from
+\code{\link{pf_read_sound}} (times stay those of the file it came
+from).}
 
 \item{method}{\code{"ac"} (default) or \code{"cc"}.}
 
@@ -32,19 +38,40 @@ For \code{method = "ac"} this must be at least 3.0; below that the
 estimator is ill-conditioned and frames come back as \code{NA}.  1.0 is
 the cc default, not an ac value.}
 
-\item{channel}{0-based channel for multi-channel files.}
+\item{channel}{Channel of a multi-channel file: \code{"left"},
+\code{"right"}, or a number counting from 0 (see
+\code{\link{pf_analyze}}).}
 
 \item{gapless}{MP3 decoding (see \code{\link{pf_analyze}}).}
+
+\item{undefined}{Value for frames where no periodicity was
+found (silence, DC, unvoiced): \code{-200} (default, as Praat) or
+\code{NA}, which keeps them out of means and interpolation.}
+
+\item{engine}{Engine for this call (see \code{\link{pf_engine}});
+\code{NULL} = the session engine.}
+
+\item{on_error}{With several files: \code{"stop"} (default) at the
+first failure, or \code{"warn"}: skip failing files, warn once, and
+list them in \code{attr(result, "errors")}.  A progress bar shows in
+interactive sessions (\code{options(praatfan.progress = FALSE)} hides
+it).}
 }
 \value{
-A data.frame with columns \code{file}, \code{time}, \code{hnr}
-(dB).  Two kinds of "no reading" are distinguished and neither is a dB
-value: \code{-200} means no periodicity was found (silence, DC,
-unvoiced), while \code{NA} (JSON \code{null}) means the correlation was
-not resolvable from 1 so no HNR could be derived.  Averaging the column
-directly will fold \code{-200} into the mean; drop both first, e.g.
-\code{subset(h, !is.na(hnr) & hnr > -200)}.
+A data.frame with one row per frame: \code{file}, \code{time},
+\code{hnr} (dB).  Two kinds of "no reading" are distinguished and
+neither is a dB value: \code{undefined} (default \code{-200}) means no
+periodicity was found, while \code{NA} means the correlation was not
+resolvable from 1, so no HNR could be derived.  With the default,
+averaging the column folds \code{-200} into the mean: pass
+\code{undefined = NA}, or drop those frames first.
 }
 \description{
 Equivalent to Praat's \emph{Sound: To Harmonicity (ac)} / \emph{(cc)}.
+}
+\examples{
+\dontrun{
+h <- pf_harmonicity("speaker.wav", undefined = NA)
+mean(h$hnr, na.rm = TRUE)
+}
 }

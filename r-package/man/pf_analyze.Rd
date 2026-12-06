@@ -7,7 +7,9 @@
 pf_analyze(wav, analyses, channel = NULL, engine = NULL, gapless = NULL)
 }
 \arguments{
-\item{wav}{Path to an audio file.}
+\item{wav}{Path to an audio file, or a \code{pf_sound} from
+\code{\link{pf_read_sound}} (its times then count from the start of
+the clip; the typed wrappers convert them back to the file's times).}
 
 \item{analyses}{A list of analysis specs, each a named list with a
 \code{type} field (\code{"pitch_ac"}, \code{"pitch_cc"},
@@ -18,8 +20,9 @@ parameters.  Omitted parameters take Praat's defaults; unknown
 parameter names are errors.  Vector-valued fields (e.g. \code{times}) should be wrapped in
 \code{I()} so length-1 vectors stay JSON arrays.}
 
-\item{channel}{0-based channel to read from a multi-channel file.
-Default \code{NULL} (file must be mono).}
+\item{channel}{Channel of a multi-channel file: \code{"left"},
+\code{"right"}, or a number counting from 0 (0 = left, 1 = right;
+Praat counts from 1).  Default \code{NULL}: the file must be mono.}
 
 \item{engine}{Engine for this call: \code{"open"}, \code{"wasm"},
 \code{"gpl"} or \code{"gpl_wasm"}.

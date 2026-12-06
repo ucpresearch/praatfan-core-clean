@@ -12,7 +12,7 @@
   col = grDevices::grey(seq(1, 0, length.out = 256)),
   xlab = "Time (s)",
   ylab = "Frequency (Hz)",
-  main = x$file,
+  main = basename(x$file),
   smooth = 1,
   useRaster = TRUE,
   ...

@@ -9,25 +9,48 @@ pf_intensity(
   min_pitch = 100,
   time_step = 0,
   channel = NULL,
-  gapless = NULL
+  gapless = NULL,
+  engine = NULL,
+  on_error = c("stop", "warn")
 )
 }
 \arguments{
-\item{wav}{Path to an audio file.}
+\item{wav}{Path to an audio file, a vector of paths (the
+results are stacked; see \code{on_error}), or a \code{pf_sound} from
+\code{\link{pf_read_sound}} (times stay those of the file it came
+from).}
 
 \item{min_pitch}{Minimum pitch in Hz; sets the analysis window length
 (default 100).}
 
 \item{time_step}{Frame step in seconds; 0 = auto (0.8/min_pitch).}
 
-\item{channel}{0-based channel for multi-channel files.}
+\item{channel}{Channel of a multi-channel file: \code{"left"},
+\code{"right"}, or a number counting from 0 (see
+\code{\link{pf_analyze}}).}
 
 \item{gapless}{MP3 decoding (see \code{\link{pf_analyze}}).}
+
+\item{engine}{Engine for this call (see \code{\link{pf_engine}});
+\code{NULL} = the session engine.}
+
+\item{on_error}{With several files: \code{"stop"} (default) at the
+first failure, or \code{"warn"}: skip failing files, warn once, and
+list them in \code{attr(result, "errors")}.  A progress bar shows in
+interactive sessions (\code{options(praatfan.progress = FALSE)} hides
+it).}
 }
 \value{
-A data.frame with columns \code{file}, \code{time},
-\code{intensity} (dB).
+A data.frame with one row per frame: \code{file}, \code{time},
+\code{intensity} (dB).  \code{NA} marks frames of digital silence
+(all-zero samples), whose intensity is minus infinity.
 }
 \description{
 Equivalent to Praat's \emph{Sound: To Intensity}.
+}
+\examples{
+\dontrun{
+it <- pf_intensity("speaker.wav")
+plot(it$time, it$intensity, type = "l")
+}
 }

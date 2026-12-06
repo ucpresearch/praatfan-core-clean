@@ -21,7 +21,9 @@ pf_spectrogram(
 )
 }
 \arguments{
-\item{wav}{Path to an audio file.}
+\item{wav}{Path to an audio file, or a \code{pf_sound} from
+\code{\link{pf_read_sound}} (times stay those of the file it came
+from).}
 
 \item{window_length}{Effective window length: \code{"wide"} (wide-band,
 0.005 s, the default; resolves formants), \code{"narrow"} (narrow-band,
@@ -47,7 +49,8 @@ give about 125,000 values per second of audio.}
 engine sends the values (single halves the transfer; the matrix in R is
 double either way).}
 
-\item{channel}{0-based channel for multi-channel files.}
+\item{channel}{Channel of a multi-channel file: \code{"left"},
+\code{"right"}, or a number counting from 0.}
 
 \item{engine}{Engine for this call (see \code{\link{pf_engine}}).}
 
@@ -60,7 +63,7 @@ ggplot2.}
 \value{
 With \code{format = "matrix"}, an object of class
 \code{pf_spectrogram}: a list with
-\code{file}, \code{times} (frame centres, s), \code{freqs} (Hz),
+\code{file} (the path as given), \code{times} (frame centres, s), \code{freqs} (Hz),
 \code{power} (a \code{length(times)} x \code{length(freqs)} matrix of
 linear power), \code{time_step}, \code{frequency_step} (as used) and
 \code{settings}.  It has \code{plot()}, \code{print()} and
@@ -69,7 +72,8 @@ linear power), \code{time_step}, \code{frequency_step} (as used) and
 With \code{format = "long"}, a data.frame (class
 \code{pf_spectrogram_df}) with columns \code{file}, \code{time} (s),
 \code{frequency} (Hz) and \code{power} (linear), ordered by time,
-then frequency.  The rest of the result is kept in attributes:
+then frequency: the same as \code{as.data.frame()} of the matrix
+result.  The rest of the result is kept in attributes:
 \code{time_step}, \code{frequency_step} and \code{settings}.
 Row subsets keep them; selecting columns, \code{rbind()} and many
 dplyr verbs do not, so read them first if you need them.  Its

@@ -52,8 +52,10 @@ or a `"gpl"` binary and `"gpl_wasm"` bundle of different versions.
 ## Use
 
 Every function takes an audio file (WAV, FLAC, MP3, OGG/Vorbis, NIST SPHERE
-incl. shorten; not AIFF) and returns a tidy data.frame. Mono only; pass `channel` to
-pick one channel of a multi-channel file.
+incl. shorten; not AIFF) and returns a tidy data.frame whose `file` column
+holds the path as you passed it. Mono only; pass `channel = "left"` or
+`"right"` (or a number counting from 0, unlike Praat's 1) to pick one
+channel of a multi-channel file.
 
 ```r
 p <- pf_pitch("audio.wav")                    # time, f0 (NA = unvoiced), strength, voiced
@@ -61,6 +63,7 @@ f <- pf_formants("audio.wav",                 # time, n_formants, F1..F5, B1..B5
                  max_formant_hz = 5000)
 i <- pf_intensity("audio.wav")                # time, intensity (dB)
 h <- pf_harmonicity("audio.wav")              # time, hnr (dB; -200 = no periodicity, NA = undefined)
+h <- pf_harmonicity("audio.wav", undefined = NA)  # NA for both, for means
 
 # Praat-parity spectral scalars at chosen times
 m <- pf_spectral_moments("audio.wav", times = c(0.10, 0.15, 0.20))
@@ -84,6 +87,88 @@ res <- pf_analyze("audio.wav", list(
 
 (Wrap vector fields like `times` in `I()` so length-1 vectors stay JSON
 arrays.)
+
+#### What NA means
+
+| Column | `NA` means |
+|--------|------------|
+| `f0` | unvoiced frame (`voiced` is `FALSE`) |
+| `F1`..`Fk`, `B1`..`Bk` | the frame has fewer formants than that |
+| `intensity` | digital silence (minus infinity dB) |
+| `hnr` | correlation too close to 1 to give a value; `-200` (or `undefined`) means no periodicity |
+| point measures | the time was `NA` or outside the sound (with a warning) |
+
+Pitch `strength` is a correlation (near 0-1) on voiced frames; on unvoiced
+frames it is the unvoiced candidate's strength, which can exceed 1.
+
+### Measuring at times and over intervals
+
+Each measure has its own frame grid, so read tracks at the times you need
+with `pf_at()` rather than merging on `time`, and summarize them over
+intervals with `pf_summarize()`. A table of intervals, e.g. from a
+TextGrid, needs no other glue:
+
+```r
+iv <- read.csv("vowels.csv")                   # file, start, end, label, ...
+fm <- pf_formants(unique(iv$file), max_formant_hz = 5000)
+pf_summarize(fm, iv)                           # mean F1..F5 per interval
+pf_summarize(pf_pitch(unique(iv$file)), iv, median)
+
+iv$time <- (iv$start + iv$end) / 2
+pf_at(fm, iv)                                  # F1..F5 at each midpoint
+```
+
+`pf_at()` interpolates linearly between frames and gives `NA` rather than
+bridging an unvoiced frame or a missing formant (`method = "nearest"` is
+the alternative). The `file` values must match the track's, i.e. the paths
+as you passed them.
+
+### Many files
+
+Every analysis function takes a vector of paths and stacks the results,
+with a progress bar in interactive sessions
+(`options(praatfan.progress = FALSE)` hides it). With
+`on_error = "warn"`, a file that fails is skipped and listed in
+`attr(result, "errors")` instead of stopping the run:
+
+```r
+files <- list.files("corpus", "\\.wav$", full.names = TRUE, recursive = TRUE)
+fm <- pf_formants(files, on_error = "warn")
+attr(fm, "errors")                             # file, error
+```
+
+Each call is independent, so corpora parallelise per file, e.g.
+`parallel::mclapply(files, pf_formants, mc.cores = 8)` on Linux and macOS,
+then `do.call(rbind, ...)`.
+
+### Clips
+
+The analysis functions also take a `pf_sound` from `pf_read_sound()`, and
+report times in the original file's time:
+
+```r
+s <- pf_read_sound("long.flac", start_time = 60, end_time = 75)
+pf_pitch(s)                                    # times between 60 and 75 s
+```
+
+### Coming from Praat
+
+| Praat | praatfan |
+|-------|----------|
+| Sound: To Pitch (ac) / (cc) | `pf_pitch(method = "ac" / "cc")` |
+| Sound: To Formant (burg) | `pf_formants()` (whole numbers of formants only, for now) |
+| Sound: To Intensity | `pf_intensity()` |
+| Sound: To Harmonicity (ac) / (cc) | `pf_harmonicity(method = "ac" / "cc")` |
+| Sound: To Spectrogram | `pf_spectrogram()` |
+| Spectrum: Get centre of gravity, standard deviation, skewness, kurtosis | `pf_spectral_moments(times = )` |
+| Spectrum: Get band energy | `pf_band_energy(times = )` |
+| Pitch / Formant / ...: Get value at time | `pf_at()` |
+| Get mean (over a time range) | `pf_summarize()` |
+| Read from file, Extract part | `pf_read_sound(start_time = , end_time = )` |
+| Save as WAV file | `pf_write_sound()` |
+
+Channels count from 0 here (Praat's channel 1 is `channel = 0`, or
+`"left"`).
 
 ### Spectrograms
 
@@ -109,7 +194,7 @@ ggplot(d, aes(time, frequency, fill = db)) +
                       limits = c(top - 50, top), oob = scales::squish)
 ```
 
-`as.data.frame(sg)` gives the same rows from a matrix result.
+`as.data.frame(sg)` gives the same data.frame from a matrix result.
 
 `sg$power` is a frames × bins matrix of linear power; `sg$times` and
 `sg$freqs` give the grid. Parameters follow Praat's *To Spectrogram*
@@ -177,11 +262,15 @@ pf_engine("gpl")             # use it for the rest of the session
 pf_engine()                  # query the current engine
 
 # Or per call, e.g. to compare engines side by side:
-a <- pf_analyze("audio.wav", list(list(type = "formant_burg")), engine = "open")
-b <- pf_analyze("audio.wav", list(list(type = "formant_burg")), engine = "gpl")
+a <- pf_formants("audio.wav", engine = "open")
+b <- pf_formants("audio.wav", engine = "gpl")
 ```
 
-Selection precedence: `pf_engine(...)` / `pf_analyze(engine = ...)` >
+A GPL engine is installed only by `pf_setup()`; selecting one that is not
+installed is an error, never a download.
+
+Selection precedence: the `engine =` argument of any function >
+`pf_engine(...)` >
 `PRAATFAN_ENGINE` environment variable > `"open"` if its binary is available,
 else `"wasm"`. `options(praatfan.pipe)`, then `PRAATFAN_PIPE` (an explicit
 binary path) always win for the native engines and make the open binary
