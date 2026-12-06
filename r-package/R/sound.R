@@ -30,11 +30,12 @@
 #'   \code{tuneR::writeWave()} saves as a 32-bit float WAV.  This needs
 #'   \pkg{tuneR}.  To get 16-bit PCM instead, use
 #'   \code{tuneR::normalize(w, "16")}.
-#' @param channel    0-based channel for multi-channel files.
+#' @param channel    Channel of a multi-channel file: \code{"left"},
+#'   \code{"right"}, or a number counting from 0.
 #' @param gapless    MP3 decoding (see \code{\link{pf_analyze}}).
 #' @param engine     Engine for this call (see \code{\link{pf_engine}}).
 #' @return With \code{as = "list"}, an object of class \code{pf_sound}: a
-#'   list with \code{file}, \code{samples} (numeric vector),
+#'   list with \code{file} (the path as given), \code{samples} (numeric vector),
 #'   \code{sample_rate} (Hz), \code{start_time} (the start of the first
 #'   returned sample, s; 0 for the whole file), \code{first_sample}
 #'   (1-based index of that sample in the file), \code{duration} (s, of the
@@ -93,7 +94,7 @@ pf_read_sound <- function(wav, start_time = NULL, end_time = NULL,
     return(tuneR::Wave(left = samples, samp.rate = sr, bit = 32, pcm = FALSE))
   }
   structure(list(
-    file = basename(wav),
+    file = wav,
     samples = samples,
     sample_rate = sr,
     start_time = r$first_sample / sr,

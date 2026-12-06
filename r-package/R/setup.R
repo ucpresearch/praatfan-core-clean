@@ -756,6 +756,11 @@ pf_uninstall <- function(sources = TRUE) {
 #' @keywords internal
 .pf_ensure_ready <- function(eng = .pf_engine_of()) {
   if (.pf_is_ready(eng)) return(invisible(TRUE))
+  if (startsWith(eng$name, "gpl")) {
+    # GPL-licensed: installed only when asked for, never as a side effect
+    stop("The GPL engine is not installed. Install it once with ",
+         "pf_setup(engine = \"", eng$name, "\").", call. = FALSE)
+  }
   if (isFALSE(getOption("praatfan.auto_setup", TRUE))) {
     stop(eng$bin, " not installed. Run pf_setup(engine = \"", eng$name,
          "\") first.", call. = FALSE)

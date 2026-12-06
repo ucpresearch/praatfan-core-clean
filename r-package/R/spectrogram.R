@@ -7,7 +7,9 @@
 #' aims for Praat's exact values.  Always read the grid from the result
 #' (\code{times}, \code{freqs}); it depends on the engine and the settings.
 #'
-#' @param wav            Path to an audio file.
+#' @param wav            Path to an audio file, or a \code{pf_sound} from
+#'   \code{\link{pf_read_sound}} (times stay those of the file it came
+#'   from).
 #' @param window_length  Effective window length: \code{"wide"} (wide-band,
 #'   0.005 s, the default; resolves formants), \code{"narrow"} (narrow-band,
 #'   0.025 s; resolves harmonics), or a number of seconds.
@@ -25,7 +27,8 @@
 #' @param precision      \code{"double"} (default) or \code{"single"}: how the
 #'   engine sends the values (single halves the transfer; the matrix in R is
 #'   double either way).
-#' @param channel        0-based channel for multi-channel files.
+#' @param channel        Channel of a multi-channel file: \code{"left"},
+#'   \code{"right"}, or a number counting from 0.
 #' @param gapless        MP3 decoding (see \code{\link{pf_analyze}}).
 #' @param engine         Engine for this call (see \code{\link{pf_engine}}).
 #' @param format         \code{"matrix"} (default) or \code{"long"}: a
@@ -33,7 +36,7 @@
 #'   ggplot2.
 #' @return With \code{format = "matrix"}, an object of class
 #'   \code{pf_spectrogram}: a list with
-#'   \code{file}, \code{times} (frame centres, s), \code{freqs} (Hz),
+#'   \code{file} (the path as given), \code{times} (frame centres, s), \code{freqs} (Hz),
 #'   \code{power} (a \code{length(times)} x \code{length(freqs)} matrix of
 #'   linear power), \code{time_step}, \code{frequency_step} (as used) and
 #'   \code{settings}.  It has \code{plot()}, \code{print()} and
@@ -42,7 +45,8 @@
 #'   With \code{format = "long"}, a data.frame (class
 #'   \code{pf_spectrogram_df}) with columns \code{file}, \code{time} (s),
 #'   \code{frequency} (Hz) and \code{power} (linear), ordered by time,
-#'   then frequency.  The rest of the result is kept in attributes:
+#'   then frequency: the same as \code{as.data.frame()} of the matrix
+#'   result.  The rest of the result is kept in attributes:
 #'   \code{time_step}, \code{frequency_step} and \code{settings}.
 #'   Row subsets keep them; selecting columns, \code{rbind()} and many
 #'   dplyr verbs do not, so read them first if you need them.  Its
@@ -82,10 +86,12 @@ pf_spectrogram <- function(wav, window_length = "wide", max_frequency = 5000,
                max_frequency = max_frequency, time_step = time_step,
                frequency_step = frequency_step, window_shape = window_shape,
                dtype = if (precision == "single") "f32le" else "f64le")
-  if (!is.null(start_time)) spec$start_time <- start_time
-  if (!is.null(end_time)) spec$end_time <- end_time
+  inp <- .pf_input(wav, channel)
+  if (inp$temp) on.exit(unlink(inp$path))
+  if (!is.null(start_time)) spec$start_time <- start_time - inp$offset
+  if (!is.null(end_time)) spec$end_time <- end_time - inp$offset
   r <- tryCatch(
-    pf_analyze(wav, list(spec), channel, engine, gapless)$results[[1]],
+    pf_analyze(inp$path, list(spec), channel, engine, gapless)$results[[1]],
     error = function(e) {
       msg <- conditionMessage(e)
       if (grepl("unknown type \"spectrogram\"", msg, fixed = TRUE)) {
@@ -97,7 +103,7 @@ pf_spectrogram <- function(wav, window_length = "wide", max_frequency = 5000,
       stop(msg, call. = FALSE)
     })
 
-  times <- as.numeric(unlist(r$times))
+  times <- as.numeric(unlist(r$times)) + inp$offset
   freqs <- as.numeric(unlist(r$freqs))
   nt <- length(times)
   nf <- length(freqs)
@@ -111,20 +117,8 @@ pf_spectrogram <- function(wav, window_length = "wide", max_frequency = 5000,
   settings <- list(window_length = window_length,
                    max_frequency = max_frequency,
                    window_shape = window_shape)
-  if (format == "long") {
-    # values are time-major already: frame by frame, bins within a frame
-    d <- data.frame(file = rep(basename(wav), nt * nf),
-                    time = rep(times, each = nf),
-                    frequency = rep(freqs, times = nt),
-                    power = values, stringsAsFactors = FALSE)
-    attr(d, "time_step") <- r$time_step
-    attr(d, "frequency_step") <- r$frequency_step
-    attr(d, "settings") <- settings
-    class(d) <- c("pf_spectrogram_df", "data.frame")
-    return(d)
-  }
-  structure(list(
-    file = basename(wav),
+  sg <- structure(list(
+    file = inp$file,
     times = times,
     freqs = freqs,
     # time-major on the wire: frame by frame, so each row is one frame
@@ -133,6 +127,13 @@ pf_spectrogram <- function(wav, window_length = "wide", max_frequency = 5000,
     frequency_step = r$frequency_step,
     settings = settings
   ), class = "pf_spectrogram")
+  if (format == "matrix") return(sg)
+  d <- as.data.frame(sg)
+  attr(d, "time_step") <- sg$time_step
+  attr(d, "frequency_step") <- sg$frequency_step
+  attr(d, "settings") <- sg$settings
+  class(d) <- c("pf_spectrogram_df", "data.frame")
+  d
 }
 
 #' @export
@@ -176,13 +177,16 @@ print.pf_spectrogram_df <- function(x, n = 10, ...) {
 #' @param row.names,optional Ignored.
 #' @param ... Ignored.
 #' @return A data.frame with \code{file}, \code{time}, \code{frequency} and
-#'   \code{power} (linear) — for ggplot2's \code{geom_raster()} and the like.
+#'   \code{power} (linear), ordered by time, then frequency — for
+#'   ggplot2's \code{geom_raster()} and the like.
 #' @export
 as.data.frame.pf_spectrogram <- function(x, row.names = NULL, optional = FALSE, ...) {
-  data.frame(file = rep(x$file, length(x$power)),
-             time = rep(x$times, times = length(x$freqs)),
-             frequency = rep(x$freqs, each = length(x$times)),
-             power = as.vector(x$power),
+  nt <- length(x$times)
+  nf <- length(x$freqs)
+  data.frame(file = rep(x$file, nt * nf),
+             time = rep(x$times, each = nf),
+             frequency = rep(x$freqs, times = nt),
+             power = as.vector(t(x$power)),
              stringsAsFactors = FALSE)
 }
 
@@ -214,7 +218,7 @@ plot.pf_spectrogram <- function(x, dynamic_range = 50, pre_emphasis = 6,
                                 max_db = NULL,
                                 col = grDevices::grey(seq(1, 0, length.out = 256)),
                                 xlab = "Time (s)", ylab = "Frequency (Hz)",
-                                main = x$file, smooth = 1, useRaster = TRUE, ...) {
+                                main = basename(x$file), smooth = 1, useRaster = TRUE, ...) {
   if (length(x$times) < 2 || length(x$freqs) < 2) {
     stop("praatfan: nothing to plot (", length(x$times), " frames)", call. = FALSE)
   }

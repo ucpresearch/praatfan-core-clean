@@ -15,7 +15,8 @@
 }
 \value{
 A data.frame with \code{file}, \code{time}, \code{frequency} and
-\code{power} (linear) — for ggplot2's \code{geom_raster()} and the like.
+\code{power} (linear), ordered by time, then frequency — for
+ggplot2's \code{geom_raster()} and the like.
 }
 \description{
 Long-format data frame: one row per frame and frequency bin.

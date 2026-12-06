@@ -11,13 +11,22 @@ pf_band_energy(
   f_max = 0,
   window_length = 0.025,
   channel = NULL,
-  gapless = NULL
+  gapless = NULL,
+  engine = NULL,
+  on_error = c("stop", "warn")
 )
 }
 \arguments{
-\item{wav}{Path to an audio file.}
+\item{wav}{Path to an audio file, a vector of paths (the
+results are stacked; see \code{on_error}), or a \code{pf_sound} from
+\code{\link{pf_read_sound}} (times stay those of the file it came
+from).}
 
-\item{times}{Numeric vector of measurement times in seconds.}
+\item{times}{Numeric vector of measurement times in seconds (in
+the file's time).  With several files, the same times are measured in
+each; for different times per file see \code{\link{pf_at}}'s example.
+\code{NA} gives an \code{NA} row; a time outside the sound gives
+\code{NA} values and a warning.}
 
 \item{f_min}{Lower band edge in Hz (default 0).}
 
@@ -25,16 +34,32 @@ pf_band_energy(
 
 \item{window_length}{Window length in seconds (default 0.025).}
 
-\item{channel}{0-based channel for multi-channel files.}
+\item{channel}{Channel of a multi-channel file: \code{"left"},
+\code{"right"}, or a number counting from 0 (see
+\code{\link{pf_analyze}}).}
 
 \item{gapless}{MP3 decoding (see \code{\link{pf_analyze}}).}
+
+\item{engine}{Engine for this call (see \code{\link{pf_engine}});
+\code{NULL} = the session engine.}
+
+\item{on_error}{With several files: \code{"stop"} (default) at the
+first failure, or \code{"warn"}: skip failing files, warn once, and
+list them in \code{attr(result, "errors")}.  A progress bar shows in
+interactive sessions (\code{options(praatfan.progress = FALSE)} hides
+it).}
 }
 \value{
-A data.frame with columns \code{file}, \code{time},
+A data.frame with one row per time: \code{file}, \code{time},
 \code{energy} (Pa^2 s).
 }
 \description{
 Windows the signal around each time point (clamped at the signal edges)
 and integrates spectral energy over \code{[f_min, f_max]} — equivalent
 to Praat's \emph{Spectrum: Get band energy} on an extracted slice.
+}
+\examples{
+\dontrun{
+pf_band_energy("speaker.wav", times = c(0.5, 1), f_min = 2000, f_max = 8000)
+}
 }

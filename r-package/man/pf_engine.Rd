@@ -35,5 +35,8 @@ on PATH.
 The GPL engine also comes as WebAssembly (\code{"gpl_wasm"}, downloaded
 by \code{pf_setup(engine = "gpl_wasm")}).  Choosing \code{"gpl"} uses
 the GPL binary when it is installed and otherwise the GPL WASM build when
-that is, so \code{"gpl"} works with either.
+that is, so \code{"gpl"} works with either.  A GPL engine is installed
+only by \code{\link{pf_setup}}: using one that is not installed is an
+error, not a download.  Every analysis function also takes
+\code{engine =} for a single call.
 }

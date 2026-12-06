@@ -12,11 +12,16 @@ pf_formants(
   window_length = 0.025,
   pre_emphasis_from = 50,
   channel = NULL,
-  gapless = NULL
+  gapless = NULL,
+  engine = NULL,
+  on_error = c("stop", "warn")
 )
 }
 \arguments{
-\item{wav}{Path to an audio file.}
+\item{wav}{Path to an audio file, a vector of paths (the
+results are stacked; see \code{on_error}), or a \code{pf_sound} from
+\code{\link{pf_read_sound}} (times stay those of the file it came
+from).}
 
 \item{time_step}{Frame step in seconds; 0 = auto (a quarter of the window).}
 
@@ -30,15 +35,32 @@ for a typical male speaker).}
 
 \item{pre_emphasis_from}{Pre-emphasis onset frequency in Hz (default 50).}
 
-\item{channel}{0-based channel for multi-channel files.}
+\item{channel}{Channel of a multi-channel file: \code{"left"},
+\code{"right"}, or a number counting from 0 (see
+\code{\link{pf_analyze}}).}
 
 \item{gapless}{MP3 decoding (see \code{\link{pf_analyze}}).}
+
+\item{engine}{Engine for this call (see \code{\link{pf_engine}});
+\code{NULL} = the session engine.}
+
+\item{on_error}{With several files: \code{"stop"} (default) at the
+first failure, or \code{"warn"}: skip failing files, warn once, and
+list them in \code{attr(result, "errors")}.  A progress bar shows in
+interactive sessions (\code{options(praatfan.progress = FALSE)} hides
+it).}
 }
 \value{
-A data.frame with columns \code{file}, \code{time},
+A data.frame with one row per frame: \code{file}, \code{time},
 \code{n_formants}, then \code{F1..Fk} and \code{B1..Bk} (Hz; \code{NA}
-where a formant was not found).
+where the frame has fewer formants than that).
 }
 \description{
 Equivalent to Praat's \emph{Sound: To Formant (burg)}.
+}
+\examples{
+\dontrun{
+fm <- pf_formants("speaker.wav", max_formant_hz = 5000)
+plot(fm$time, fm$F1, ylim = c(0, 3000)); points(fm$time, fm$F2)
+}
 }

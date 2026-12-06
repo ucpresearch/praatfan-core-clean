@@ -16,11 +16,16 @@ pf_pitch(
   octave_jump_cost = NULL,
   voiced_unvoiced_cost = NULL,
   channel = NULL,
-  gapless = NULL
+  gapless = NULL,
+  engine = NULL,
+  on_error = c("stop", "warn")
 )
 }
 \arguments{
-\item{wav}{Path to an audio file.}
+\item{wav}{Path to an audio file, a vector of paths (the
+results are stacked; see \code{on_error}), or a \code{pf_sound} from
+\code{\link{pf_read_sound}} (times stay those of the file it came
+from).}
 
 \item{method}{\code{"ac"} (autocorrelation, default) or \code{"cc"}
 (cross-correlation).}
@@ -35,14 +40,40 @@ pf_pitch(
 \item{voicing_threshold, silence_threshold, octave_cost, octave_jump_cost, voiced_unvoiced_cost}{Optional tuning parameters (Boersma 1993).  \code{NULL} (default) uses
 the engine defaults 0.45 / 0.03 / 0.01 / 0.35 / 0.14.}
 
-\item{channel}{0-based channel for multi-channel files.}
+\item{channel}{Channel of a multi-channel file: \code{"left"},
+\code{"right"}, or a number counting from 0 (see
+\code{\link{pf_analyze}}).}
 
 \item{gapless}{MP3 decoding (see \code{\link{pf_analyze}}).}
+
+\item{engine}{Engine for this call (see \code{\link{pf_engine}});
+\code{NULL} = the session engine.}
+
+\item{on_error}{With several files: \code{"stop"} (default) at the
+first failure, or \code{"warn"}: skip failing files, warn once, and
+list them in \code{attr(result, "errors")}.  A progress bar shows in
+interactive sessions (\code{options(praatfan.progress = FALSE)} hides
+it).}
 }
 \value{
-A data.frame with columns \code{file}, \code{time}, \code{f0}
-(Hz; \code{NA} for unvoiced frames), \code{strength}, \code{voiced}.
+A data.frame with one row per frame: \code{file} (the path as
+given), \code{time} (s, frame centre), \code{f0} (Hz; \code{NA} for
+unvoiced frames), \code{strength} and \code{voiced}.  For voiced frames
+\code{strength} is the normalised autocorrelation (or cross-correlation)
+of the chosen candidate, near 0 to 1; for unvoiced frames it is the
+strength of the unvoiced candidate (Boersma 1993), which is the voicing
+threshold plus a silence term and can exceed 1.  Compare strengths of
+voiced frames only.
 }
 \description{
 Equivalent to Praat's \emph{Sound: To Pitch (ac)} / \emph{(cc)}.
+}
+\examples{
+\dontrun{
+p <- pf_pitch("speaker.wav")
+mean(p$f0, na.rm = TRUE)
+p <- pf_pitch("speaker.wav", pitch_floor = 100, pitch_ceiling = 500)
+all <- pf_pitch(list.files("corpus", "\\\\.wav$", full.names = TRUE),
+                on_error = "warn")
+}
 }
