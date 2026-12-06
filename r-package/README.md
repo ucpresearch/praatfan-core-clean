@@ -117,9 +117,14 @@ the ones tuneR reads:
 ```r
 s <- pf_read_sound("speaker.sph")              # $samples, $sample_rate, ...
 w <- pf_read_sound("clip.mp3", as = "tuneR")   # a float tuneR::Wave
-tuneR::writeWave(w, "clip.wav")
 pf_read_sound("audio.flac", start_time = 1, end_time = 1.5)  # part of a file
+pf_write_sound(s, "speaker.wav")                     # 32-bit float WAV
+pf_write_sound(s, "speaker16.wav", format = "pcm16") # or float64, pcm24
 ```
+
+`pf_write_sound()` writes mono WAV in plain R, from a `pf_sound`, a mono
+`tuneR::Wave` or a numeric vector with `sample_rate =`. Float formats keep
+the samples exactly; PCM rounds, and warns if it has to clip.
 
 The samples are exactly the ones the analyses use. By default the open
 engines trim an MP3's encoder delay and padding and the GPL engine keeps
