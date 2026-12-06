@@ -73,3 +73,63 @@ test_that("gapless = FALSE keeps the MP3 encoder delay; NULL is the engine defau
   expect_false(identical(nrow(p_on), nrow(p_off)) && identical(p_on$f0, p_off$f0))
   expect_error(pf_read_sound(f, engine = "wasm", gapless = NA))
 })
+
+test_that("pf_write_sound round-trips through the engine in every format", {
+  skip_if(!is.null(praatfan:::.pf_wasm_unavailable()), "no WASM engine")
+  set.seed(2)
+  x <- c(runif(997, -0.9, 0.9), -1, 0, 0.5)
+  f <- tempfile(fileext = ".wav")
+  on.exit(unlink(f))
+  back <- function(format) {
+    pf_write_sound(x, f, format = format, sample_rate = 22050, overwrite = TRUE)
+    s <- pf_read_sound(f, engine = "wasm")
+    expect_identical(s$sample_rate, 22050)
+    s$samples
+  }
+  expect_identical(back("float64"), x)
+  expect_identical(back("float32"),
+                   readBin(writeBin(x, raw(), size = 4), "double", length(x), size = 4))
+  expect_identical(back("pcm16"), round(x * 32768) / 32768)
+  expect_identical(back("pcm24"), round(x * 2^23) / 2^23)
+
+  # a pf_sound carries its rate; 16-bit samples survive pcm16 unchanged
+  s16 <- pf_read_sound(f, engine = "wasm")
+  g <- tempfile(fileext = ".wav")
+  on.exit(unlink(g), add = TRUE)
+  pf_write_sound(s16, g, format = "pcm24")
+  expect_identical(pf_read_sound(g, engine = "wasm")$samples, s16$samples)
+})
+
+test_that("pf_write_sound writes what tuneR reads, and takes a Wave", {
+  skip_if_not_installed("tuneR")
+  x <- sin(2 * pi * 440 * (0:799) / 8000) / 2
+  f <- tempfile(fileext = ".wav")
+  on.exit(unlink(f))
+  pf_write_sound(x, f, format = "float32", sample_rate = 8000)
+  w <- tuneR::readWave(f)
+  expect_false(w@pcm)
+  expect_equal(w@bit, 32)
+  expect_equal(w@left, x, tolerance = 1e-7)
+  pf_write_sound(x, f, format = "pcm16", sample_rate = 8000, overwrite = TRUE)
+  w <- tuneR::readWave(f)
+  expect_identical(w@left, as.integer(round(x * 32768)))
+
+  pf_write_sound(w, f, format = "pcm16", overwrite = TRUE)
+  expect_identical(tuneR::readWave(f)@left, w@left)
+  st <- tuneR::Wave(left = 1:10, right = 1:10, samp.rate = 8000, bit = 16)
+  expect_error(pf_write_sound(st, f, overwrite = TRUE), "mono")
+})
+
+test_that("pf_write_sound checks its input", {
+  f <- tempfile(fileext = ".wav")
+  on.exit(unlink(f))
+  expect_error(pf_write_sound(c(0, 0.1), f), "sample_rate is required")
+  expect_error(pf_write_sound(c(0, NA), f, sample_rate = 8000), "NA")
+  expect_error(pf_write_sound(c(0, 0.1), f, sample_rate = 8000.5), "whole-number")
+  expect_warning(pf_write_sound(c(0, 1, -1.5), f, format = "pcm16",
+                                sample_rate = 8000), "clipped 2 of 3")
+  expect_error(pf_write_sound(0, f, sample_rate = 8000), "exists")
+  s <- structure(list(samples = 0, sample_rate = 16000), class = "pf_sound")
+  expect_error(pf_write_sound(s, f, sample_rate = 8000, overwrite = TRUE),
+               "16000 Hz")
+})
