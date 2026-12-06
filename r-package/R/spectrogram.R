@@ -28,17 +28,39 @@
 #' @param channel        0-based channel for multi-channel files.
 #' @param gapless        MP3 decoding (see \code{\link{pf_analyze}}).
 #' @param engine         Engine for this call (see \code{\link{pf_engine}}).
-#' @return An object of class \code{pf_spectrogram}: a list with
+#' @param format         \code{"matrix"} (default) or \code{"long"}: a
+#'   data.frame with one row per frame and frequency bin, ready for
+#'   ggplot2.
+#' @return With \code{format = "matrix"}, an object of class
+#'   \code{pf_spectrogram}: a list with
 #'   \code{file}, \code{times} (frame centres, s), \code{freqs} (Hz),
 #'   \code{power} (a \code{length(times)} x \code{length(freqs)} matrix of
 #'   linear power), \code{time_step}, \code{frequency_step} (as used) and
 #'   \code{settings}.  It has \code{plot()}, \code{print()} and
 #'   \code{as.data.frame()} methods.
+#'
+#'   With \code{format = "long"}, a data.frame (class
+#'   \code{pf_spectrogram_df}) with columns \code{file}, \code{time} (s),
+#'   \code{frequency} (Hz) and \code{power} (linear), ordered by time,
+#'   then frequency.  The rest of the result is kept in attributes:
+#'   \code{time_step}, \code{frequency_step} and \code{settings}.
+#'   Row subsets keep them; selecting columns, \code{rbind()} and many
+#'   dplyr verbs do not, so read them first if you need them.  Its
+#'   \code{print()} shows the grid of the rows it has and the first rows.
 #' @examples
 #' \dontrun{
 #' sg <- pf_spectrogram("audio.wav")
 #' plot(sg)
 #' plot(pf_spectrogram("audio.wav", "narrow", max_frequency = 3000))
+#'
+#' library(ggplot2)
+#' d <- pf_spectrogram("audio.wav", format = "long")
+#' d$db <- 10 * log10(d$power)
+#' top <- max(d$db)
+#' ggplot(d, aes(time, frequency, fill = db)) +
+#'   geom_raster() +
+#'   scale_fill_gradient(low = "white", high = "black", name = "dB",
+#'                       limits = c(top - 50, top), oob = scales::squish)
 #' }
 #' @export
 pf_spectrogram <- function(wav, window_length = "wide", max_frequency = 5000,
@@ -47,9 +69,10 @@ pf_spectrogram <- function(wav, window_length = "wide", max_frequency = 5000,
                            start_time = NULL, end_time = NULL,
                            precision = c("double", "single"),
                            channel = NULL, engine = NULL,
-                           gapless = NULL) {
+                           gapless = NULL, format = c("matrix", "long")) {
   window_shape <- match.arg(window_shape)
   precision <- match.arg(precision)
+  format <- match.arg(format)
   if (is.character(window_length)) {
     window_length <- switch(match.arg(window_length, c("wide", "narrow")),
                             wide = 0.005, narrow = 0.025)
@@ -85,6 +108,21 @@ pf_spectrogram <- function(wav, window_length = "wide", max_frequency = 5000,
          " bytes for ", nt, " x ", nf, " ", r$dtype, ")", call. = FALSE)
   }
   values <- readBin(raw, "double", n = nt * nf, size = size, endian = "little")
+  settings <- list(window_length = window_length,
+                   max_frequency = max_frequency,
+                   window_shape = window_shape)
+  if (format == "long") {
+    # values are time-major already: frame by frame, bins within a frame
+    d <- data.frame(file = rep(basename(wav), nt * nf),
+                    time = rep(times, each = nf),
+                    frequency = rep(freqs, times = nt),
+                    power = values, stringsAsFactors = FALSE)
+    attr(d, "time_step") <- r$time_step
+    attr(d, "frequency_step") <- r$frequency_step
+    attr(d, "settings") <- settings
+    class(d) <- c("pf_spectrogram_df", "data.frame")
+    return(d)
+  }
   structure(list(
     file = basename(wav),
     times = times,
@@ -93,9 +131,7 @@ pf_spectrogram <- function(wav, window_length = "wide", max_frequency = 5000,
     power = matrix(values, nrow = nt, ncol = nf, byrow = TRUE),
     time_step = r$time_step,
     frequency_step = r$frequency_step,
-    settings = list(window_length = window_length,
-                    max_frequency = max_frequency,
-                    window_shape = window_shape)
+    settings = settings
   ), class = "pf_spectrogram")
 }
 
@@ -109,6 +145,28 @@ print.pf_spectrogram <- function(x, ...) {
               span(x$times, "s"), x$time_step, span(x$freqs, "Hz"),
               x$frequency_step, x$settings$window_shape,
               x$settings$window_length))
+  invisible(x)
+}
+
+#' @export
+print.pf_spectrogram_df <- function(x, n = 10, ...) {
+  st <- attr(x, "settings")
+  if (is.null(st) || !all(c("time", "frequency", "power") %in% names(x))) {
+    # subset or reshaped: the grid summary no longer applies
+    return(print(structure(x, class = "data.frame"), ...))
+  }
+  span <- function(v, unit) {
+    if (length(v)) sprintf("%.4g-%.4g %s", min(v), max(v), unit) else "empty"
+  }
+  nt <- length(unique(x$time))
+  nf <- length(unique(x$frequency))
+  files <- unique(x$file)
+  cat(sprintf("<pf_spectrogram, long> %s: %d rows = %d frames x %d bins, %s (step %.4g s), %s (step %.4g Hz), %s window %.4g s\n",
+              paste(files, collapse = ", "), nrow(x), nt, nf,
+              span(x$time, "s"), attr(x, "time_step"), span(x$frequency, "Hz"),
+              attr(x, "frequency_step"), st$window_shape, st$window_length))
+  print(structure(utils::head(x, n), class = "data.frame"), ...)
+  if (nrow(x) > n) cat(sprintf("# ... %d more rows\n", nrow(x) - n))
   invisible(x)
 }
 

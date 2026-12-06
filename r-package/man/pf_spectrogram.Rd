@@ -16,7 +16,8 @@ pf_spectrogram(
   precision = c("double", "single"),
   channel = NULL,
   engine = NULL,
-  gapless = NULL
+  gapless = NULL,
+  format = c("matrix", "long")
 )
 }
 \arguments{
@@ -51,14 +52,28 @@ double either way).}
 \item{engine}{Engine for this call (see \code{\link{pf_engine}}).}
 
 \item{gapless}{MP3 decoding (see \code{\link{pf_analyze}}).}
+
+\item{format}{\code{"matrix"} (default) or \code{"long"}: a
+data.frame with one row per frame and frequency bin, ready for
+ggplot2.}
 }
 \value{
-An object of class \code{pf_spectrogram}: a list with
+With \code{format = "matrix"}, an object of class
+\code{pf_spectrogram}: a list with
 \code{file}, \code{times} (frame centres, s), \code{freqs} (Hz),
 \code{power} (a \code{length(times)} x \code{length(freqs)} matrix of
 linear power), \code{time_step}, \code{frequency_step} (as used) and
 \code{settings}.  It has \code{plot()}, \code{print()} and
 \code{as.data.frame()} methods.
+
+With \code{format = "long"}, a data.frame (class
+\code{pf_spectrogram_df}) with columns \code{file}, \code{time} (s),
+\code{frequency} (Hz) and \code{power} (linear), ordered by time,
+then frequency.  The rest of the result is kept in attributes:
+\code{time_step}, \code{frequency_step} and \code{settings}.
+Row subsets keep them; selecting columns, \code{rbind()} and many
+dplyr verbs do not, so read them first if you need them.  Its
+\code{print()} shows the grid of the rows it has and the first rows.
 }
 \description{
 A short-time Fourier transform of the file, with the parameters of
@@ -73,5 +88,14 @@ aims for Praat's exact values.  Always read the grid from the result
 sg <- pf_spectrogram("audio.wav")
 plot(sg)
 plot(pf_spectrogram("audio.wav", "narrow", max_frequency = 3000))
+
+library(ggplot2)
+d <- pf_spectrogram("audio.wav", format = "long")
+d$db <- 10 * log10(d$power)
+top <- max(d$db)
+ggplot(d, aes(time, frequency, fill = db)) +
+  geom_raster() +
+  scale_fill_gradient(low = "white", high = "black", name = "dB",
+                      limits = c(top - 50, top), oob = scales::squish)
 }
 }

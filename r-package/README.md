@@ -93,8 +93,23 @@ plot(sg)                                       # grey scale, 50 dB range, +6 dB/
 plot(pf_spectrogram("audio.wav", "narrow",     # narrow-band (0.025 s): harmonics
                     max_frequency = 3000))
 pf_spectrogram("audio.wav", window_length = 0.01)  # or any window in seconds
-d <- as.data.frame(sg)                         # time, frequency, power: for ggplot2
 ```
+
+For ggplot2, ask for the long format: one row per frame and bin, with the
+step sizes and settings kept as attributes.
+
+```r
+library(ggplot2)
+d <- pf_spectrogram("audio.wav", format = "long")  # file, time, frequency, power
+d$db <- 10 * log10(d$power)
+top <- max(d$db)
+ggplot(d, aes(time, frequency, fill = db)) +
+  geom_raster() +
+  scale_fill_gradient(low = "white", high = "black", name = "dB",
+                      limits = c(top - 50, top), oob = scales::squish)
+```
+
+`as.data.frame(sg)` gives the same rows from a matrix result.
 
 `sg$power` is a frames × bins matrix of linear power; `sg$times` and
 `sg$freqs` give the grid. Parameters follow Praat's *To Spectrogram*
