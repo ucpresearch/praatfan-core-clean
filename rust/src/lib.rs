@@ -115,7 +115,8 @@ pub use formant::{sound_to_formant_burg, sound_to_formant_burg_poles, Formant, F
 pub use harmonicity::{
     ac_periods_per_window_is_ill_conditioned, sound_to_harmonicity_ac,
     sound_to_harmonicity_ac_referenced, sound_to_harmonicity_cc,
-    sound_to_harmonicity_cc_referenced, Harmonicity, AC_MIN_PERIODS_PER_WINDOW, UNDEFINED_HNR,
+    sound_to_harmonicity_cc_referenced, sound_to_harmonicity_compat, Harmonicity,
+    AC_MIN_PERIODS_PER_WINDOW, UNDEFINED_HNR,
 };
 
 /// Intensity analysis types and functions.
@@ -123,7 +124,10 @@ pub use harmonicity::{
 /// - `Intensity`: Result of intensity analysis
 /// - `Interpolation`: Method for interpolating between frames
 /// - `sound_to_intensity`: Compute intensity contour
-pub use intensity::{sound_to_intensity, sound_to_intensity_with, Intensity, Interpolation};
+pub use intensity::{
+    sound_to_intensity, sound_to_intensity_compat, sound_to_intensity_with, Intensity,
+    Interpolation, PRAAT_INTENSITY_BETA,
+};
 
 /// Pitch (F0) analysis types and functions.
 ///

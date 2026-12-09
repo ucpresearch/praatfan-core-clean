@@ -737,6 +737,170 @@ fn find_autocorrelation_peaks(
     (candidates, max_raw)
 }
 
+// ---------------------------------------------------------------------------
+// compat = "praat" helpers. Boersma (1993) eq. 22 and step 3.11 (Brent's
+// maximization, Press et al.), plus black-box findings against Praat 6.1.38
+// (2026-12-08, scripts/compat/): candidates are recruited from lag 2 up,
+// kept only above VoicingThreshold / 2, ranked with the octave bonus, and
+// those above the ceiling never reach the path finder. Same arithmetic as
+// the Python `_sinc_eq22`, `_brent_max` and `_praat_candidates`.
+
+/// Depth of the eq. 22 interpolation of the correlation in compat mode.
+pub const PRAAT_SINC_DEPTH: usize = 70;
+
+fn sinc_pi(x: f64) -> f64 {
+    if x == 0.0 {
+        1.0
+    } else {
+        let px = std::f64::consts::PI * x;
+        libm::sin(px) / px
+    }
+}
+
+/// r at fractional lag `x` by Boersma (1993) eq. 22: a sinc over `depth`
+/// points on each side, Hanning-tapered with phi_l + N (left) and
+/// phi_r + N (right). `mirror` (AC, r even): negative lags mirrored.
+/// Without it (CC, a forward correlation) the depth shrinks to the distance
+/// from lag 0 and from the end of r, on both sides.
+fn sinc_eq22(r: &[f64], x: f64, depth: usize, mirror: bool) -> f64 {
+    let i0 = libm::floor(x) as isize;
+    let mut depth = depth as isize;
+    if !mirror {
+        depth = depth.min(i0).min(r.len() as isize - 2 - i0).max(1);
+    }
+    let phl = x - i0 as f64;
+    let last = r.len() as isize - 1;
+    let mut sum = 0.0;
+    for i in (i0 - depth + 1)..=(i0 + depth) {
+        let v = r[i.abs().min(last) as usize];
+        let phi = x - i as f64;
+        let den = if i <= i0 { phl + depth as f64 } else { (1.0 - phl) + depth as f64 };
+        sum += v * sinc_pi(phi)
+            * (0.5 + 0.5 * libm::cos(std::f64::consts::PI * phi.abs() / den));
+    }
+    sum
+}
+
+/// Maximize `f` on [a, b] by Brent's method (golden section plus parabolic
+/// steps; Press et al., Numerical Recipes, `brent`). Returns (x, f(x)).
+fn brent_max<F: Fn(f64) -> f64>(f: F, mut a: f64, mut b: f64) -> (f64, f64) {
+    const GOLDEN: f64 = 0.3819660112501051;
+    const TOL: f64 = 1e-10;
+    let mut x = a + GOLDEN * (b - a);
+    let (mut w, mut v) = (x, x);
+    let mut fx = -f(x);
+    let (mut fw, mut fv) = (fx, fx);
+    let (mut d, mut e) = (0.0f64, 0.0f64);
+    for _ in 0..100 {
+        let xm = 0.5 * (a + b);
+        let tol1 = TOL * x.abs() + 1e-12;
+        let tol2 = 2.0 * tol1;
+        if (x - xm).abs() <= tol2 - 0.5 * (b - a) {
+            break;
+        }
+        if e.abs() > tol1 {
+            let r = (x - w) * (fx - fv);
+            let mut q = (x - v) * (fx - fw);
+            let mut p = (x - v) * q - (x - w) * r;
+            q = 2.0 * (q - r);
+            if q > 0.0 {
+                p = -p;
+            }
+            q = q.abs();
+            let etemp = e;
+            e = d;
+            if p.abs() >= (0.5 * q * etemp).abs() || p <= q * (a - x) || p >= q * (b - x) {
+                e = if x >= xm { a - x } else { b - x };
+                d = GOLDEN * e;
+            } else {
+                d = p / q;
+                let u = x + d;
+                if u - a < tol2 || b - u < tol2 {
+                    d = if xm - x >= 0.0 { tol1 } else { -tol1 };
+                }
+            }
+        } else {
+            e = if x >= xm { a - x } else { b - x };
+            d = GOLDEN * e;
+        }
+        let u = if d.abs() >= tol1 { x + d } else if d >= 0.0 { x + tol1 } else { x - tol1 };
+        let fu = -f(u);
+        if fu <= fx {
+            if u >= x {
+                a = x;
+            } else {
+                b = x;
+            }
+            v = w;
+            w = x;
+            x = u;
+            fv = fw;
+            fw = fx;
+            fx = fu;
+        } else {
+            if u < x {
+                a = u;
+            } else {
+                b = u;
+            }
+            if fu <= fw || w == x {
+                v = w;
+                w = u;
+                fv = fw;
+                fw = fu;
+            } else if fu <= fv || v == x || v == w {
+                v = u;
+                fv = fu;
+            }
+        }
+    }
+    (x, -fx)
+}
+
+/// Voiced candidates as Praat recruits them (compat): every sampled maximum
+/// from lag 2 to `top_lag` (default `max_lag`), refined by eq. 22, kept if
+/// its height exceeds VoicingThreshold / 2, ranked by height plus the octave
+/// bonus, the `n_keep` best kept, then those above the ceiling dropped.
+/// Returns (frequency, height) by decreasing height.
+#[allow(clippy::too_many_arguments)]
+fn praat_candidates(
+    rn: &[f64],
+    max_lag: usize,
+    sample_rate: f64,
+    n_keep: usize,
+    voicing_threshold: f64,
+    octave_cost: f64,
+    pitch_floor: f64,
+    pitch_ceiling: f64,
+    mirror: bool,
+    top_lag: Option<usize>,
+) -> Vec<(f64, f64)> {
+    let mut cands: Vec<(f64, f64)> = Vec::new();
+    if rn.len() < 3 {
+        return cands;
+    }
+    let top = top_lag.unwrap_or(max_lag).min(rn.len() - 2);
+    for m in 2..=top {
+        if rn[m] > rn[m - 1] && rn[m] > rn[m + 1] {
+            let (lag, h) = brent_max(
+                |q| sinc_eq22(rn, q, PRAAT_SINC_DEPTH, mirror),
+                m as f64 - 1.0,
+                m as f64 + 1.0,
+            );
+            if h > 0.5 * voicing_threshold && lag > 0.0 {
+                cands.push((sample_rate / lag, h));
+            }
+        }
+    }
+    // Stable sorts, as Python's
+    let key = |c: &(f64, f64)| -(c.1 + octave_cost * libm::log2(c.0 / pitch_floor));
+    cands.sort_by(|a, b| key(a).total_cmp(&key(b)));
+    cands.truncate(n_keep);
+    cands.retain(|c| c.0 <= pitch_ceiling);
+    cands.sort_by(|a, b| (-a.1).total_cmp(&-b.1));
+    cands
+}
+
 /// Apply Viterbi algorithm to find optimal path through candidates.
 ///
 /// The Viterbi algorithm finds the globally optimal sequence of pitch
@@ -1107,6 +1271,48 @@ pub fn sound_to_pitch_internal_with(
     max_candidates: Option<usize>,
     very_accurate: bool,
 ) -> Pitch {
+    sound_to_pitch_internal_compat(
+        sound, time_step, pitch_floor, pitch_ceiling, method, voicing_threshold,
+        silence_threshold, octave_cost, octave_jump_cost, voiced_unvoiced_cost,
+        periods_per_window, frame_timing, apply_octave_cost, apply_intensity_adjustment,
+        reference_peak, max_candidates, very_accurate, false,
+    )
+}
+
+/// [`sound_to_pitch_internal_with`] with the `compat = "praat"` switch.
+///
+/// `compat = false` is byte-identical to [`sound_to_pitch_internal_with`].
+/// `compat = true` follows Praat (black-box against Praat 6.1.38; how each
+/// rule was found: `docs/compat-findings.md`): an even window; the silence
+/// reference is the absolute maximum (when no `reference_peak` is given);
+/// candidates recruited from lag 2, refined by Boersma (1993) eq. 22 with
+/// Brent maximisation, kept above VoicingThreshold / 2, ranked with the octave
+/// bonus, those above the ceiling dropped (CC: sampled maxima only up to the
+/// largest odd lag <= floor(sr / floor) - 3); the octave bonus anchored at the
+/// ceiling; Praat's 15 candidates; the correlation itself reported as the
+/// strength; Praat's arrangement of the frame times and centre index.
+#[allow(clippy::too_many_arguments)]
+pub fn sound_to_pitch_internal_compat(
+    sound: &Sound,
+    time_step: f64,
+    pitch_floor: f64,
+    pitch_ceiling: f64,
+    method: PitchMethod,
+    voicing_threshold: f64,
+    silence_threshold: f64,
+    octave_cost: f64,
+    octave_jump_cost: f64,
+    voiced_unvoiced_cost: f64,
+    periods_per_window: f64,
+    frame_timing: FrameTiming,
+    apply_octave_cost: bool,
+    apply_intensity_adjustment: bool,
+    reference_peak: Option<f64>,
+    max_candidates: Option<usize>,
+    very_accurate: bool,
+    compat: bool,
+) -> Pitch {
+    let max_candidates = if compat && max_candidates.is_none() { Some(15) } else { max_candidates };
     // Voiced candidates kept per frame
     let n_voiced = match max_candidates {
         None => 15,
@@ -1133,6 +1339,9 @@ pub fn sound_to_pitch_internal_with(
         time_step
     };
 
+    // "Left" timing (harmonicity) places frames for a span of twice the
+    // effective window, the Gaussian's physical length: keep that span
+    let placement_duration = periods_per_window / pitch_floor;
     // Window duration: periods_per_window periods of minimum pitch
     // AC uses 3 periods, CC uses 2 periods
     let window_duration = if gaussian {
@@ -1149,7 +1358,7 @@ pub fn sound_to_pitch_internal_with(
 
     // Number of samples in window
     let mut window_samples = (window_duration * sample_rate).round() as usize;
-    if window_samples % 2 == 0 {
+    if window_samples % 2 == 0 && !compat {
         window_samples += 1;  // Ensure odd for symmetric window
     }
     let half_window_samples = window_samples / 2;
@@ -1178,8 +1387,10 @@ pub fn sound_to_pitch_internal_with(
             } else {
                 hanning_window(window_samples)
             };
+            // compat: every lag the window supports (eq. 22 reaches past max_lag)
+            let rw_lags = if compat { window_samples - 1 } else { max_lag };
             let rw = compute_autocorrelation_fft(
-                &w, max_lag, &mut fft_buffer, &fft, &mut fft_work,
+                &w, rw_lags, &mut fft_buffer, &fft, &mut fft_work,
             );
             (Some(w), Some(rw))
         }
@@ -1191,11 +1402,11 @@ pub fn sound_to_pitch_internal_with(
         FrameTiming::Left => {
             // Left-aligned with centering: used for Harmonicity
             // Frames start window_duration into signal and end window_duration before end
-            let n = ((duration - 2.0 * window_duration) / time_step).floor() as usize + 1;
+            let n = ((duration - 2.0 * placement_duration) / time_step).floor() as usize + 1;
             let n = n.max(1);
             // Center frames in available region
-            let remaining = duration - 2.0 * window_duration - (n - 1) as f64 * time_step;
-            let t1 = window_duration + remaining / 2.0;
+            let remaining = duration - 2.0 * placement_duration - (n - 1) as f64 * time_step;
+            let t1 = placement_duration + remaining / 2.0;
             (n, t1)
         }
         FrameTiming::Centered => {
@@ -1208,6 +1419,13 @@ pub fn sound_to_pitch_internal_with(
             (n, t1)
         }
     };
+    // compat: Praat's arrangement of the same centred grid, bit-equal frame
+    // times on 70/70 dev files for pitch and HNR
+    let t1 = if compat {
+        duration / 2.0 - (n_frames as f64 * time_step) / 2.0 + time_step / 2.0
+    } else {
+        t1
+    };
 
     // Compute global peak for silence detection.
     // 99.99th percentile rather than true max: robust to single-sample transients
@@ -1218,6 +1436,9 @@ pub fn sound_to_pitch_internal_with(
     // replaces the whole-file statistic entirely.
     let global_peak = if let Some(reference) = reference_peak {
         reference
+    } else if compat {
+        // Praat: the absolute maximum
+        samples.iter().fold(0.0f64, |m, &x| m.max(x.abs()))
     } else {
         let mut abs_samples: Vec<f64> = samples.iter().map(|&s| s.abs()).collect();
         if abs_samples.is_empty() {
@@ -1260,7 +1481,17 @@ pub fn sound_to_pitch_internal_with(
         let t = t1 + i as f64 * time_step;
 
         // Extract frame samples centered at time t
-        let center_sample = (t * sample_rate).round() as isize;
+        let center_sample = if compat {
+            // Same sample as round(t * sr), in the arithmetic that reproduces
+            // Praat at exact half-sample positions; CC takes the lower one
+            let dx = 1.0 / sample_rate;
+            match method {
+                PitchMethod::Cc => libm::ceil((t - 0.5 * dx) / dx) as isize,
+                PitchMethod::Ac => libm::floor((t - 0.5 * dx) / dx + 1.0) as isize,
+            }
+        } else {
+            (t * sample_rate).round() as isize
+        };
         let start_sample = center_sample - half_window_samples as isize;
         let end_sample = start_sample + window_samples as isize;
 
@@ -1296,6 +1527,19 @@ pub fn sound_to_pitch_internal_with(
         // across the frame: only the central +-half period of the pitch floor
         // counts, Hann-weighted for AC (the analysis window), unweighted for CC.
         let mut local_peak = 0.0f64;
+        if compat && matches!(method, PitchMethod::Cc) {
+            // Black-box (2026-12-08, unit impulse in faint noise): Praat's CC
+            // local peak covers the segment length, unweighted, centred on
+            // the frame position t * sr - 0.5
+            let seg0 = (t * sample_rate - 0.5 - 0.5 * (cc_segment_samples as f64 - 1.0)).round()
+                as isize
+                - start_sample;
+            let lo = seg0.max(0) as usize;
+            let hi = (seg0 + cc_segment_samples as isize).min(window_samples as isize);
+            for j in lo..hi.max(0) as usize {
+                local_peak = local_peak.max(frame_samples[j].abs());
+            }
+        } else {
         for j in 0..window_samples {
             let off = (j as f64 - half_window_samples as f64).abs();
             if off <= 0.5 * period_samples {
@@ -1305,6 +1549,7 @@ pub fn sound_to_pitch_internal_with(
                 };
                 local_peak = local_peak.max(v);
             }
+        }
         }
         let local_intensity = local_peak / (global_peak + 1e-30);
 
@@ -1320,6 +1565,33 @@ pub fn sound_to_pitch_internal_with(
                     windowed[j] = frame_samples[j] * window[j];
                 }
 
+                if compat {
+                    let r = compute_autocorrelation_fft(
+                        windowed, window_samples - 1, fft_buffer, fft, fft_work,
+                    );
+                    if r[0] > 0.0 {
+                        let rn: Vec<f64> = r
+                            .iter()
+                            .zip(r_w)
+                            .map(|(&a, &w)| if w > 0.0 { (a / r[0]) / (w / r_w[0]) } else { 0.0 })
+                            .collect();
+                        let raw = if min_lag <= max_lag && rn.len() > min_lag {
+                            rn[min_lag..=max_lag.min(rn.len() - 1)]
+                                .iter()
+                                .fold(f64::NEG_INFINITY, |m, &x| m.max(x))
+                                .min(1.0)
+                        } else {
+                            0.0
+                        };
+                        let peaks = praat_candidates(
+                            &rn, max_lag, sample_rate, n_voiced, voicing_threshold,
+                            octave_cost, pitch_floor, pitch_ceiling, true, None,
+                        );
+                        (peaks, raw)
+                    } else {
+                        (Vec::new(), 0.0)
+                    }
+                } else {
                 // Compute autocorrelation via FFT
                 let r = compute_autocorrelation_fft(
                     windowed, max_lag, fft_buffer, fft, fft_work,
@@ -1327,14 +1599,41 @@ pub fn sound_to_pitch_internal_with(
 
                 // Find peaks with window normalization
                 find_autocorrelation_peaks(&r, r_w, min_lag, max_lag, sample_rate, n_voiced, local_intensity, apply_intensity_adjustment)
+                }
             }
             PitchMethod::Cc => {
                 // CC method: forward cross-correlation (one-period segment)
+                // compat: lags past max_lag too, for the eq. 22 interpolation
+                let lags = if compat { max_lag + PRAAT_SINC_DEPTH } else { max_lag };
                 let r = compute_forward_cross_correlation(
                     samples, center_sample, half_window_samples, cc_segment_samples,
-                    frame_mean, max_lag, cc_ext,
+                    frame_mean, lags, cc_ext,
                 );
-                find_cc_peaks(&r, min_lag, max_lag, sample_rate, n_voiced)
+                if compat {
+                    let raw = if min_lag <= max_lag && r.len() > min_lag {
+                        r[min_lag..=max_lag.min(r.len() - 1)]
+                            .iter()
+                            .fold(f64::NEG_INFINITY, |m, &x| m.max(x))
+                            .min(1.0)
+                    } else {
+                        0.0
+                    };
+                    // Black-box (2026-12-09, 36 rate/floor settings): a CC
+                    // peak counts only if its sampled maximum lies at or
+                    // below the largest odd lag <= floor(sr / floor) - 3
+                    let mut cc_top = max_lag as isize - 3;
+                    if cc_top % 2 == 0 {
+                        cc_top -= 1;
+                    }
+                    let peaks = praat_candidates(
+                        &r, max_lag, sample_rate, n_voiced, voicing_threshold,
+                        octave_cost, pitch_floor, pitch_ceiling, false,
+                        Some(cc_top.max(0) as usize),
+                    );
+                    (peaks, raw)
+                } else {
+                    find_cc_peaks(&r, min_lag, max_lag, sample_rate, n_voiced)
+                }
             }
         };
 
@@ -1357,7 +1656,11 @@ pub fn sound_to_pitch_internal_with(
             if freq > 0.0 && strength > 0.0 {
                 // Optionally apply octave cost (Boersma 1993, Eq. 24)
                 // This penalizes lower frequencies to prevent selection of subharmonics
-                let adjusted_strength = if apply_octave_cost {
+                let adjusted_strength = if apply_octave_cost && compat {
+                    // Eq. 24 with the bonus anchored at the ceiling (black-box,
+                    // 2026-12-08: 0 of 323,100 voicing decisions differ)
+                    strength - octave_cost * libm::log2(pitch_ceiling / freq)
+                } else if apply_octave_cost {
                     // Cost increases logarithmically for lower frequencies
                     strength - octave_cost * libm::log2(pitch_floor / freq + 1e-30)
                 } else {
@@ -1380,6 +1683,17 @@ pub fn sound_to_pitch_internal_with(
 
     // Apply Viterbi path finding to resolve octave errors and voicing decisions
     viterbi_path(&mut frames, time_step, octave_jump_cost, voiced_unvoiced_cost);
+
+    if compat && apply_octave_cost {
+        // Report the correlation itself as the strength, as Praat does
+        for fr in frames.iter_mut() {
+            for c in fr.candidates.iter_mut() {
+                if c.frequency > 0.0 {
+                    c.strength += octave_cost * libm::log2(pitch_ceiling / c.frequency);
+                }
+            }
+        }
+    }
 
     Pitch::new(frames, time_step, pitch_floor, pitch_ceiling)
 }

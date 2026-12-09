@@ -480,6 +480,11 @@ tried every FFT size N, zero padding a and first zeroed packed index p:
   matches to 2e-13 to 9e-13 relative rms.
 - This also explains the earlier "lead": the position dependence of the
   impulse response is the half-kept bin, not block-wise filtering.
+- p can be odd (22.05 or 24 → 11 kHz at some lengths). Then it is a real
+  slot and whole bins are zeroed, with no half-kept bin. The first Python
+  compat code assumed p even and zeroed the imaginary part below it as
+  well, 2e-4 to 6e-4 off Praat there. The Rust port exposed this
+  (2026-12-09), and the packed rule as stated matches Praat to 1.5e-12.
 
 **E5: the interpolation next to the ends.** E4 left differences only in
 the first and last ~50 outputs. Upsampling an impulse at every input
