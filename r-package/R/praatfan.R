@@ -95,6 +95,12 @@ pf_analyze <- function(wav, analyses, channel = NULL, engine = NULL,
                       "gapless option; update it with pf_setup(engine = \"",
                       eng$name, "\", force = TRUE), or leave gapless = NULL.")
       }
+      m <- regmatches(msg, regexpr("unknown field `[a-z_]+`", msg))
+      if (length(m) && !grepl("gapless", m, fixed = TRUE)) {
+        msg <- paste0(msg, "\nThis engine's installed version may predate ",
+                      "that setting; update it with pf_setup(engine = \"",
+                      eng$name, "\", force = TRUE).")
+      }
       if (is.null(channel) && grepl("mono", msg, ignore.case = TRUE)) {
         msg <- paste0(msg, "\nPick one channel with channel = \"left\" or ",
                       "\"right\", or a number counting from 0 (0 = left).")
@@ -124,6 +130,20 @@ pf_analyze <- function(wav, analyses, channel = NULL, engine = NULL,
 #' @param voicing_threshold,silence_threshold,octave_cost,octave_jump_cost,voiced_unvoiced_cost
 #'   Optional tuning parameters (Boersma 1993).  \code{NULL} (default) uses
 #'   the engine defaults 0.45 / 0.03 / 0.01 / 0.35 / 0.14.
+#' @param max_candidates Praat's "Max. number of candidates", counting the
+#'   unvoiced one (whole number, at least 2).  \code{NULL} (default) keeps
+#'   the engine's own default.  Praat keeps at least
+#'   \code{floor(pitch_ceiling / pitch_floor)} candidates whatever you ask,
+#'   so small values often change nothing.  The open engines only consider
+#'   peaks between floor and ceiling, so there it rarely matters; in Praat
+#'   (and the GPL engine) peaks above the ceiling compete too, and a small
+#'   value can make frames unvoiced.
+#' @param very_accurate  Praat's "Very accurate": \code{TRUE} makes
+#'   \code{method = "ac"} use a Gaussian window twice as long (6 periods of
+#'   the floor instead of a 3-period Hanning window); frames then start
+#'   later and there are fewer of them.  For \code{"cc"} the open engines
+#'   ignore it (in Praat it moves F0 by under 0.05 Hz).  \code{NULL}
+#'   (default) = off.  Needs engine version 0.1.19 or later.
 #' @param channel       Channel of a multi-channel file: \code{"left"},
 #'   \code{"right"}, or a number counting from 0 (see
 #'   \code{\link{pf_analyze}}).
@@ -157,7 +177,8 @@ pf_pitch <- function(wav, method = c("ac", "cc"), time_step = 0,
                      voicing_threshold = NULL, silence_threshold = NULL,
                      octave_cost = NULL, octave_jump_cost = NULL,
                      voiced_unvoiced_cost = NULL, channel = NULL, gapless = NULL,
-                     engine = NULL, on_error = c("stop", "warn")) {
+                     engine = NULL, on_error = c("stop", "warn"),
+                     max_candidates = NULL, very_accurate = NULL) {
   method <- match.arg(method)
   spec <- list(
     type = paste0("pitch_", method),
@@ -170,6 +191,20 @@ pf_pitch <- function(wav, method = c("ac", "cc"), time_step = 0,
   spec$octave_cost <- octave_cost
   spec$octave_jump_cost <- octave_jump_cost
   spec$voiced_unvoiced_cost <- voiced_unvoiced_cost
+  if (!is.null(max_candidates)) {
+    if (!is.numeric(max_candidates) || length(max_candidates) != 1L ||
+        is.na(max_candidates) || max_candidates != round(max_candidates) ||
+        max_candidates < 2) {
+      stop("praatfan: max_candidates must be a whole number of at least 2",
+           call. = FALSE)
+    }
+    spec$max_candidates <- as.integer(max_candidates)
+  }
+  if (!is.null(very_accurate)) {
+    stopifnot(is.logical(very_accurate), length(very_accurate) == 1L,
+              !is.na(very_accurate))
+    spec$very_accurate <- very_accurate
+  }
   .pf_each(wav, on_error[1], function(w) {
     r <- .pf_track(w, spec, channel, engine, gapless)
     f0 <- as.numeric(r$frequencies)
@@ -188,7 +223,10 @@ pf_pitch <- function(wav, method = c("ac", "cc"), time_step = 0,
 #'
 #' @inheritParams pf_pitch
 #' @param time_step        Frame step in seconds; 0 = auto (a quarter of the window).
-#' @param max_num_formants Maximum formants per frame (default 5).
+#' @param max_num_formants Maximum formants per frame (default 5).  Like
+#'   Praat, any multiple of 0.5: the LPC order is twice it (5.5 = 11
+#'   poles), and a frame reports at most \code{floor(max_num_formants)}
+#'   formants.  Half values need engine version 0.1.19 or later.
 #' @param max_formant_hz   Formant ceiling in Hz (default 5500; use ~5000
 #'   for a typical male speaker).
 #' @param window_length    Analysis window parameter in seconds (default
@@ -208,10 +246,12 @@ pf_formants <- function(wav, time_step = 0, max_num_formants = 5,
                         pre_emphasis_from = 50, channel = NULL, gapless = NULL,
                         engine = NULL, on_error = c("stop", "warn")) {
   if (!is.numeric(max_num_formants) || length(max_num_formants) != 1L ||
-      max_num_formants != round(max_num_formants) || max_num_formants < 1) {
-    stop("praatfan: max_num_formants must be a whole number (Praat's ",
-         "half values such as 5.5 are not supported yet)", call. = FALSE)
+      is.na(max_num_formants) || 2 * max_num_formants != round(2 * max_num_formants) ||
+      max_num_formants < 1) {
+    stop("praatfan: max_num_formants must be a multiple of 0.5 of at least 1 ",
+         "(e.g. 5 or 5.5)", call. = FALSE)
   }
+  n_tracks <- floor(max_num_formants)
   spec <- list(
     type = "formant_burg",
     time_step = time_step,
@@ -226,10 +266,10 @@ pf_formants <- function(wav, time_step = 0, max_num_formants = 5,
                      n_formants = as.integer(unlist(r$n_formants)),
                      stringsAsFactors = FALSE)
     num <- function(v) as.numeric(unlist(lapply(v, function(x) if (is.null(x)) NA else x)))
-    for (n in seq_len(max_num_formants)) {
+    for (n in seq_len(n_tracks)) {
       df[[paste0("F", n)]] <- num(r[[paste0("F", n)]])
     }
-    for (n in seq_len(max_num_formants)) {
+    for (n in seq_len(n_tracks)) {
       df[[paste0("B", n)]] <- num(r[[paste0("B", n)]])
     }
     df
@@ -245,6 +285,10 @@ pf_formants <- function(wav, time_step = 0, max_num_formants = 5,
 #' @param min_pitch Minimum pitch in Hz; sets the analysis window length
 #'   (default 100).
 #' @param time_step Frame step in seconds; 0 = auto (0.8/min_pitch).
+#' @param subtract_mean Praat's "Subtract mean": remove each frame's mean
+#'   pressure (a DC offset) before measuring.  \code{NULL} (default) = the
+#'   engine default, which is \code{TRUE}; \code{FALSE} needs engine
+#'   version 0.1.19 or later.
 #' @return A data.frame with one row per frame: \code{file}, \code{time},
 #'   \code{intensity} (dB).  \code{NA} marks frames of digital silence
 #'   (all-zero samples), whose intensity is minus infinity.
@@ -256,9 +300,15 @@ pf_formants <- function(wav, time_step = 0, max_num_formants = 5,
 #' @export
 pf_intensity <- function(wav, min_pitch = 100, time_step = 0,
                          channel = NULL, gapless = NULL,
-                         engine = NULL, on_error = c("stop", "warn")) {
+                         engine = NULL, on_error = c("stop", "warn"),
+                         subtract_mean = NULL) {
   spec <- list(type = "intensity", min_pitch = min_pitch,
                time_step = time_step)
+  if (!is.null(subtract_mean)) {
+    stopifnot(is.logical(subtract_mean), length(subtract_mean) == 1L,
+              !is.na(subtract_mean))
+    spec$subtract_mean <- subtract_mean
+  }
   .pf_each(wav, on_error[1], function(w) {
     r <- .pf_track(w, spec, channel, engine, gapless)
     data.frame(file = r$file, time = r$times,

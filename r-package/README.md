@@ -155,9 +155,9 @@ pf_pitch(s)                                    # times between 60 and 75 s
 
 | Praat | praatfan |
 |-------|----------|
-| Sound: To Pitch (ac) / (cc) | `pf_pitch(method = "ac" / "cc")` |
-| Sound: To Formant (burg) | `pf_formants()` (whole numbers of formants only, for now) |
-| Sound: To Intensity | `pf_intensity()` |
+| Sound: To Pitch (ac) / (cc) | `pf_pitch(method = "ac" / "cc")`, incl. `max_candidates`, `very_accurate` |
+| Sound: To Formant (burg) | `pf_formants()` (`max_num_formants = 5.5` works, as in Praat) |
+| Sound: To Intensity | `pf_intensity()`, incl. `subtract_mean` |
 | Sound: To Harmonicity (ac) / (cc) | `pf_harmonicity(method = "ac" / "cc")` |
 | Sound: To Spectrogram | `pf_spectrogram()` |
 | Spectrum: Get centre of gravity, standard deviation, skewness, kurtosis | `pf_spectral_moments(times = )` |

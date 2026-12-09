@@ -18,7 +18,9 @@ pf_pitch(
   channel = NULL,
   gapless = NULL,
   engine = NULL,
-  on_error = c("stop", "warn")
+  on_error = c("stop", "warn"),
+  max_candidates = NULL,
+  very_accurate = NULL
 )
 }
 \arguments{
@@ -54,6 +56,22 @@ first failure, or \code{"warn"}: skip failing files, warn once, and
 list them in \code{attr(result, "errors")}.  A progress bar shows in
 interactive sessions (\code{options(praatfan.progress = FALSE)} hides
 it).}
+
+\item{max_candidates}{Praat's "Max. number of candidates", counting the
+unvoiced one (whole number, at least 2).  \code{NULL} (default) keeps
+the engine's own default.  Praat keeps at least
+\code{floor(pitch_ceiling / pitch_floor)} candidates whatever you ask,
+so small values often change nothing.  The open engines only consider
+peaks between floor and ceiling, so there it rarely matters; in Praat
+(and the GPL engine) peaks above the ceiling compete too, and a small
+value can make frames unvoiced.}
+
+\item{very_accurate}{Praat's "Very accurate": \code{TRUE} makes
+\code{method = "ac"} use a Gaussian window twice as long (6 periods of
+the floor instead of a 3-period Hanning window); frames then start
+later and there are fewer of them.  For \code{"cc"} the open engines
+ignore it (in Praat it moves F0 by under 0.05 Hz).  \code{NULL}
+(default) = off.  Needs engine version 0.1.19 or later.}
 }
 \value{
 A data.frame with one row per frame: \code{file} (the path as

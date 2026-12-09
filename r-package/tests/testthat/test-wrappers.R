@@ -23,8 +23,8 @@ test_that("every track function keeps the path as given and takes engine =", {
   expect_named(pf_intensity(f, engine = "wasm"), c("file", "time", "intensity"))
   expect_named(pf_harmonicity(f, engine = "wasm"), c("file", "time", "hnr"))
   expect_identical(pf_read_sound(f, engine = "wasm")$file, f)
-  expect_error(pf_formants(f, max_num_formants = 5.5, engine = "wasm"),
-               "whole number")
+  expect_error(pf_formants(f, max_num_formants = 5.25, engine = "wasm"),
+               "multiple of 0.5")
 })
 
 test_that("files with the same name in different folders stay apart", {
@@ -152,4 +152,26 @@ test_that("a GPL engine is never installed as a side effect", {
   skip_if(praatfan:::.pf_is_ready(praatfan:::.pf_engines$gpl_wasm), "GPL WASM installed")
   f <- fx("one_two_three_four_five_16k.wav")
   expect_error(pf_pitch(f, engine = "gpl"), "pf_setup\\(engine = \"gpl\"\\)")
+})
+
+test_that("Praat settings added in 0.1.19 reach the engine", {
+  skip_no_wasm()
+  f <- fx("one_two_three_four_five_16k.wav")
+  fm <- pf_formants(f, max_num_formants = 5.5, engine = "wasm")
+  expect_true(all(paste0("F", 1:5) %in% names(fm)))
+  expect_false("F6" %in% names(fm))
+  expect_false(identical(fm$F1, pf_formants(f, engine = "wasm")$F1))
+  expect_error(pf_formants(f, max_num_formants = 5.3), "multiple of 0.5")
+
+  i0 <- pf_intensity(f, engine = "wasm")
+  expect_identical(pf_intensity(f, subtract_mean = TRUE, engine = "wasm"), i0)
+  expect_false(identical(pf_intensity(f, subtract_mean = FALSE, engine = "wasm"), i0))
+
+  p0 <- pf_pitch(f, engine = "wasm")
+  pv <- pf_pitch(f, very_accurate = TRUE, engine = "wasm")
+  expect_lt(nrow(pv), nrow(p0))
+  expect_gt(min(pv$time), min(p0$time))
+  expect_identical(nrow(pf_pitch(f, max_candidates = 4, engine = "wasm")), nrow(p0))
+  expect_error(pf_pitch(f, max_candidates = 1), "at least 2")
+  expect_error(pf_pitch(f, max_candidates = 2.5), "at least 2")
 })
