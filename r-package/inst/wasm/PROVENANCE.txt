@@ -1,5 +1,5 @@
 praatfan_rust 0.1.18, wasm32 --target no-modules (embedded V8)
-commit: 88929d9e6aa24ac64f9205642e6c7abd17a99011
+commit: 03abb6086f26c3f2b23eb200f58ed03c7a293c8c
 build: wasm-pack build --release --target no-modules --features wasm --out-name praatfan
 remap: <crate>=/src, <cargo home>=/cargo, $HOME=/~
 simd128 instructions: 1482; relaxed SIMD: 0 (wasm-objdump run on ou3 against this sha256)
