@@ -1,0 +1,95 @@
+"""compat = "praat" through the unified Python API (docs/pipe-compat.md).
+
+On every open backend that is installed: "default" and an unset mode give
+the same values as before; "praat" changes them, by argument, by
+set_compat(), by set_backend(..., compat=) and by PRAATFAN_COMPAT; the
+open backends agree with each other in compat mode."""
+import numpy as np
+import pytest
+
+import praatfan
+from praatfan import Sound, get_available_backends, set_backend, set_compat
+
+FIXTURE = "tests/fixtures/one_two_three_four_five.wav"
+OPEN = [b for b in ("praatfan", "praatfan_rust", "praatfan_wasm")
+        if b in get_available_backends()]
+
+
+@pytest.fixture(autouse=True)
+def _restore(monkeypatch):
+    monkeypatch.delenv("PRAATFAN_COMPAT", raising=False)
+    prev = praatfan.get_backend()
+    yield
+    set_compat(None)
+    set_backend(prev)
+
+
+def _all(snd, **kw):
+    """Every compat-aware analysis, as arrays (unvoiced F0 as nan)."""
+    return [
+        snd.to_pitch_ac(**kw).values(),
+        snd.to_pitch_cc(**kw).values(),
+        snd.to_formant_burg(**kw).formant_values(1),
+        snd.to_formant_burg_multi([5000.0, 5500.0], **kw)[1].formant_values(2),
+        np.asarray(snd.to_intensity(**kw).values(), float),
+        np.asarray(snd.to_harmonicity_ac(**kw).values(), float),
+        np.asarray(snd.to_harmonicity_cc(**kw).values(), float),
+    ]
+
+
+def _same(a, b):
+    return np.array_equal(np.asarray(a, float), np.asarray(b, float), equal_nan=True)
+
+
+@pytest.mark.parametrize("backend", OPEN)
+def test_default_is_unchanged_and_praat_differs(backend):
+    set_backend(backend)
+    snd = Sound(FIXTURE)
+    plain = _all(snd)
+    dflt = _all(snd, compat="default")
+    praat = _all(snd, compat="praat")
+    for i, (a, b, c) in enumerate(zip(plain, dflt, praat)):
+        assert _same(a, b), i
+        assert not _same(a, c), i
+
+
+@pytest.mark.parametrize("backend", OPEN)
+def test_session_settings(backend, monkeypatch):
+    set_backend(backend)
+    snd = Sound(FIXTURE)
+    want = snd.to_intensity(compat="praat").values()
+    set_compat("praat")
+    assert praatfan.get_compat() == "praat"
+    assert _same(snd.to_intensity().values(), want)
+    # an explicit argument wins over the session
+    assert not _same(snd.to_intensity(compat="default").values(), want)
+    set_compat(None)
+    set_backend(backend, compat="praat")
+    assert _same(snd.to_intensity().values(), want)
+    set_compat(None)
+    monkeypatch.setenv("PRAATFAN_COMPAT", "praat")
+    assert _same(snd.to_intensity().values(), want)
+
+
+def test_unknown_value_is_refused():
+    with pytest.raises(ValueError):
+        set_compat("parselmouth")
+    snd = Sound(FIXTURE)
+    with pytest.raises(ValueError):
+        snd.to_intensity(compat="exact")
+
+
+@pytest.mark.skipif(len(OPEN) < 2, reason="needs two open backends")
+def test_open_backends_agree_in_compat():
+    results = {}
+    for b in OPEN:
+        set_backend(b)
+        results[b] = _all(Sound(FIXTURE), compat="praat")
+    ref = results[OPEN[0]]
+    for b in OPEN[1:]:
+        for i, (a, c) in enumerate(zip(ref, results[b])):
+            a, c = np.asarray(a, float), np.asarray(c, float)
+            assert a.shape == c.shape, (b, i)
+            assert np.array_equal(np.isfinite(a), np.isfinite(c)), (b, i)
+            ok = np.isfinite(a)
+            assert np.max(np.abs(a[ok] - c[ok]), initial=0.0) < 1e-4, (b, i)

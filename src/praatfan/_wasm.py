@@ -342,6 +342,10 @@ def engine():
         return e
 
 
-def run(samples, sample_rate, analyses):
-    """Run pipe ``analyses`` (a list of dicts) on mono samples -> their results."""
-    return engine().request(samples, sample_rate, {"analyses": analyses})
+def run(samples, sample_rate, analyses, compat=None):
+    """Run pipe ``analyses`` (a list of dicts) on mono samples -> their results.
+    ``compat``: the pipe's top-level "compat" key ("praat"), sent only when set."""
+    request = {"analyses": analyses}
+    if compat is not None:
+        request["compat"] = compat
+    return engine().request(samples, sample_rate, request)
