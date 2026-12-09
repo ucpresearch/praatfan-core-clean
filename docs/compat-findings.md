@@ -58,7 +58,7 @@ Medians and 99th percentiles are over frames, not over files.
 | HNR AC | median 0.18 → 0.0019 dB, p99 6.4 → 0.10 dB; state disagreements 3278 → 295 | solved |
 | HNR CC | median 0.16 → 0.0008 dB; p99 7.5 → 1.2 dB (32 TIMIT files) | mostly solved |
 | Intensity | median 0.0033 → < 0.00005 dB, p99 0.097 → 0.031 dB | solved except exact time ties |
-| Formant | grid mismatches 10 → 0 files; F1 median 0.45 → 0.044 Hz | open: resampler |
+| Formant | grid mismatches 10 → 0 files; F1 median 0.45 → 0.00001 Hz, p99 → 0.002 Hz | small TIMIT tail (3 formant-count mismatches, max 92 Hz) |
 | Spectrogram | grid rule found, values within ~2 % | not implemented |
 
 ## Pitch (AC)
@@ -326,7 +326,13 @@ The next best convention (rounded centre) was 100× worse.
 
 Result: no grid mismatches; F1 median 0.044 Hz (TIMIT 0.099), p99 27 Hz.
 
-**Open: the resampler.** Substituting Praat's resample inside our compat
+With the resampler of E4–E6 (2026-12-09), over 129,012 frames: F1 median
+1e-5 Hz, p99 0.0023 Hz (F2, F3 alike). Buckeye: 0 formant-count mismatches,
+max |dF1| 0.15 Hz. TIMIT: 3 formant-count mismatches and a tail (p99 0.44 Hz,
+max 92 Hz), not yet examined.
+
+**Formerly open: the resampler (closed 2026-12-09, see "Resampler" E4–E6
+below).** Substituting Praat's resample inside our compat
 pipeline gives F1 median 9.4e-6 Hz and p99 0.64 Hz on 8 TIMIT files, against
 0.077 / 52 Hz with ours. So the resampler is the whole remaining gap.
 - **Axis:** the best time shift is 5e-6 samples, so the axis is exact.
@@ -385,15 +391,56 @@ low-passed signal and an impulse reads the low-pass directly.
 **E3: the two together.** On white noise (16 → 11 kHz), a brick-wall FFT
 low-pass followed by eq. 22 matches Praat to 4e-3 to 6e-3 relative rms. All
 of the difference is in the band edge. No single FFT size or cutoff-bin rule
-fits exactly. That remains the open compat gap above.
+fits on its own; E4 and E5 below close the gap.
+
+**E4: where the low-pass cuts (2026-12-09).** E2's residual was a tone at
+the cutoff whose amplitude changed with the impulse's position. A filter
+that keeps only the real part of one frequency bin does exactly that: for an
+impulse at j, the bin's real part is cos(2πbj/N), so the tone it leaves in
+the output scales with the position. Many real-FFT routines store a spectrum
+"packed" as Re 0, Re 1, Im 1, Re 2, Im 2, …, and zeroing that array from an
+even index on keeps the real part of the last bin. The search therefore
+tried every FFT size N, zero padding a and first zeroed packed index p:
+- At ratio 2 (odd n, where stage 2 is the identity) one combination is
+  exact to 1e-13 and the next best is 1e-3 off: N = the next power of two
+  ≥ n + 2000, the signal after 1000 zeros, and p = N/2 − 2. The 2000 and
+  1000 are measured here, not taken from anywhere.
+- Across ratios (16 → 11 and 11.025 kHz, 48 → 10, 22.05 → 16) the rule is
+  p = floor(up·N) − 2, with up = new rate / old rate; the interior then
+  matches to 2e-13 to 9e-13 relative rms.
+- This also explains the earlier "lead": the position dependence of the
+  impulse response is the half-kept bin, not block-wise filtering.
+
+**E5: the interpolation next to the ends.** E4 left differences only in
+the first and last ~50 outputs. Upsampling an impulse at every input
+position of a 400-sample sound (11 → 16 kHz, Precision 10) reads every
+output's weights:
+- The depth shrinks so that no tap falls outside the sound: D = min(N,
+  i0 + 1, n − 1 − i0), where i0 = floor(x). With D ≥ 3 the weights are
+  eq. 22 with depth D, exact to 1e-15.
+- D = 2 is a cubic: the weights (−0.0556, 0.9447, 0.1212, −0.0103 at phase
+  0.156) are Catmull-Rom's. This is also E1's unexplained Precision 2.
+- D = 1 is linear interpolation; D = 0 (an output beyond the first or last
+  sample) takes that end sample.
+
+**E6: the whole resampler.** E4 + eq. 22 + E5 matches Praat to 1e-12 to
+7e-12 (maximum absolute difference, unit-variance noise) at 16 → 11 kHz,
+22.05 → 16, 48 → 10, 44.1 → 11.025, at Precision 2, 5 and 50, and when
+upsampling (11 → 16, 16 → 44.1). On the dev set (60 s Buckeye chunks and
+TIMIT sentences, 16 → 11 kHz, N up to 2^20) the compat resample matches to
+1e-11 to 5e-11. Precision 1 is still different (an error of order 1); it is
+not used by any analysis.
 
 **Consequences.**
 - The structure in use since 0.1.6 stands on the manual plus E1–E2.
 - The default's interpolation stage uses a symmetric Hann taper of
-  half-width Precision + ½. That is close to eq. 22 but not equal; a fit
-  across both taper forms gives 7e-3. In downsampling the signal is already
-  band-limited, so the effect is small. Compat mode should use eq. 22, and
-  the default stays as it is.
+  half-width Precision + ½ and a whole-bin cut at floor(up·N/2). Both
+  differ from Praat (E1, E4), but changing them would move every default
+  formant value, so the default stays as it is.
+- compat = "praat" uses E4–E6 (`_resample(..., compat=True)` in
+  `src/praatfan/formant.py`). For downsampling, stage 2 alone hardly
+  matters (eq. 22 instead of Hann moves the output by 6e-6); the cut and
+  the ends were the gap.
 
 ## Spectrogram (not implemented)
 
