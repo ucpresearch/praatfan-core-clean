@@ -96,10 +96,10 @@
 }
 
 # A track analysis (frames on the engine's grid) for one input.
-.pf_track <- function(wav, spec, channel, engine, gapless) {
+.pf_track <- function(wav, spec, channel, engine, gapless, compat = NULL) {
   inp <- .pf_input(wav, channel)
   if (inp$temp) on.exit(unlink(inp$path))
-  r <- pf_analyze(inp$path, list(spec), channel, engine, gapless)$results[[1]]
+  r <- pf_analyze(inp$path, list(spec), channel, engine, gapless, compat)$results[[1]]
   r$times <- as.numeric(unlist(r$times)) + inp$offset
   r$file <- rep(inp$file, length(r$times))
   r

@@ -12,7 +12,8 @@ pf_intensity(
   gapless = NULL,
   engine = NULL,
   on_error = c("stop", "warn"),
-  subtract_mean = NULL
+  subtract_mean = NULL,
+  compat = NULL
 )
 }
 \arguments{
@@ -45,6 +46,10 @@ it).}
 pressure (a DC offset) before measuring.  \code{NULL} (default) = the
 engine default, which is \code{TRUE}; \code{FALSE} needs engine
 version 0.1.19 or later.}
+
+\item{compat}{\code{"praat"} for Praat's own values on the open
+engines, \code{"default"} for theirs; \code{NULL} = the session setting
+(see \code{\link{pf_compat}} and \code{\link{pf_analyze}}).}
 }
 \value{
 A data.frame with one row per frame: \code{file}, \code{time},

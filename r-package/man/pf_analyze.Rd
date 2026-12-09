@@ -4,7 +4,14 @@
 \alias{pf_analyze}
 \title{Run a batch of analyses against one audio file.}
 \usage{
-pf_analyze(wav, analyses, channel = NULL, engine = NULL, gapless = NULL)
+pf_analyze(
+  wav,
+  analyses,
+  channel = NULL,
+  engine = NULL,
+  gapless = NULL,
+  compat = NULL
+)
 }
 \arguments{
 \item{wav}{Path to an audio file, or a \code{pf_sound} from
@@ -38,6 +45,15 @@ uses the engine's default: trim on the open engines (\code{"open"},
 \code{"wasm"}), keep on the GPL engines.  Pass \code{TRUE} or
 \code{FALSE} to get the same samples on every engine.  Other formats
 (WAV, FLAC, Ogg, SPHERE) decode the same either way.}
+
+\item{compat}{\code{"praat"} asks the open engines (\code{"open"},
+\code{"wasm"}) to get as close to Praat's own output as they can
+(pitch, harmonicity, intensity, formants; MP3s then keep the encoder
+delay, as with \code{gapless = FALSE}); \code{"default"} keeps their own
+values, which never change between releases.  The GPL engines are
+Praat-compatible already, so there it changes nothing.  \code{NULL}
+(default) = the session setting (see \code{\link{pf_compat}}).
+Explicit parameters still win.}
 }
 \value{
 The parsed response: a list with \code{duration},
