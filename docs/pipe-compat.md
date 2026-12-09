@@ -1,4 +1,4 @@
-# Pipe key `compat` (draft, not frozen)
+# Pipe key `compat` (implemented, not yet released)
 
 Open engine only (praatfan-open-pipe and the `"wasm"` bundle). The GPL
 engines (`"gpl"`, `"gpl_wasm"`) are always Praat-compatible: hosts never
@@ -25,8 +25,10 @@ the open engines.
 the request wins over the mode. With `"praat"`, `gapless` defaults to
 `false` (Praat keeps an MP3's encoder delay).
 
-The response gains `"compat": "<value>"` next to `"version"`, so a caller
-can tell what the engine applied.
+When the request carries the key, the response echoes it as
+`"compat": "<value>"` next to `"version"`, so a caller can tell that the
+engine applied it. Without the key there is no echo, and the response is
+byte-identical to that of earlier releases.
 
 ## What `"praat"` changes on the open engine
 
@@ -36,27 +38,38 @@ How each rule was found, with the experiments and scripts:
 
 Black-box against Praat 6.1.38 (parselmouth 0.4.x), 70 dev files (60 TIMIT
 test utterances, ten one-minute Buckeye chunks), per frame. Medians of
-|ours - Praat| on frames both call voiced/defined; Python engine so far.
+|ours - Praat| on frames both call voiced/defined. The Rust engine (binary,
+wasm, praatfan_rust) and the Python engine score the same
+(`scripts/compat/score.py rust_compat` / `compat`, 2026-12-09).
 
 | Analysis | Default behaviour | With `compat: "praat"` | Default → compat |
 |---|---|---|---|
-| pitch AC | odd window; parabolic refinement; octave bonus anchored at the floor; strength reported with the bonus; candidates only between floor and ceiling | even window; sinc refinement (Boersma 1993, eq. 22, depth 70, Brent maximisation); bonus anchored at the ceiling, R = r − OctaveCost·log2(ceiling/F); bare r reported; candidates from lag 2 kept above VoicingThreshold/2, ranked with the bonus, those above the ceiling dropped | F0 0.02 → 1e-5 Hz; voicing disagreements 1754 → 111 of 80,724 frames |
-| pitch CC | as AC | as AC, with eq. 22 depth limited symmetrically by the distance to lag 0 (a forward correlation is not even); local peak over the correlated segment centred on the frame | F0 p99 1.13 → 0.25 Hz, median 1e-4 Hz; 613 frames we voice and Praat does not (open) |
+| pitch AC | odd window; parabolic refinement; octave bonus anchored at the floor; strength reported with the bonus; candidates only between floor and ceiling | even window; sinc refinement (Boersma 1993, eq. 22, depth 70, Brent maximisation); bonus anchored at the ceiling, R = r − OctaveCost·log2(ceiling/F); bare r reported; candidates from lag 2 kept above VoicingThreshold/2, ranked with the bonus, those above the ceiling dropped | F0 median 0.02 → 1e-5 Hz, p99 0.008 Hz; voicing disagreements 1754 → 108 of 80,724 frames |
+| pitch CC | as AC | as AC, with eq. 22 depth limited symmetrically by the distance to lag 0 (a forward correlation is not even); sampled maxima only up to the largest odd lag ≤ floor(sr/floor) − 3; local peak over the correlated segment centred on the frame | F0 median 1e-4 Hz, p99 1.13 → 0.23 Hz; voicing disagreements 79 of 242,376 frames |
 | pitch | `max_candidates` absent = 15 voiced + the unvoiced | Praat's 15, unvoiced included | (in the above) |
-| pitch, HNR | silence reference = 99.99th percentile of abs(x) | the absolute maximum | (in the above) |
-| harmonicity AC | Hanning window | Gaussian window of twice the length (Praat's "very accurate"), on the usual frame grid | 0.18 → 0.002 dB; state disagreements 3278 → 295 of 80,164 |
-| harmonicity CC | ceiling 600 Hz | Nyquist ceiling (Boersma 1993, sec. 4), which matches once Praat's candidate rules are used | 0.16 → 0.001 dB; p99 7.5 → 1.2 dB on 32 TIMIT files |
-| intensity | Kaiser β = 20; silence = -inf (JSON null) | Kaiser β = 20.2392090 (measured from unit-impulse responses); Praat's frame-centre arithmetic; -300 dB | 0.0033 → 0.00005 dB |
-| formant | resample to floor(n·to/fs) samples, axis at (k + 0.5)/to; frames over the original duration; odd Gaussian window | Praat's length round(n·to/fs) and centred axis; frames over the resampled sound; even window starting at floor(position) − n/2 + 1, Gaussian scaled by (mid + 1) | grid mismatches 10 → 0 files; F1 0.45 → 0.04 Hz. With Praat's own resampled sound the frames match to F1 1e-5 Hz: the rest is the resampler's stage-1 low-pass near the new Nyquist (open) |
-| spectrogram | plain STFT grid | Praat's grid: steps raised to the documented minima; nfft = power of two ≥ max(window samples, sr/step); bands of floor(step/(sr/nfft)) FFT bins; values = band mean of the even-length Gaussian-windowed power / Σw² (grid fits 9/9 settings; values within ~2 % at 5 ms, not yet exact) | pending |
+| pitch, HNR | silence reference = 99.99th percentile of abs(x) | the absolute maximum | (in the above; frame times as Praat's, bit-exact) |
+| harmonicity AC | Hanning window | Gaussian window of twice the length (Praat's "very accurate"), on the usual frame grid | median 0.18 → 0.002 dB, p99 0.10 dB; state disagreements 3278 → 295 of 80,164 |
+| harmonicity CC | ceiling 600 Hz | Nyquist ceiling (Boersma 1993, sec. 4), which matches once Praat's candidate rules are used | median 0.16 → 0.0006 dB, p99 2.6 dB; state disagreements 199 of 80,817 |
+| intensity | Kaiser β = 20; silence = -inf (JSON null) | Kaiser β = 20.2392090 (measured from unit-impulse responses); Praat's frame-centre arithmetic; -300 dB | 0.0033 → under 0.0005 dB on every frame |
+| formant | resample to floor(n·to/fs) samples, axis at (k + 0.5)/to; frames over the original duration; odd Gaussian window | Praat's resampler (length round(n·to/fs), centred axis, its low-pass cut, eq. 22 interpolation; exact to ~1e-11); frames over the resampled sound with Praat's frame times (bit-exact); even window starting at floor(position) − n/2 + 1, Gaussian scaled by (mid + 1) | F1 0.45 → median 1e-5 Hz, p99 0.0011 Hz, max 0.66 Hz; formant-count mismatches 0 of 129,012 frames |
+| spectrogram | plain STFT grid | not implemented: unchanged under compat. Findings so far (grid fits 9/9 settings, values within ~2 %) in docs/compat-findings.md | — |
 | decoding | `gapless` true | `gapless` false | |
 
 ## In the hosts
 
 The setting applies to whichever engine runs; on a GPL engine it is a no-op.
 
-- R: `pf_engine(compat = "praat")` for the session (or
-  `options(praatfan.compat = "praat")` / `PRAATFAN_COMPAT`), and `compat =`
-  on each `pf_*` call, which wins.
-- Python: `set_backend(name, compat="praat")` / `praatfan.set_compat()`,
-  `PRAATFAN_COMPAT`, or `compat = "praat"` in `praatfan.toml`.
+- R: `pf_compat("praat")` or `pf_engine(compat = "praat")` for the session
+  (stored in `options(praatfan.compat)`), then `PRAATFAN_COMPAT`; `compat =`
+  on `pf_analyze`, `pf_pitch`, `pf_formants`, `pf_intensity` and
+  `pf_harmonicity` wins. Only `"praat"` is sent, and only to `"open"` and
+  `"wasm"`.
+- Python: `compat=` on every analysis method of `praatfan.Sound` wins, then
+  `praatfan.set_compat()` / `set_backend(name, compat="praat")`, then
+  `PRAATFAN_COMPAT`, then `compat = "praat"` in `praatfan.toml` or
+  `~/.praatfan/config.toml`. `call()` follows the session setting.
+  praatfan, praatfan_rust (`compat=True` on its methods) and praatfan_wasm
+  apply it; parselmouth and praatfan_gpl ignore it.
+- Rust: `sound_to_pitch_internal_compat`, `sound_to_harmonicity_compat`,
+  `sound_to_intensity_compat` and `sound_to_formant_burg_compat` take a
+  `compat: bool`; the older entry points are unchanged.
