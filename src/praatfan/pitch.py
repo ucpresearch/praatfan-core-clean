@@ -272,8 +272,11 @@ def _gaussian_window(n: int, alpha: float = 12.0) -> np.ndarray:
     """
     Generate Gaussian window.
 
-    From Boersma (1993) postscript:
-        w(t) = (exp(-α × (t/T - 0.5)²) - exp(-α/4)) / (1 - exp(-α/4))
+    From Boersma (1993) postscript: zero outside [-T/2, 3T/2] (physical
+    length 2T for an effective length T), and inside
+        w(t) = (exp(-12 (t/T - 1/2)²) - exp(-12)) / (1 - exp(-12)).
+    With x = (t/T - 1/2) running over [-1, 1] across the n samples, this is
+    (exp(-α x²) - exp(-α)) / (1 - exp(-α)), α = 12.
     """
     if n <= 1:
         return np.array([1.0])
@@ -701,7 +704,9 @@ def sound_to_pitch(
     frame_timing: str = "centered",
     apply_octave_cost: bool = True,
     apply_intensity_adjustment: bool = True,
-    reference_peak: float = None
+    reference_peak: float = None,
+    max_candidates: Optional[int] = None,
+    very_accurate: bool = False
 ) -> Pitch:
     """
     Compute pitch from sound using autocorrelation or cross-correlation method.
@@ -734,6 +739,20 @@ def sound_to_pitch(
             default should resolve via
             speech_reference.resolve_reference_peak() first (see the
             Sound.to_pitch_*_referenced methods).
+        max_candidates: None (default) keeps praatfan's own candidate count
+            (up to 15 voiced plus the unvoiced one; unchanged output). A
+            number follows Praat's "Max. number of candidates", which counts
+            the unvoiced candidate. Black-box (2026-12-08): a frame keeps up
+            to max(max_candidates, floor(ceiling / floor)) candidates, so a
+            small value has no effect at wide pitch ranges. Only peaks
+            between floor and ceiling are candidates here; Praat also ranks
+            peaks above the ceiling, which can crowd out usable ones when
+            the value is small.
+        very_accurate: Praat's "Very accurate" (default False). For AC the
+            window becomes the Gaussian of Boersma (1993, postscript) with a
+            physical length of twice the effective periods_per_window
+            (6 / floor instead of a 3 / floor Hanning window); frames are
+            placed for that longer window.
 
     Returns:
         Pitch object
@@ -756,8 +775,20 @@ def sound_to_pitch(
     if time_step <= 0:
         time_step = 0.25 / pitch_floor if method == "cc" else 0.75 / pitch_floor
 
-    # Window duration: periods_per_window periods of minimum pitch
+    if max_candidates is None:
+        n_voiced = 15
+    else:
+        if int(max_candidates) != max_candidates or max_candidates < 2:
+            raise ValueError(f"max_candidates must be a whole number >= 2, got {max_candidates}")
+        # Praat's count includes the unvoiced candidate.
+        n_voiced = max(int(max_candidates), int(np.floor(pitch_ceiling / pitch_floor))) - 1
+    gaussian = bool(very_accurate) and method == "ac"
+
+    # Window duration: periods_per_window periods of minimum pitch (the
+    # Gaussian's physical length is twice its effective length)
     window_duration = periods_per_window / pitch_floor
+    if gaussian:
+        window_duration *= 2.0
 
     # Lag range for pitch search
     min_lag = int(np.ceil(sample_rate / pitch_ceiling))
@@ -779,7 +810,7 @@ def sound_to_pitch(
     # For AC method: generate window and compute its autocorrelation
     # For CC method: no windowing needed
     if method == "ac":
-        window = _hanning_window(window_samples)
+        window = _gaussian_window(window_samples) if gaussian else _hanning_window(window_samples)
         r_w = _compute_window_autocorrelation(window, max_lag)
     else:
         window = None
@@ -870,6 +901,7 @@ def sound_to_pitch(
             windowed = frame_samples * window
             r = _compute_autocorrelation(windowed, max_lag)
             peaks, raw_ac_max = _find_autocorrelation_peaks(r, r_w, min_lag, max_lag, sample_rate,
+                                                 max_candidates=n_voiced,
                                                  local_intensity=local_intensity,
                                                  apply_intensity_adjustment=apply_intensity_adjustment)
         else:
@@ -877,7 +909,7 @@ def sound_to_pitch(
             r = _compute_forward_cross_correlation(samples, center_sample,
                                                    half_window_samples, cc_segment_samples,
                                                    frame_mean, max_lag)
-            peaks, raw_ac_max = _find_cc_peaks(r, min_lag, max_lag, sample_rate)
+            peaks, raw_ac_max = _find_cc_peaks(r, min_lag, max_lag, sample_rate, n_voiced)
 
         # Create candidates list
         candidates = []

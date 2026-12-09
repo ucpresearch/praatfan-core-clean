@@ -105,7 +105,7 @@ pub use error::{Error, Result};
 /// - `FormantFrame`: Single frame of formant data
 /// - `FormantPoint`: Individual formant (frequency + bandwidth)
 /// - `sound_to_formant_burg`: Compute formants using Burg's LPC method
-pub use formant::{sound_to_formant_burg, Formant, FormantFrame, FormantPoint};
+pub use formant::{sound_to_formant_burg, sound_to_formant_burg_poles, Formant, FormantFrame, FormantPoint};
 
 /// Harmonicity (HNR) analysis types and functions.
 ///
@@ -123,7 +123,7 @@ pub use harmonicity::{
 /// - `Intensity`: Result of intensity analysis
 /// - `Interpolation`: Method for interpolating between frames
 /// - `sound_to_intensity`: Compute intensity contour
-pub use intensity::{sound_to_intensity, Intensity, Interpolation};
+pub use intensity::{sound_to_intensity, sound_to_intensity_with, Intensity, Interpolation};
 
 /// Pitch (F0) analysis types and functions.
 ///

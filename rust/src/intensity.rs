@@ -322,6 +322,18 @@ fn kaiser_window(n: usize, beta: f64) -> Vec<f64> {
 ///
 /// Intensity object containing time points and dB values.
 pub fn sound_to_intensity(sound: &Sound, min_pitch: f64, time_step: f64) -> Intensity {
+    sound_to_intensity_with(sound, min_pitch, time_step, true)
+}
+
+/// [`sound_to_intensity`] with Praat's "Subtract mean" setting:
+/// `subtract_mean = false` keeps each frame's mean pressure (DC offset) in
+/// the measurement instead of removing it before windowing.
+pub fn sound_to_intensity_with(
+    sound: &Sound,
+    min_pitch: f64,
+    time_step: f64,
+    subtract_mean: bool,
+) -> Intensity {
     let samples = sound.samples();
     let sample_rate = sound.sample_rate();
 
@@ -398,9 +410,11 @@ pub fn sound_to_intensity(sound: &Sound, min_pitch: f64, time_step: f64) -> Inte
         // DC removal: subtract mean from samples
         // This removes any DC offset that would inflate the intensity
         // and ensures we measure only the AC (varying) component
-        let mean: f64 = frame_samples.iter().sum::<f64>() / frame_samples.len() as f64;
-        for s in frame_samples.iter_mut() {
-            *s -= mean;
+        if subtract_mean {
+            let mean: f64 = frame_samples.iter().sum::<f64>() / frame_samples.len() as f64;
+            for s in frame_samples.iter_mut() {
+                *s -= mean;
+            }
         }
 
         // Compute weighted mean square

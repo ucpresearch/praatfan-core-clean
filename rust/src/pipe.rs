@@ -90,6 +90,14 @@ struct PitchParams {
     octave_jump_cost: f64,
     #[serde(default = "d_0_14")]
     voiced_unvoiced_cost: f64,
+    /// Praat's "Max. number of candidates", counting the unvoiced one.
+    /// Absent = praatfan's default (unchanged output).
+    #[serde(default)]
+    max_candidates: Option<usize>,
+    /// Praat's "Very accurate": AC uses a Gaussian window of twice the
+    /// length; no effect on CC here.
+    #[serde(default)]
+    very_accurate: bool,
 }
 
 #[derive(Deserialize)]
@@ -98,8 +106,9 @@ struct FormantParams {
     /// 0 = auto (25% of window length).
     #[serde(default)]
     time_step: f64,
-    #[serde(default = "d_5usize")]
-    max_num_formants: usize,
+    /// Any positive multiple of 0.5; the LPC order is twice it.
+    #[serde(default = "d_5")]
+    max_num_formants: f64,
     #[serde(default = "d_5500")]
     max_formant_hz: f64,
     #[serde(default = "d_0_025")]
@@ -116,6 +125,10 @@ struct IntensityParams {
     /// 0 = auto (0.8/min_pitch).
     #[serde(default)]
     time_step: f64,
+    /// Praat's "Subtract mean": remove each frame's mean pressure (DC)
+    /// before windowing.
+    #[serde(default = "d_true")]
+    subtract_mean: bool,
 }
 
 #[derive(Deserialize)]
@@ -196,7 +209,7 @@ fn d_0_025() -> f64 { 0.025 }
 fn d_0_01_step() -> f64 { 0.01 }
 fn d_0_1() -> f64 { 0.1 }
 fn d_2() -> f64 { 2.0 }
-fn d_5usize() -> usize { 5 }
+fn d_5() -> f64 { 5.0 }
 fn d_0_005() -> f64 { 0.005 }
 fn d_5000() -> f64 { 5000.0 }
 fn d_0_002() -> f64 { 0.002 }
@@ -217,6 +230,7 @@ struct SoundParams {
     end_time: Option<f64>,
 }
 
+fn d_true() -> bool { true }
 fn d_f64le() -> String { "f64le".to_string() }
 
 // ── Response ─────────────────────────────────────────────────────────
@@ -517,11 +531,16 @@ fn pitch_analysis(
             p.pitch_floor, p.pitch_ceiling
         ));
     }
+    if let Some(n) = p.max_candidates {
+        if n < 2 {
+            return Err(format!("requires max_candidates >= 2, got {}", n));
+        }
+    }
     let periods_per_window = match method {
         PitchMethod::Ac => 3.0,
         PitchMethod::Cc => 2.0,
     };
-    let pitch = crate::pitch::sound_to_pitch_internal(
+    let pitch = crate::pitch::sound_to_pitch_internal_with(
         sound,
         p.time_step,
         p.pitch_floor,
@@ -537,6 +556,8 @@ fn pitch_analysis(
         true,
         true,
         None,
+        p.max_candidates,
+        p.very_accurate,
     );
     to_value(&PitchResult {
         r#type: label,
@@ -548,22 +569,28 @@ fn pitch_analysis(
 
 fn formant_analysis(sound: &Sound, params: serde_json::Value) -> Result<serde_json::Value, String> {
     let p: FormantParams = parse(params)?;
-    if p.max_num_formants == 0 || p.max_formant_hz <= 0.0 || p.window_length <= 0.0 {
+    let poles = 2.0 * p.max_num_formants;
+    if !(poles.is_finite() && poles >= 2.0 && poles == poles.round() && poles <= 1000.0)
+        || !(p.max_formant_hz > 0.0)
+        || !(p.window_length > 0.0)
+    {
         return Err(format!(
-            "requires max_num_formants >= 1, max_formant_hz > 0, window_length > 0, \
-             got {} / {} / {}",
+            "requires max_num_formants >= 1 and a multiple of 0.5, max_formant_hz > 0, \
+             window_length > 0, got {} / {} / {}",
             p.max_num_formants, p.max_formant_hz, p.window_length
         ));
     }
-    let formant = sound.to_formant_burg(
+    let n_poles = poles as usize;
+    let formant = crate::formant::sound_to_formant_burg_poles(
+        sound,
         p.time_step,
-        p.max_num_formants,
+        n_poles,
         p.max_formant_hz,
         p.window_length,
         p.pre_emphasis_from,
     );
     let mut tracks = BTreeMap::new();
-    for n in 1..=p.max_num_formants {
+    for n in 1..=n_poles / 2 {
         tracks.insert(format!("F{}", n), formant.formant_values(n).to_vec());
         tracks.insert(format!("B{}", n), formant.bandwidth_values(n).to_vec());
     }
@@ -583,7 +610,8 @@ fn intensity_analysis(
     if p.min_pitch <= 0.0 {
         return Err(format!("requires min_pitch > 0, got {}", p.min_pitch));
     }
-    let intensity = sound.to_intensity(p.min_pitch, p.time_step);
+    let intensity =
+        crate::intensity::sound_to_intensity_with(sound, p.min_pitch, p.time_step, p.subtract_mean);
     to_value(&ContourResult {
         r#type: "intensity",
         times: intensity.times().to_vec(),
@@ -1271,5 +1299,57 @@ mod tests {
         assert_eq!(resp["ok"], false);
         let resp = request(r#"[{"type": "sound", "gapless": false}]"#);
         assert_eq!(resp["ok"], false, "gapless is top-level, not per analysis");
+    }
+
+    #[test]
+    fn half_formants_set_the_poles() {
+        let resp = request(r#"[{"type": "formant_burg"}, {"type": "formant_burg", "max_num_formants": 5.0},
+            {"type": "formant_burg", "max_num_formants": 5.5}, {"type": "formant_burg", "max_num_formants": 4.5}]"#);
+        assert_eq!(resp["ok"], true, "{resp}");
+        let r = &resp["results"];
+        assert_eq!(r[0], r[1], "5 and 5.0 are the same request");
+        assert!(r[2].get("F5").is_some() && r[2].get("F6").is_none(), "5.5 reports F1..F5");
+        assert!(r[3].get("F4").is_some() && r[3].get("F5").is_none(), "4.5 reports F1..F4");
+        assert_ne!(r[2]["F1"], r[0]["F1"], "11 poles differ from 10");
+        for bad in ["5.3", "0.5", "0", "-5"] {
+            let resp = request(&format!(r#"[{{"type": "formant_burg", "max_num_formants": {bad}}}]"#));
+            assert_eq!(resp["ok"], false, "max_num_formants {bad} must be refused");
+        }
+    }
+
+    #[test]
+    fn intensity_subtract_mean_is_optional() {
+        let resp = request(r#"[{"type": "intensity"}, {"type": "intensity", "subtract_mean": true},
+            {"type": "intensity", "subtract_mean": false}]"#);
+        let r = &resp["results"];
+        assert_eq!(r[0], r[1]);
+        assert_ne!(r[0]["values"], r[2]["values"]);
+        // with a DC offset, keeping the mean raises every frame
+        let x: Vec<f64> = (0..16000).map(|i| 0.1 * libm::sin(i as f64 * 0.2) + 0.5).collect();
+        let resp: serde_json::Value = serde_json::from_str(&handle_request_samples(x, 16000.0,
+            r#"{"analyses": [{"type": "intensity"}, {"type": "intensity", "subtract_mean": false}]}"#)).unwrap();
+        let on = resp["results"][0]["values"].as_array().unwrap();
+        let off = resp["results"][1]["values"].as_array().unwrap();
+        assert!(on.iter().zip(off).all(|(a, b)| b.as_f64().unwrap() > a.as_f64().unwrap() + 10.0));
+    }
+
+    #[test]
+    fn pitch_candidates_and_very_accurate() {
+        for m in ["pitch_ac", "pitch_cc"] {
+            let resp = request(&format!(r#"[{{"type": "{m}"}}, {{"type": "{m}", "very_accurate": false}},
+                {{"type": "{m}", "max_candidates": 40}}, {{"type": "{m}", "very_accurate": true}}]"#));
+            assert_eq!(resp["ok"], true, "{resp}");
+            let r = &resp["results"];
+            assert_eq!(r[0], r[1], "{m}: very_accurate false is the default");
+            assert_eq!(arr_len(&r[2], "times"), arr_len(&r[0], "times"));
+            if m == "pitch_ac" {
+                // the Gaussian is twice as long, so frames start later
+                assert!(arr_len(&r[3], "times") < arr_len(&r[0], "times"));
+            } else {
+                assert_eq!(r[3], r[0], "very_accurate has no effect on CC here");
+            }
+            let resp = request(&format!(r#"[{{"type": "{m}", "max_candidates": 1}}]"#));
+            assert_eq!(resp["ok"], false, "max_candidates 1 is refused");
+        }
     }
 }
