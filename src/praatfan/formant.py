@@ -574,17 +574,24 @@ def _lowpass_block(samples: np.ndarray, upfactor: float, anti_turn_around: int,
     compat (compat="praat"): the cut as Praat makes it (black-box,
     scripts/compat/resample_blackbox.py, E4): in the packed real-FFT layout
     (Re 0, Re 1, Im 1, Re 2, Im 2, ...) every entry from index
-    floor(upfactor * nfft) - 2 on is zeroed. That index is an imaginary
-    slot, so the last bin below the cut keeps its real part only."""
+    floor(upfactor * nfft) - 2 on is zeroed. When that index is even it is
+    an imaginary slot, so the last bin below the cut keeps its real part
+    only; when odd, whole bins are zeroed (black-box 2026-12-09: Praat to
+    1.5e-12 at 22050 and 24000 Hz -> 11 kHz, where it is odd; zeroing the
+    imaginary part there too was 2e-4..6e-4 off)."""
     n = len(samples)
     padded = np.zeros(nfft, dtype=np.float64)
     padded[anti_turn_around:anti_turn_around + n] = samples
     spectrum = np.fft.rfft(padded)
     if compat:
-        first_zero = int(math.floor(upfactor * nfft)) - 2  # packed index, even
-        half_bin = first_zero // 2  # Re kept, Im zeroed
-        spectrum[half_bin] = spectrum[half_bin].real
-        spectrum[half_bin + 1:] = 0.0
+        # packed index: 0 = Re 0, 2k - 1 = Re k, 2k = Im k
+        first_zero = max(1, int(math.floor(upfactor * nfft)) - 2)
+        if first_zero % 2 == 0:
+            half_bin = first_zero // 2  # Re kept, Im zeroed
+            spectrum[half_bin] = spectrum[half_bin].real
+            spectrum[half_bin + 1:] = 0.0
+        else:
+            spectrum[(first_zero + 1) // 2:] = 0.0
         return np.fft.irfft(spectrum, nfft)[anti_turn_around:anti_turn_around + n]
     cutoff_bin = int(math.floor(upfactor * nfft / 2))
     spectrum[cutoff_bin:] = 0.0

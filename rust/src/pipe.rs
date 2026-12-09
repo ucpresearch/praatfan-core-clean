@@ -39,6 +39,12 @@
 //!
 //! `gapless` (top level, default `true`): `false` keeps an MP3's encoder delay
 //! and padding, as Praat does. No other format changes.
+//!
+//! `compat` (top level; draft spec `docs/pipe-compat.md`): absent or
+//! `"default"` keeps this engine's own defaults, which never change between
+//! releases; `"praat"` gets as close to Praat's output as the engine can
+//! (pitch, harmonicity, intensity, formant; `gapless` then defaults to
+//! `false`). Explicit parameters still win. The response echoes the value.
 
 use std::collections::BTreeMap;
 
@@ -64,7 +70,22 @@ pub struct PipeRequest {
     /// way (Ogg Vorbis is always trimmed). See docs/pipe-sound.md.
     #[serde(default)]
     pub gapless: Option<bool>,
+    /// `"default"` or `"praat"`; see the module docs.
+    #[serde(default)]
+    pub compat: Option<String>,
     pub analyses: Vec<serde_json::Value>,
+}
+
+/// The request's `compat` value as a switch (`Err` for an unknown value).
+fn compat_of(req: &PipeRequest) -> Result<bool, String> {
+    match req.compat.as_deref() {
+        None | Some("default") => Ok(false),
+        Some("praat") => Ok(true),
+        Some(other) => Err(format!(
+            "unknown compat {:?} (expected \"default\" or \"praat\")",
+            other
+        )),
+    }
 }
 
 /// Parameters for `pitch_ac` / `pitch_cc`. Defaults are Praat's command
@@ -239,6 +260,9 @@ fn d_f64le() -> String { "f64le".to_string() }
 pub struct PipeResponse {
     pub ok: bool,
     pub version: &'static str,
+    /// The request's `compat`, echoed when it was given.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compat: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -366,6 +390,7 @@ fn respond(input: &str, audio: Audio) -> String {
             let resp = PipeResponse {
                 ok: false,
                 version: env!("CARGO_PKG_VERSION"),
+                compat: None,
                 error: Some(e),
                 duration: None,
                 sample_rate: None,
@@ -400,7 +425,8 @@ fn decode_to_sound(
 }
 
 fn load_sound(req: &PipeRequest, audio: Audio) -> Result<Sound, String> {
-    let gapless = req.gapless.unwrap_or(true);
+    // compat "praat": keep an MP3's encoder delay, as Praat does
+    let gapless = req.gapless.unwrap_or(!compat_of(req)?);
     match audio {
         #[cfg(not(target_arch = "wasm32"))]
         Audio::File => {
@@ -443,17 +469,19 @@ fn handle_inner(input: &str, audio: Audio) -> Result<String, String> {
     let req: PipeRequest =
         serde_json::from_str(input).map_err(|e| format!("invalid JSON request: {}", e))?;
 
+    let compat = compat_of(&req)?;
     let sound = load_sound(&req, audio)?;
 
     let mut results = Vec::with_capacity(req.analyses.len());
     let mut warnings = Vec::new();
     for (i, spec) in req.analyses.iter().enumerate() {
-        results.push(run_analysis(&sound, spec, i, &mut warnings)?);
+        results.push(run_analysis(&sound, spec, i, &mut warnings, compat)?);
     }
 
     let resp = PipeResponse {
         ok: true,
         version: env!("CARGO_PKG_VERSION"),
+        compat: req.compat.clone(),
         error: None,
         duration: Some(sound.duration()),
         sample_rate: Some(sound.sample_rate()),
@@ -468,6 +496,7 @@ fn run_analysis(
     spec: &serde_json::Value,
     index: usize,
     warnings: &mut Vec<String>,
+    compat: bool,
 ) -> Result<serde_json::Value, String> {
     let obj = spec
         .as_object()
@@ -484,12 +513,12 @@ fn run_analysis(
     let ctx = |e: String| format!("analyses[{}] ({}): {}", index, atype, e);
 
     let result = match atype.as_str() {
-        "pitch_ac" => pitch_analysis(sound, params, PitchMethod::Ac, "pitch_ac"),
-        "pitch_cc" => pitch_analysis(sound, params, PitchMethod::Cc, "pitch_cc"),
-        "formant_burg" => formant_analysis(sound, params),
-        "intensity" => intensity_analysis(sound, params),
+        "pitch_ac" => pitch_analysis(sound, params, PitchMethod::Ac, "pitch_ac", compat),
+        "pitch_cc" => pitch_analysis(sound, params, PitchMethod::Cc, "pitch_cc", compat),
+        "formant_burg" => formant_analysis(sound, params, compat),
+        "intensity" => intensity_analysis(sound, params, compat),
         "harmonicity_ac" | "harmonicity_cc" => {
-            harmonicity_analysis(sound, params, atype == "harmonicity_ac").map(|(r, w)| {
+            harmonicity_analysis(sound, params, atype == "harmonicity_ac", compat).map(|(r, w)| {
                 if let Some(w) = w {
                     warnings.push(format!("analyses[{}] ({}): {}", index, atype, w));
                 }
@@ -523,6 +552,7 @@ fn pitch_analysis(
     params: serde_json::Value,
     method: PitchMethod,
     label: &'static str,
+    compat: bool,
 ) -> Result<serde_json::Value, String> {
     let p: PitchParams = parse(params)?;
     if !(p.pitch_floor > 0.0 && p.pitch_ceiling > p.pitch_floor) {
@@ -540,7 +570,7 @@ fn pitch_analysis(
         PitchMethod::Ac => 3.0,
         PitchMethod::Cc => 2.0,
     };
-    let pitch = crate::pitch::sound_to_pitch_internal_with(
+    let pitch = crate::pitch::sound_to_pitch_internal_compat(
         sound,
         p.time_step,
         p.pitch_floor,
@@ -558,6 +588,7 @@ fn pitch_analysis(
         None,
         p.max_candidates,
         p.very_accurate,
+        compat,
     );
     to_value(&PitchResult {
         r#type: label,
@@ -567,7 +598,11 @@ fn pitch_analysis(
     })
 }
 
-fn formant_analysis(sound: &Sound, params: serde_json::Value) -> Result<serde_json::Value, String> {
+fn formant_analysis(
+    sound: &Sound,
+    params: serde_json::Value,
+    compat: bool,
+) -> Result<serde_json::Value, String> {
     let p: FormantParams = parse(params)?;
     let poles = 2.0 * p.max_num_formants;
     if !(poles.is_finite() && poles >= 2.0 && poles == poles.round() && poles <= 1000.0)
@@ -581,13 +616,14 @@ fn formant_analysis(sound: &Sound, params: serde_json::Value) -> Result<serde_js
         ));
     }
     let n_poles = poles as usize;
-    let formant = crate::formant::sound_to_formant_burg_poles(
+    let formant = crate::formant::sound_to_formant_burg_compat(
         sound,
         p.time_step,
         n_poles,
         p.max_formant_hz,
         p.window_length,
         p.pre_emphasis_from,
+        compat,
     );
     let mut tracks = BTreeMap::new();
     for n in 1..=n_poles / 2 {
@@ -605,13 +641,19 @@ fn formant_analysis(sound: &Sound, params: serde_json::Value) -> Result<serde_js
 fn intensity_analysis(
     sound: &Sound,
     params: serde_json::Value,
+    compat: bool,
 ) -> Result<serde_json::Value, String> {
     let p: IntensityParams = parse(params)?;
     if p.min_pitch <= 0.0 {
         return Err(format!("requires min_pitch > 0, got {}", p.min_pitch));
     }
-    let intensity =
-        crate::intensity::sound_to_intensity_with(sound, p.min_pitch, p.time_step, p.subtract_mean);
+    let intensity = crate::intensity::sound_to_intensity_compat(
+        sound,
+        p.min_pitch,
+        p.time_step,
+        p.subtract_mean,
+        compat,
+    );
     to_value(&ContourResult {
         r#type: "intensity",
         times: intensity.times().to_vec(),
@@ -623,6 +665,7 @@ fn harmonicity_analysis(
     sound: &Sound,
     params: serde_json::Value,
     ac: bool,
+    compat: bool,
 ) -> Result<(serde_json::Value, Option<String>), String> {
     let p: HarmonicityParams = parse(params)?;
     if p.min_pitch <= 0.0 || p.time_step <= 0.0 {
@@ -651,11 +694,16 @@ fn harmonicity_analysis(
         eprintln!("warning: {}", w);
         warning = Some(w);
     }
-    let harmonicity = if ac {
-        sound.to_harmonicity_ac(p.time_step, p.min_pitch, p.silence_threshold, periods)
-    } else {
-        sound.to_harmonicity_cc(p.time_step, p.min_pitch, p.silence_threshold, periods)
-    };
+    let harmonicity = crate::harmonicity::sound_to_harmonicity_compat(
+        sound,
+        if ac { PitchMethod::Ac } else { PitchMethod::Cc },
+        p.time_step,
+        p.min_pitch,
+        p.silence_threshold,
+        periods,
+        None,
+        compat,
+    );
     let result = to_value(&ContourResult {
         r#type: if ac { "harmonicity_ac" } else { "harmonicity_cc" },
         times: harmonicity.times().to_vec(),
@@ -980,6 +1028,46 @@ mod tests {
         assert!(!raw.contains("NaN"), "raw JSON must not contain NaN");
         let resp: serde_json::Value = serde_json::from_str(&raw).unwrap();
         assert_eq!(resp["ok"], true);
+    }
+
+    fn request_compat(compat: &str, analyses: &str) -> serde_json::Value {
+        let input = format!(
+            r#"{{"wav_path": {:?}, "compat": {:?}, "analyses": {}}}"#,
+            FIXTURE, compat, analyses
+        );
+        serde_json::from_str(&handle_request(&input)).expect("response must be valid JSON")
+    }
+
+    const ALL_COMPAT: &str = r#"[{"type": "pitch_ac"}, {"type": "pitch_cc"},
+        {"type": "formant_burg"}, {"type": "intensity"},
+        {"type": "harmonicity_ac"}, {"type": "harmonicity_cc"}]"#;
+
+    #[test]
+    fn compat_default_equals_absent_and_is_echoed() {
+        let plain = request(ALL_COMPAT);
+        let dflt = request_compat("default", ALL_COMPAT);
+        assert_eq!(plain["ok"], true);
+        assert!(plain.get("compat").is_none());
+        assert_eq!(dflt["compat"], "default");
+        assert_eq!(plain["results"], dflt["results"]);
+    }
+
+    #[test]
+    fn compat_praat_changes_values_and_is_echoed() {
+        let plain = request(ALL_COMPAT);
+        let praat = request_compat("praat", ALL_COMPAT);
+        assert_eq!(praat["ok"], true, "{}", praat);
+        assert_eq!(praat["compat"], "praat");
+        for i in 0..6 {
+            assert_ne!(plain["results"][i], praat["results"][i], "analysis {}", i);
+        }
+    }
+
+    #[test]
+    fn compat_unknown_value_is_an_error() {
+        let resp = request_compat("parselmouth", r#"[{"type": "intensity"}]"#);
+        assert_eq!(resp["ok"], false);
+        assert!(resp["error"].as_str().unwrap().contains("compat"), "{}", resp);
     }
 
     #[test]

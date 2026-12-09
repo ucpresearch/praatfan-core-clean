@@ -1026,12 +1026,28 @@ fn lowpass_block(
     anti_turn_around: usize,
     nfft: usize,
     lookup: &mut crate::smallft::DrftLookup,
+    compat: bool,
 ) -> Vec<f64> {
     let n = samples.len();
     let mut buf: Vec<f64> = vec![0.0; nfft];
     buf[anti_turn_around..anti_turn_around + n].copy_from_slice(samples);
 
     lookup.spx_drft_forward(&mut buf);
+
+    if compat {
+        // The cut as Praat makes it (black-box, scripts/compat/
+        // resample_blackbox.py, E4): in this packed layout every entry from
+        // index floor(upfactor * nfft) - 2 on is zeroed. That index is an
+        // imaginary slot (Im of bin k at 2k), so the last bin below the cut
+        // keeps its real part only.
+        let first_zero = ((upfactor * nfft as f64).floor() as usize).saturating_sub(2).max(1);
+        for v in buf[first_zero.min(nfft)..].iter_mut() {
+            *v = 0.0;
+        }
+        lookup.spx_drft_backward(&mut buf);
+        let inv_n = 1.0 / (nfft as f64);
+        return (0..n).map(|i| buf[anti_turn_around + i] * inv_n).collect();
+    }
 
     let half = nfft / 2;
     let cutoff_bin = (upfactor * (nfft as f64) / 2.0).floor() as usize;
@@ -1082,25 +1098,26 @@ fn lowpass_block(
 /// implementation in ``src/praatfan/formant.py:_resample`` bit-for-bit
 /// modulo FFT-library differences.
 pub(crate) fn resample(samples: &[f64], old_rate: f64, new_rate: f64) -> Vec<f64> {
-    resample_two_stage(samples, old_rate, new_rate, 50, 1000)
+    resample_compat(samples, old_rate, new_rate, false)
 }
 
-fn resample_two_stage(
-    samples: &[f64],
-    old_rate: f64,
-    new_rate: f64,
-    precision: usize,
-    anti_turn_around: usize,
-) -> Vec<f64> {
+/// [`resample`] with the `compat = "praat"` switch. `compat = true` is
+/// Praat's `Sound: Resample` at precision 50 (black-box, exact to ~1e-11;
+/// scripts/compat/resample_blackbox.py): length round(n * new / old), the
+/// output axis centred in the original duration, Praat's low-pass cut, and
+/// stage 2 by Boersma (1993) eq. 22 with depth = precision, shrinking near
+/// the ends.
+pub(crate) fn resample_compat(samples: &[f64], old_rate: f64, new_rate: f64, compat: bool) -> Vec<f64> {
     resample_two_stage_with(
         samples,
         old_rate,
         new_rate,
-        precision,
-        anti_turn_around,
+        RESAMPLE_PRECISION,
+        1000,
         STAGE1_MAX_WHOLE_NFFT,
         STAGE1_CHUNK_CORE,
         STAGE1_CHUNK_OVERLAP,
+        compat,
     )
 }
 
@@ -1132,6 +1149,7 @@ fn resample_two_stage_with(
     max_whole_nfft: usize,
     core: usize,
     overlap: usize,
+    compat: bool,
 ) -> Vec<f64> {
     if (old_rate - new_rate).abs() < 1e-6 {
         return samples.to_vec();
@@ -1140,9 +1158,30 @@ fn resample_two_stage_with(
     if n == 0 {
         return Vec::new();
     }
-    let n_out = ((n as f64) * new_rate / old_rate).floor() as usize;
+    let n_out = if compat {
+        // Praat's length
+        ((n as f64) * new_rate / old_rate).round() as usize
+    } else {
+        ((n as f64) * new_rate / old_rate).floor() as usize
+    };
     let ratio = old_rate / new_rate;
     let n_half = (precision as f64) + 0.5;
+    // compat: input position of output 0 on Praat's centred axis
+    let x0 = if compat {
+        let x1 = (n as f64 / old_rate - (n_out as f64 - 1.0) / new_rate) / 2.0;
+        Some(x1 * old_rate - 0.5)
+    } else {
+        None
+    };
+    let out_pos = |m: usize| match x0 {
+        None => (m as f64 + 0.5) * ratio - 0.5,
+        Some(x0) => x0 + m as f64 * ratio,
+    };
+    let interpolate = |src: &[f64], src_off: usize, n_in: usize, m0: usize, m1: usize,
+                       table: &ResampleTable| match x0 {
+        None => interpolate(src, src_off, n_in, m0, m1, ratio, n_half, table),
+        Some(x0) => interpolate_eq22(src, src_off, n_in, m0, m1, ratio, precision, x0),
+    };
 
     // Use the process-wide kernel for the common (precision, oversample)
     // pair; build once per call only for nonstandard precisions (none of the
@@ -1157,7 +1196,7 @@ fn resample_two_stage_with(
 
     // Upsampling: no stage 1; interpolate the input directly.
     if new_rate > old_rate {
-        return interpolate(samples, 0, n, 0, n_out, ratio, n_half, table);
+        return interpolate(samples, 0, n, 0, n_out, table);
     }
 
     // Stage 1: FFT brick-wall lowpass at source rate (cutoff at the new
@@ -1166,8 +1205,9 @@ fn resample_two_stage_with(
     let whole_nfft = next_pow2(n + 2 * anti_turn_around);
     if whole_nfft <= max_whole_nfft {
         let mut lookup = crate::smallft::DrftLookup::new(whole_nfft);
-        let filtered = lowpass_block(samples, upfactor, anti_turn_around, whole_nfft, &mut lookup);
-        return interpolate(&filtered, 0, n, 0, n_out, ratio, n_half, table);
+        let filtered =
+            lowpass_block(samples, upfactor, anti_turn_around, whole_nfft, &mut lookup, compat);
+        return interpolate(&filtered, 0, n, 0, n_out, table);
     }
 
     // Chunked: one FFT size (and one set of tables) for every block; the
@@ -1192,13 +1232,14 @@ fn resample_two_stage_with(
         if end == n {
             m1 = n_out;
         } else {
-            while m1 < n_out && (m1 as f64 + 0.5) * ratio - 0.5 < end as f64 {
+            while m1 < n_out && out_pos(m1) < end as f64 {
                 m1 += 1;
             }
         }
         if m1 > m0 {
-            let block = lowpass_block(&samples[a..b], upfactor, anti_turn_around, nfft, &mut lookup);
-            out.extend(interpolate(&block, a, n, m0, m1, ratio, n_half, table));
+            let block =
+                lowpass_block(&samples[a..b], upfactor, anti_turn_around, nfft, &mut lookup, compat);
+            out.extend(interpolate(&block, a, n, m0, m1, table));
         }
         m0 = m1;
         start = end;
@@ -1291,6 +1332,85 @@ fn interpolate(
     chunks.concat()
 }
 
+/// compat stage 2: Boersma (1993) eq. 22 with depth N = precision (Praat
+/// manual, "Sound: Resample": sinc interpolation "with a depth equal to
+/// Precision"). For output position x with i0 = floor(x) and phl = x - i0,
+/// taps i0-N+1 ..= i0+N, weight sinc(d) * (0.5 + 0.5 cos(pi |d| / den)),
+/// d = x - i, den = phl + N for taps at or left of x and (1 - phl) + N to
+/// the right. Near the ends the depth shrinks so that no tap falls outside
+/// the signal: depth 2 is a Catmull-Rom cubic, 1 linear, 0 the end sample
+/// (black-box, scripts/compat/resample_blackbox.py, E1 and E5). Same
+/// arithmetic as the Python `_interpolate_eq22`.
+#[allow(clippy::too_many_arguments)]
+fn interpolate_eq22(
+    src: &[f64],
+    src_off: usize,
+    n_in: usize,
+    m0: usize,
+    m1: usize,
+    ratio: f64,
+    depth: usize,
+    x0: f64,
+) -> Vec<f64> {
+    let pi = std::f64::consts::PI;
+    let off = src_off as isize;
+    let at = |i: isize| src[(i - off) as usize];
+    let sample_at = |m: usize| -> f64 {
+        let x = x0 + m as f64 * ratio;
+        let i0 = libm::floor(x) as isize;
+        let phl = x - i0 as f64;
+        let d_eff = (depth as isize).min(i0 + 1).min(n_in as isize - 1 - i0);
+        if d_eff <= 0 {
+            return if x < 0.5 * n_in as f64 { at(0) } else { at(n_in as isize - 1) };
+        }
+        if d_eff == 1 {
+            return at(i0) * (1.0 - phl) + at(i0 + 1) * phl;
+        }
+        if d_eff == 2 {
+            let t = phl;
+            let t2 = t * t;
+            let t3 = t2 * t;
+            return 0.5
+                * (at(i0 - 1) * (-t3 + 2.0 * t2 - t)
+                    + at(i0) * (3.0 * t3 - 5.0 * t2 + 2.0)
+                    + at(i0 + 1) * (-3.0 * t3 + 4.0 * t2 + t)
+                    + at(i0 + 2) * (t3 - t2));
+        }
+        let mut acc = 0.0;
+        for k in (i0 - d_eff + 1)..=(i0 + d_eff) {
+            let d = x - k as f64;
+            let den = if d >= 0.0 { phl + d_eff as f64 } else { (1.0 - phl) + d_eff as f64 };
+            let s = if d == 0.0 { 1.0 } else { libm::sin(pi * d) / (pi * d) };
+            acc += at(k) * s * (0.5 + 0.5 * libm::cos(pi * d.abs() / den));
+        }
+        acc
+    };
+    const CHUNK: usize = 16384;
+    let n_chunks = (m1 - m0).div_ceil(CHUNK);
+    let chunks = crate::parallel::map_frames(n_chunks, || (), |_, c| {
+        (m0 + c * CHUNK..(m0 + (c + 1) * CHUNK).min(m1)).map(sample_at).collect::<Vec<f64>>()
+    });
+    chunks.concat()
+}
+
+/// The formant Gaussian as Praat applies it (compat, black-box 2026-12-08):
+/// exp(-12 x^2) with x = (i - mid) / (mid + 1), edge value subtracted on the
+/// same scale, mid = (n - 1) / 2.
+fn gaussian_window_praat(n: usize) -> Vec<f64> {
+    if n <= 1 {
+        return vec![1.0];
+    }
+    let mid = (n as f64 - 1.0) / 2.0;
+    let e = mid / (mid + 1.0);
+    let edge = libm::exp(-12.0 * e * e);
+    (0..n)
+        .map(|i| {
+            let x = (i as f64 - mid) / (mid + 1.0);
+            (libm::exp(-12.0 * x * x) - edge) / (1.0 - edge)
+        })
+        .collect()
+}
+
 // =============================================================================
 // Main Formant Analysis Function
 // =============================================================================
@@ -1362,6 +1482,29 @@ pub fn sound_to_formant_burg_poles(
     window_length: f64,
     pre_emphasis_from: f64,
 ) -> Formant {
+    sound_to_formant_burg_compat(
+        sound, time_step, n_poles, max_formant_hz, window_length, pre_emphasis_from, false,
+    )
+}
+
+/// [`sound_to_formant_burg_poles`] with the `compat = "praat"` switch.
+///
+/// `compat = false` is byte-identical to [`sound_to_formant_burg_poles`].
+/// `compat = true` follows Praat (black-box against Praat 6.1.38, see
+/// `docs/compat-findings.md`): Praat's resampler (see [`resample_compat`]);
+/// frames placed on the resampled sound and its centred time axis, in the
+/// arithmetic that reproduces Praat's frame times bit for bit; an even
+/// window starting one sample after floor(position) - n / 2; the Gaussian
+/// scaled by (mid + 1).
+pub fn sound_to_formant_burg_compat(
+    sound: &Sound,
+    time_step: f64,
+    n_poles: usize,
+    max_formant_hz: f64,
+    window_length: f64,
+    pre_emphasis_from: f64,
+    compat: bool,
+) -> Formant {
     let max_num_formants = n_poles / 2;
     let original_samples = sound.samples();
     let original_rate = sound.sample_rate();
@@ -1376,7 +1519,8 @@ pub fn sound_to_formant_burg_poles(
     // input with a 5500 Hz ceiling its result equals analysing at 11 kHz).
     let target_rate = 2.0 * max_formant_hz;
     let (samples, sample_rate) = if target_rate != original_rate {
-        let resampled = resample(original_samples.as_slice().unwrap(), original_rate, target_rate);
+        let resampled =
+            resample_compat(original_samples.as_slice().unwrap(), original_rate, target_rate, compat);
         (resampled, target_rate)
     } else {
         (original_samples.to_vec(), original_rate)
@@ -1391,7 +1535,12 @@ pub fn sound_to_formant_burg_poles(
     //
     // Filter: x'[i] = x[i] - α × x[i-1]
     // where α = exp(-2π × F × Δt), F = pre_emphasis_from frequency
+    // compat: time of sample 0 on Praat's axis
+    let x1r = (original_samples.len() as f64 / original_rate
+        - (samples.len() as f64 - 1.0) / sample_rate)
+        / 2.0;
     let dt = 1.0 / sample_rate;
+    let dx = dt; // sample period (compat frame arithmetic)
     let alpha = libm::exp(-2.0 * std::f64::consts::PI * pre_emphasis_from * dt);
 
     let mut pre_emphasized = vec![0.0; samples.len()];
@@ -1411,7 +1560,7 @@ pub fn sound_to_formant_burg_poles(
 
     // Convert to samples, ensuring odd number for symmetric window
     let mut window_samples = (physical_window_duration * sample_rate).round() as usize;
-    if window_samples % 2 == 0 {
+    if window_samples % 2 == 0 && !compat {
         window_samples += 1;
     }
     let half_window = window_samples / 2;
@@ -1428,7 +1577,7 @@ pub fn sound_to_formant_burg_poles(
     let lpc_order = n_poles;
 
     // Generate the Gaussian analysis window (computed once, reused for all frames)
-    let window = gaussian_window(window_samples);
+    let window = if compat { gaussian_window_praat(window_samples) } else { gaussian_window(window_samples) };
 
     // =========================================================================
     // Step 4: Frame timing calculation
@@ -1436,9 +1585,19 @@ pub fn sound_to_formant_burg_poles(
     // Frames are centered within the signal, with equal margins at start and end.
     // n_frames = floor((duration - window_duration) / time_step) + 1
     // t1 = (duration - (n_frames - 1) × time_step) / 2
-    let n_frames = ((duration - physical_window_duration) / time_step).floor() as usize + 1;
-    let n_frames = n_frames.max(1);
-    let t1 = (duration - (n_frames - 1) as f64 * time_step) / 2.0;
+    let (n_frames, t1) = if compat {
+        // Frames over the resampled sound; this arrangement reproduces
+        // Praat's frame times bit for bit (70/70 dev files)
+        let span = samples.len() as f64 * (1.0 / sample_rate);
+        let n = ((span - physical_window_duration) / time_step).floor();
+        let n = if n >= 0.0 { n as usize + 1 } else { 1 };
+        let t1 = x1r + 0.5 * (samples.len() as f64 * dx - dx - (n - 1) as f64 * time_step);
+        (n, t1)
+    } else {
+        let n = ((duration - physical_window_duration) / time_step).floor() as usize + 1;
+        let n = n.max(1);
+        (n, (duration - (n - 1) as f64 * time_step) / 2.0)
+    };
 
     // =========================================================================
     // Step 5: Process each frame
@@ -1452,8 +1611,15 @@ pub fn sound_to_formant_burg_poles(
         // -----------------------------------------------------------------
         // Extract frame samples from pre-emphasized signal
         // -----------------------------------------------------------------
-        let center_sample = (t * sample_rate).round() as isize;
-        let start_sample = center_sample - half_window as isize;
+        let start_sample = if compat {
+            // Even window starting one sample after floor(position) - n / 2,
+            // the position by division by dx as Praat's arithmetic lands
+            // (exact integer positions: every fourth frame at 68.75 samples)
+            libm::floor((t - x1r) / dx) as isize - half_window as isize + 1
+        } else {
+            let center_sample = (t * sample_rate).round() as isize;
+            center_sample - half_window as isize
+        };
         let end_sample = start_sample + window_samples as isize;
 
         // Handle boundary cases (frames near start/end of signal)
@@ -1568,7 +1734,7 @@ mod stage1_chunk_tests {
     }
 
     fn rs(x: &[f64], max_whole: usize, core: usize, overlap: usize) -> Vec<f64> {
-        resample_two_stage_with(x, 16_000.0, 11_000.0, 50, 1000, max_whole, core, overlap)
+        resample_two_stage_with(x, 16_000.0, 11_000.0, 50, 1000, max_whole, core, overlap, false)
     }
 
     /// Forced chunking (small blocks, ragged last block) gives the same
@@ -1597,8 +1763,8 @@ mod stage1_chunk_tests {
         for n in [8191usize, 8192, 8193, 20_000, 33_333] {
             let x = signal(n, 16_000.0);
             for (old, new) in [(16_000.0, 11_000.0), (44_100.0, 16_000.0), (48_000.0, 11_025.0)] {
-                let a = resample_two_stage_with(&x, old, new, 50, 1000, usize::MAX, 0, 0);
-                let b = resample_two_stage_with(&x, old, new, 50, 1000, 1, 4096, 256);
+                let a = resample_two_stage_with(&x, old, new, 50, 1000, usize::MAX, 0, 0, false);
+                let b = resample_two_stage_with(&x, old, new, 50, 1000, 1, 4096, 256, false);
                 assert_eq!(a.len(), b.len(), "n {n} {old}->{new}");
             }
         }

@@ -305,3 +305,51 @@ def compat_robust(path, w):
     if w.startswith("pitch"):
         return _run(snd, w, {"compat": True, "reference_peak": ref})
     return _run(snd, w, hnr_kw={"compat": True})
+
+
+# ---------------------------------------------------------------------------
+# The Rust engine through the pipe binary (PIPE env, default the repo build).
+import json as _json
+import os as _os
+import subprocess as _sp
+
+_PIPE = _os.environ.get("PIPE", _os.path.join(_os.path.dirname(__file__), "..", "..", "rust",
+                                               "target", "release", "praatfan-open-pipe"))
+_PIPE_TYPES = {"pitch_ac": {"type": "pitch_ac"}, "pitch_cc": {"type": "pitch_cc"},
+               "hnr_ac": {"type": "harmonicity_ac"}, "hnr_cc": {"type": "harmonicity_cc"},
+               "int": {"type": "intensity"}, "fmt": {"type": "formant_burg"}}
+
+
+def _arr(x):
+    return np.array([np.nan if v is None else v for v in x], float)
+
+
+def _rust(path, w, compat_value):
+    req = {"wav_path": path, "analyses": [_PIPE_TYPES[w]]}
+    if compat_value:
+        req["compat"] = compat_value
+    out = _json.loads(_sp.run([_PIPE], input=_json.dumps(req), capture_output=True,
+                              text=True, check=True).stdout)
+    assert out["ok"], out
+    r = out["results"][0]
+    if w.startswith("pitch"):
+        m = w[-2:]
+        return {f"pitch_{m}_t": _arr(r["times"]), f"pitch_{m}_f": _arr(r["frequencies"]),
+                f"pitch_{m}_s": _arr(r["strengths"])}
+    if w.startswith("hnr"):
+        return {f"{w}_t": _arr(r["times"]), f"{w}_v": _arr(r["values"])}
+    if w == "int":
+        return {"int_t": _arr(r["times"]), "int_v": _arr(r["values"])}
+    d = {"fmt_t": _arr(r["times"]), "fmt_n": np.asarray(r["n_formants"])}
+    for k in (1, 2, 3):
+        d[f"fmt_F{k}"] = _arr(r[f"F{k}"])
+        d[f"fmt_B{k}"] = _arr(r[f"B{k}"])
+    return d
+
+
+def rust_base(path, w):
+    return _rust(path, w, None)
+
+
+def rust_compat(path, w):
+    return _rust(path, w, "praat")

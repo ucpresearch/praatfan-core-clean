@@ -48,7 +48,7 @@
 
 use ndarray::Array1;
 
-use crate::pitch::{sound_to_pitch_internal, FrameTiming, PitchMethod};
+use crate::pitch::{sound_to_pitch_internal_compat, FrameTiming, PitchMethod};
 use crate::sound::Sound;
 
 /// Interpolation method for harmonicity values.
@@ -436,6 +436,7 @@ pub fn sound_to_harmonicity_ac(
         silence_threshold,
         periods_per_window,
         None, // reference_peak: legacy whole-file statistic
+        false,
     )
 }
 
@@ -470,6 +471,7 @@ pub fn sound_to_harmonicity_ac_referenced(
         silence_threshold,
         periods_per_window,
         resolved,
+        false,
     ))
 }
 
@@ -480,6 +482,7 @@ fn harmonicity_ac_internal(
     silence_threshold: f64,
     periods_per_window: f64,
     reference_peak: Option<f64>,
+    compat: bool,
 ) -> Harmonicity {
     // Step 1: Compute pitch using AC method with harmonicity-specific settings
     //
@@ -488,7 +491,7 @@ fn harmonicity_ac_internal(
     // - frame_timing: Left (not Centered)
     // - apply_octave_cost: false (we want raw correlation for HNR formula)
     // - voicing threshold 0, path finder off, ceiling at Nyquist (below)
-    let pitch = sound_to_pitch_internal(
+    let pitch = sound_to_pitch_internal_compat(
         sound,
         time_step,
         min_pitch,
@@ -507,6 +510,12 @@ fn harmonicity_ac_internal(
         false,             // apply_octave_cost = false for raw correlation
         false,             // apply_intensity_adjustment = false for raw correlation
         reference_peak,
+        None,
+        // compat: Praat's AC HNR uses the Gaussian window of Boersma (1993,
+        // postscript) at twice the length, i.e. "very accurate" (black-box,
+        // 2026-12-08: median |dr| 1.2e-5 against 1.4e-3 with a Hanning window)
+        compat,
+        compat,
     );
 
     // Step 2: Extract times and convert correlation strengths to HNR
@@ -571,6 +580,7 @@ pub fn sound_to_harmonicity_cc(
         silence_threshold,
         periods_per_window,
         None, // reference_peak: legacy whole-file statistic
+        false,
     )
 }
 
@@ -597,6 +607,7 @@ pub fn sound_to_harmonicity_cc_referenced(
         silence_threshold,
         periods_per_window,
         resolved,
+        false,
     ))
 }
 
@@ -607,20 +618,23 @@ fn harmonicity_cc_internal(
     silence_threshold: f64,
     periods_per_window: f64,
     reference_peak: Option<f64>,
+    compat: bool,
 ) -> Harmonicity {
     // Step 1: Compute pitch using CC method with harmonicity-specific settings
     //
     // CC window = (ppw + 1) / min_pitch for forward cross-correlation (DP29)
     // Centered frame timing (matching Pitch CC behavior)
     // Octave cost and intensity adjustment disabled for raw correlation
-    let pitch = sound_to_pitch_internal(
+    let pitch = sound_to_pitch_internal_compat(
         sound,
         time_step,
         min_pitch,
         // Boersma (1993, sec. 4) HNR settings: path finder off,
         // VoicingThreshold zero. Ceiling stays 600 Hz (a Nyquist ceiling
-        // matched Praat worse for CC, black-box 2026-11-02).
-        600.0,                     // pitch ceiling
+        // matched Praat worse for CC, black-box 2026-11-02). compat: the
+        // Nyquist ceiling does match Praat once its candidate rules are used
+        // (black-box, 2026-12-08: p99 |dHNR| 7.5 -> 1.2 dB on 32 TIMIT files)
+        if compat { 0.5 * sound.sample_rate() } else { 600.0 },
         PitchMethod::Cc,
         0.0,                       // voicing_threshold
         silence_threshold,         // User-specified silence threshold
@@ -632,6 +646,9 @@ fn harmonicity_cc_internal(
         false,                     // apply_octave_cost = false for raw correlation
         false,                     // apply_intensity_adjustment = false for raw correlation
         reference_peak,
+        None,
+        false,
+        compat,
     );
 
     // Step 2: Extract times and convert correlation strengths to HNR
@@ -657,6 +674,37 @@ fn harmonicity_cc_internal(
         pitch.time_step(),
         min_pitch,
     )
+}
+
+/// HNR (AC or CC) with the `compat = "praat"` switch and an optional
+/// explicit amplitude reference (`None` = the method's own whole-file
+/// statistic: p99.99 by default, the absolute maximum under compat).
+///
+/// `compat = false` is byte-identical to [`sound_to_harmonicity_ac`] /
+/// [`sound_to_harmonicity_cc`]. `compat = true`: AC uses the Gaussian
+/// window at twice the length ("very accurate"), CC the Nyquist ceiling,
+/// plus the pitch compat rules (see
+/// [`crate::pitch::sound_to_pitch_internal_compat`]).
+pub fn sound_to_harmonicity_compat(
+    sound: &Sound,
+    method: PitchMethod,
+    time_step: f64,
+    min_pitch: f64,
+    silence_threshold: f64,
+    periods_per_window: f64,
+    reference_peak: Option<f64>,
+    compat: bool,
+) -> Harmonicity {
+    match method {
+        PitchMethod::Ac => harmonicity_ac_internal(
+            sound, time_step, min_pitch, silence_threshold, periods_per_window,
+            reference_peak, compat,
+        ),
+        PitchMethod::Cc => harmonicity_cc_internal(
+            sound, time_step, min_pitch, silence_threshold, periods_per_window,
+            reference_peak, compat,
+        ),
+    }
 }
 
 #[cfg(test)]
