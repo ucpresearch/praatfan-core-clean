@@ -7,7 +7,7 @@
 //!
 //! Vendored here at f64 precision, with an operator-precedence fix in
 //! `dradf.rs`, three constants (HSQT2, TAUI, TPI) restored from f32 to f64
-//! precision, and the two radix-p fixes of 3b19b36 (see git history).
+//! precision, and the two radix-p fixes of 193c9a6 (see git history).
 //!
 //! Licenses (all permissive, MIT-compatible; NOT public domain):
 //! - FFTPACK: UCAR BSD-style license (NCAR's FFTPACK curators state that the
