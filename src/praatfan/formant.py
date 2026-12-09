@@ -869,6 +869,7 @@ def sound_to_formant_burg(
     # x'[i] = x[i] - α × x[i-1]
     # α = exp(-2π × F × Δt)
     dt = 1.0 / sample_rate
+    dx = dt  # sample period (compat frame arithmetic)
     alpha = np.exp(-2 * np.pi * pre_emphasis_from * dt)
     pre_emphasized = np.zeros(len(samples))
     pre_emphasized[0] = samples[0]
@@ -905,7 +906,9 @@ def sound_to_formant_burg(
         n_frames = int(np.floor((span - physical_window_duration) / time_step)) + 1
         if n_frames < 1:
             n_frames = 1
-        t1 = x1r + ((len(samples) - 1) / sample_rate - (n_frames - 1) * time_step) / 2.0
+        # This arrangement reproduces Praat's frame times bit for bit (70/70
+        # dev-set files; algebraically equal forms match 32-53/70).
+        t1 = x1r + 0.5 * (len(samples) * dx - dx - (n_frames - 1) * time_step)
     else:
         n_frames = int(np.floor((duration - physical_window_duration) / time_step)) + 1
         if n_frames < 1:
@@ -922,7 +925,11 @@ def sound_to_formant_burg(
             # Black-box (2026-12-08, frames fed Praat's own resampled sound:
             # F1 median 1e-5 Hz): even window starting one sample after
             # floor(position) - n / 2
-            start_sample = int(np.floor((t - x1r) * sample_rate)) - half_window + 1
+            # Index by division by dx = 1/sr, as Praat's own arithmetic
+            # lands: (t - x1) * sr differs from it by an ulp at exact
+            # integer positions, which every fourth frame hits when the
+            # step is 68.75 samples (2026-12-09: 409/409 tie frames).
+            start_sample = int(np.floor((t - x1r) / dx)) - half_window + 1
         else:
             center_sample = rhalf(t * sample_rate)
             start_sample = center_sample - half_window
