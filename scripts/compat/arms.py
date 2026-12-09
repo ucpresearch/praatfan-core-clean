@@ -285,3 +285,23 @@ def compat(path, w):
     if not w.startswith("pitch"):
         return _run(snd, w)
     return _run(snd, w, {"compat": True})
+
+
+def _robust_peak(samples):
+    """praatfan's default silence reference: the element at rank
+    floor(0.9999 * (n - 1)) of |x| (as in praatfan.pitch)."""
+    a = np.sort(np.abs(np.asarray(samples, float)))
+    return float(a[int(np.floor(0.9999 * (len(a) - 1)))]) if len(a) else 0.0
+
+
+def compat_robust(path, w):
+    """compat=True everywhere, but pitch and HNR keep praatfan's robust
+    (99.99th percentile) silence reference instead of Praat's max |x|: the
+    candidate setting that copies Praat except for that treatment."""
+    snd = _snd(path)
+    ref = _robust_peak(snd.samples)
+    if w.startswith("hnr"):
+        return _run(snd, w, hnr_kw={"compat": True, "reference_peak": ref})
+    if w.startswith("pitch"):
+        return _run(snd, w, {"compat": True, "reference_peak": ref})
+    return _run(snd, w, hnr_kw={"compat": True})

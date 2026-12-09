@@ -54,9 +54,9 @@ Medians and 99th percentiles are over frames, not over files.
 | Analysis | Default → compat | State |
 |---|---|---|
 | Pitch AC | F0 median 0.0145 → 0.00001 Hz, p99 0.49 → 0.018 Hz; voicing disagreements 1754 → 111 of 80,724 | solved |
-| Pitch CC | F0 p99 1.13 → 0.25 Hz, median 0.0001 Hz | open: 613 frames we voice and Praat does not |
+| Pitch CC | F0 p99 1.13 → 0.25 Hz, median 0.0001 Hz; voicing 613 → 35 + 49 frames | p99 tail: 15 Hz errors at 500–600 Hz |
 | HNR AC | median 0.18 → 0.0019 dB, p99 6.4 → 0.10 dB; state disagreements 3278 → 295 | solved |
-| HNR CC | median 0.16 → 0.0008 dB; p99 7.5 → 1.2 dB (32 TIMIT files) | mostly solved |
+| HNR CC | median 0.16 → 0.0008 dB; full dev set p99 2.6 dB, state disagreements 204 (were 634) | tail follows pitch CC |
 | Intensity | median 0.0033 → < 0.00005 dB, p99 0.097 → 0.031 dB | solved except exact time ties |
 | Formant | grid mismatches 10 → 0 files; F1 median 0.45 → 0.00001 Hz, p99 → 0.002 Hz | small TIMIT tail (3 formant-count mismatches, max 92 Hz) |
 | Spectrogram | grid rule found, values within ~2 % | not implemented |
@@ -226,6 +226,35 @@ frames went from 639 to 613.
 
 Result: F0 median 0.00011 Hz, p99 0.25 Hz. Open: the 613 frames, 533 of them
 in Buckeye.
+
+**The lag limit (2026-12-09).** Counting the 613 frames per file put 420 in
+one Buckeye file (s3601a). There Praat's frames hold no voiced candidate at
+all, while ours hold one at about 75 Hz with r ≈ 0.99: low hum makes the
+correlation climb to the end of the lag range, and our compat search, which
+computes r past max_lag for the eq. 22 interpolation, took the end of that
+climb for a peak. `cc_lag_limit.py` finds Praat's last lag. A pure tone of
+integer period m gets a candidate only while m ≤ M. Over 42 settings (8,
+11.025, 16, 22.05 and 44.1 kHz; floors 60–100 Hz), M is the largest odd
+number ≤ floor(sr/floor) − 3; at 16 kHz and 75 Hz that is 209. The odd step
+is unexplained, but it held at every setting.
+
+Result: voiced only by us 613 → 35, only by Praat 49; F0 median 0.00011 Hz,
+p99 0.25 Hz. HNR CC: state disagreements 634 → 204, p99 8 → 2.6 dB.
+
+**Measured: compat with praatfan's silence reference.** A possible setting
+would copy Praat everywhere except the global silence reference, keeping
+praatfan's 99.99th percentile of |x| (robust to single loud transients)
+instead of Praat's max |x|. Arm `compat_robust` in `arms.py`, full dev set:
+
+| | Praat's max \|x\| | 99.99th percentile |
+|---|---|---|
+| pitch AC, frames voiced only by us | 111 | 1,219 |
+| pitch CC, frames voiced only by us | 35 | 3,434 |
+| HNR AC, state disagreements | 295 | 3,414 |
+| HNR CC, state disagreements | 204 | 3,243 |
+
+F0 and HNR where both sides voice are unchanged. Nearly all the extra frames
+are in Buckeye, whose loud transients are what the percentile is for.
 
 ## Harmonicity
 
@@ -471,6 +500,7 @@ named in each script (`ROOT`).
 | `viterbi_praat_cands.py` | Praat's candidates through our path finder (octave anchor) |
 | `ac_frame_search.py`, `ac_taper_depth_search.py` | AC frame conventions; eq. 22 taper and depth |
 | `cc_frame_search.py`, `cc_conv_search.py` | CC refinement near lag 0; CC frame conventions |
+| `cc_lag_limit.py` | the last lag at which a CC peak counts |
 | `hnr_frame_search.py` | HNR AC window (Gaussian) |
 | `int_frame_search.py`, `int_impulse.py` | intensity conventions; the window from impulses |
 | `fmt_frame_search.py` | formant frame on Praat's resampled sound |
