@@ -1,0 +1,376 @@
+# How the `compat = "praat"` rules were found
+
+This is the record of the black-box work behind praatfan's Praat-compatibility
+mode (`compat`, spec draft in `docs/pipe-compat.md`). For each difference it
+gives the observation that raised the question, the experiment that settled
+it, the numbers, and what is still open. Every rule here was found by
+looking at Praat's *outputs*. Nothing comes from Praat's source code or from
+any implementation derived from it. The only other sources are Boersma (1993)
+and Praat's public manual, cited where used.
+
+Started 2026-12-08. Python engine first; the Rust engine follows the same rules.
+
+## Ground rules
+
+- **Oracle:** Praat 6.1.38 through parselmouth 0.4.7. Besides the usual
+  queries, parselmouth exposes the inside of a Pitch object:
+  `Pitch.get_frame(i).candidates` gives every candidate (frequency, strength;
+  the unvoiced candidate is stored as (0, 0)), and `.intensity` gives the
+  frame's local intensity used by the silence term. Most pitch findings come
+  from comparing candidate lists, not just final F0.
+- **Probes:**
+  - Unit impulses, alone or in faint noise, show which samples an analysis
+    reads and with what weight.
+  - Random noise sounds of random length and sample rate test grid rules.
+  - Real speech is used for everything else.
+- **Defaults never move.** `compat` is off by default. With it off, every
+  analysis is bit-identical to the release before it: a SHA-256 over all
+  outputs on the test fixtures is compared before and after each change.
+
+## The dev set and the scorer
+
+`scripts/compat/devset.py` builds 70 files:
+- 60 TIMIT TEST sentences, one per speaker;
+- 10 one-minute Buckeye chunks.
+
+Both corpora are licensed. The copies and Praat's cached outputs stay in a
+scratch directory outside the repository, and no audio is ever committed.
+
+`scripts/compat/score.py ARM [analysis]` compares an *arm* (a function in
+`scripts/compat/arms.py`) frame by frame with Praat's cached output:
+
+| Analysis | Metrics |
+|---|---|
+| pitch | `ref_only` / `arm_only`: frames only Praat / only we call voiced; `octave`: F0 ratio off by more than 20 %; `dF0`: \|F0 difference\| on frames both voice; `dS`: strength difference |
+| HNR | `state_disagree`: −200 dB on one side, a value on the other; `dH`: \|difference\| where both are finite |
+| intensity | `dI` per frame |
+| formant | `grid_mismatch` (different frame count); `n_mismatch` (number of formants); `dF1..3` |
+
+`base` is praatfan with defaults and `compat` is the `compat=True` path.
+Medians and 99th percentiles are over frames, not over files.
+
+## Summary
+
+| Analysis | Default → compat | State |
+|---|---|---|
+| Pitch AC | F0 median 0.0145 → 0.00001 Hz, p99 0.49 → 0.018 Hz; voicing disagreements 1754 → 111 of 80,724 | solved |
+| Pitch CC | F0 p99 1.13 → 0.25 Hz, median 0.0001 Hz | open: 613 frames we voice and Praat does not |
+| HNR AC | median 0.18 → 0.0019 dB, p99 6.4 → 0.10 dB; state disagreements 3278 → 295 | solved |
+| HNR CC | median 0.16 → 0.0008 dB; p99 7.5 → 1.2 dB (32 TIMIT files) | mostly solved |
+| Intensity | median 0.0033 → < 0.00005 dB, p99 0.097 → 0.031 dB | solved except exact time ties |
+| Formant | grid mismatches 10 → 0 files; F1 median 0.45 → 0.044 Hz | open: resampler |
+| Spectrogram | grid rule found, values within ~2 % | not implemented |
+
+## Pitch (AC)
+
+Baseline on the dev set: F0 median 0.0145 Hz, p99 0.49 Hz. We voiced 1695
+frames that Praat leaves unvoiced and missed 59. Our reported strength was
+0.0077 above Praat's on every voiced frame.
+
+The work went in arms: each letter is one hypothesis, switched on in
+`arms.py`, and arms combine (`SMKAOR` = all six).
+
+### R: the reported strength is the bare correlation
+
+The constant +0.0077 matched the octave bonus that we add to the strength
+before reporting it. Arm R reports the correlation without the bonus: strength
+median difference 0.0077 → 0.0013. Voicing and F0 don't change, since the
+bonus still enters the path finder.
+
+### S: sinc refinement (Boersma 1993, eq. 22)
+
+Boersma (1993, eqs. 21–22) gives two ways to refine a peak between lags: a
+parabola, which we used, and a windowed sinc. Arm S evaluates r at fractional
+lags with eq. 22 and maximises it with Brent's method (Press et al.).
+- **Effect:** F0 median 0.0145 → 0.0052 Hz.
+- **Depth:** a standalone frame comparison (`ac_frame_search.py`, and the depth
+  sweep in `ac_taper_depth_search.py`) tried depths 3, 5, 10, 20, 70 and 200.
+  70 was best by an order of magnitude. Shallower depths under-fit, and 200
+  reached past the window.
+- **Taper:** eq. 22's denominators are φ_l + N on the left and φ_r + N on the
+  right, not a symmetric N or N + ½.
+- **Negative lags:** taps at negative lags are mirrored, since the AC is even.
+- **Sampling grid:** the paper also suggests evaluating on a half-sample grid
+  with N up to 500. That variant was worse than integer-grid depth 70 and was
+  dropped.
+
+**Is sinc better, or just closer to Praat?** `synthetic_truth.py` runs
+signals with a known F0 through both paths:
+- **Band-limited pulse trains** (eq. 32, closest to speech): sinc is 5–200×
+  closer to the truth at 100–470 Hz and 40 dB SNR, and 2–24× at 10 dB.
+- **Pure sines in noise:** no gain, and at 10 dB SNR sinc is slightly worse
+  (0.4–0.9×). A sine's correlation is itself a cosine, which a parabola fits
+  well.
+- **The 311 Hz pulse train:** the default path is 156 Hz off because it picks
+  the wrong octave. That comes from the octave-bonus anchor (O below), not
+  from refinement.
+
+### M: the silence reference is the absolute maximum
+
+Our default silence reference is the 99.99th percentile of |x|, chosen in
+2026-04 for robustness to clicks; that choice stays the default. Arm M uses
+max|x|. Voicing disagreements fell from 1754 to 569, with no F0 change.
+This was the largest single voicing change before O.
+
+### K and A: which peaks become candidates
+
+Comparing candidate lists frame by frame (`pitch_stages.py`) showed Praat
+keeps far fewer candidates than we did: 55,179 of ours had no Praat
+counterpart. Three measurements settled the recruitment rule:
+
+- **The cut is VoicingThreshold/2 on the bare correlation.** The smallest
+  candidate strength Praat keeps, across VT 0.2 / 0.45 / 0.7 and octave cost
+  0 / 0.05, for AC and CC:
+
+  | method | VT | min kept strength (bare r) |
+  |---|---|---|
+  | AC | 0.20 / 0.45 / 0.70 | 0.10018 / 0.22542 / 0.35042 |
+  | CC | 0.20 / 0.45 / 0.70 | 0.10005 / 0.22504 / 0.35021 |
+
+  The cut doesn't move with octave cost, so it applies before the bonus.
+- **Recruitment starts at lag 2 and ignores the ceiling.** The highest
+  candidate frequencies sit near sr/2 (7.5–8.2 kHz at 16 kHz, lags of about
+  2 samples). The lowest are at the floor (AC 74.95 Hz; CC 76.56 Hz, i.e. lag
+  209 at 16 kHz).
+- **Candidates above the ceiling never win.** The highest selected F0 on the
+  whole dev set is 599.78 Hz with a 600 Hz ceiling.
+
+Rule (arms K and A): keep sampled maxima from lag 2 whose refined height
+exceeds VT/2; rank them by height plus octave bonus; keep the best
+max(n, floor(ceiling/floor)) − 1, where n is Max. number of candidates; drop
+those above the ceiling.
+
+### O: the octave bonus is anchored at the ceiling
+
+`viterbi_praat_cands.py` feeds Praat's own candidates and intensities through
+our path finder (eqs. 23, 24, 27). If the outcome matches Praat, the path
+finder is right and remaining differences are upstream. With path finding
+off, the local decision was scored against Praat on 31,117 frames under
+several forms of the eq. 24 octave term:
+
+| octave term in R | candidates above ceiling | disagreements / 31,117 |
+|---|---|---|
+| r + OC·log2(F/floor) (ours) | dropped | 218 |
+| r (none) | dropped | 263 |
+| r − OC·log2(ceiling/F) | dropped | **0** |
+| r − OC·log2(ceiling/F) | kept | 531 |
+
+The two forms differ by a constant per frame, OC·log2(ceiling/floor). That
+constant shifts every voiced candidate against the unvoiced one, which is
+why it moves voicing and not F0. With the ceiling anchor, our path finder
+fed Praat's candidates reproduces Praat's selection on all 323,100 AC and CC
+frames.
+
+Arm MOR took voicing disagreements from 1754 to 194.
+
+### The even window
+
+After S, M, K, A and O the pipeline reached an F0 median of 0.0041 Hz, but
+the standalone frame matched Praat to about 7e-6 Hz. Instrumenting one frame
+showed a different r: the pipeline used 641 samples where the standalone
+used 640. Our default rounds the window to an odd length. Praat's is
+round(3/floor·sr), even here, starting at round(t·sr) − n/2, with the
+Hanning denominator n − 1.
+
+With the even window, compat pitch AC on the dev set:
+- F0 median 0.00001 Hz, p99 0.018 Hz;
+- strength p99 0.008;
+- voicing disagreements 46 + 65 = 111 of 80,724.
+
+Arm history (all 70 files):
+
+| arm | voiced only by Praat / only by us | F0 median | F0 p99 |
+|---|---|---|---|
+| base | 59 / 1695 | 0.0145 | 0.49 |
+| SR | 50 / 1738 | 0.0052 | 0.65 |
+| MR | 71 / 498 | 0.0145 | 0.49 |
+| MOR | 125 / 69 | 0.0145 | 0.48 |
+| SMKAOR | 112 / 81 | 0.0052 | 0.57 |
+| + eq. 22 taper fixes | 104 / 68 | 0.0041 | 0.073 |
+| compat (+ even window) | 46 / 65 | 0.00001 | 0.018 |
+
+## Pitch (CC)
+
+The AC rules carried over: compat CC first scored F0 median 0.00027 Hz but
+p99 1.13 Hz, and 660 frames voiced only by us.
+
+**Refinement near lag 0.** The worst candidate errors (`cc_frame_search.py`)
+were 15–16 Hz at 560–600 Hz, at lags of about 27 samples, where a depth-70
+kernel reaches below lag 0. Mirroring negative lags is right for the even AC
+but not for a forward cross-correlation. Variants scored on Praat's
+candidates (F ≤ 600 Hz, 14,322 candidates, 3 files):
+
+| refinement | \|dF\| median | p99 |
+|---|---|---|
+| eq. 22, mirrored (as AC) | 1.7e-3 | 7.7 |
+| eq. 22, taps below lag 0 dropped | 1.7e-3 | 5.1 |
+| eq. 22, depth limited symmetrically by the distance to lag 0 | **8.3e-4** | **0.99** |
+| same, depth 40 / 20 / 10 / 5 | 2.0e-3 / 4.2e-3 / 1.1e-2 / 3.7e-2 | ~1 |
+| parabola | 5.0e-2 | 3.0 |
+
+**Frame conventions.** `cc_conv_search.py` grids:
+- the segment start relative to the centre;
+- the segment length;
+- the mean (frame, span, none);
+- the centre rounding.
+
+The best combination: start c − n/2 − 1, length round(sr/floor) − 3, frame
+mean. Those are the conventions our default already uses, found black-box in
+2026-11. With them, the best-candidate median |dF| is 7.2e-5 Hz.
+
+**The local peak.** A unit impulse swept through faint noise past a CC frame
+lights Praat's per-frame intensity only for offsets −104.5 … +104.5 around
+t·sr − 0.5. That's 210 samples, the segment length, unweighted and centred on
+the frame. We had used ±half a floor period (213 samples). Voiced-only-by-us
+frames went from 639 to 613.
+
+Result: F0 median 0.00011 Hz, p99 0.25 Hz. Open: the 613 frames, 533 of them
+in Buckeye.
+
+## Harmonicity
+
+**AC: the silence reference again.** At baseline, 3229 frames were −200 dB
+in Praat and finite in ours. The compat pitch rules, chiefly the max|x|
+reference, took state disagreements from 3278 to 272. The median stayed at
+0.15 dB.
+
+**AC: the window is Gaussian.** `hnr_frame_search.py` turns Praat's HNR back
+into a correlation (r = q / (1 + q), q = 10^(HNR/10)) and asks which frame
+convention reproduces it:
+
+| window | median \|dr\| |
+|---|---|
+| Gaussian (Boersma 1993 postscript), twice the length, even, centred at round(t·sr) | **1.2e-5** |
+| Hanning, any length / centre tried | 1.4e-3 |
+
+That is Praat's "very accurate" option, used silently for HNR. The first
+integration also moved the frames: "very accurate" places frames for the
+longer window. Praat keeps the usual HNR grid, so the frame placement keeps
+its own duration. Result: median 0.0019 dB, p99 0.10 dB, 295 state
+disagreements.
+
+**CC: the ceiling.** Compat CC HNR reached a median of 0.0008 dB but a p99
+of 8.3 dB. 462 frames were finite in Praat and −200 in ours. Boersma (1993,
+sec. 4) puts the HNR ceiling at the Nyquist frequency. In 2026-11 a Nyquist
+ceiling matched Praat *worse* for CC, so the default kept 600 Hz. Under
+Praat's candidate rules the result reverses: on 32 TIMIT files, p99 fell from
+7.5 to 1.2 dB and state disagreements from 117 to 40.
+
+## Intensity
+
+Baseline: median 0.0033 dB, p99 0.097 dB, max 1.83 dB.
+
+**What did not explain it.** `int_frame_search.py` scored 1613 frames under:
+- odd / even / exact-time window grids;
+- two centre conventions;
+- three mean conventions;
+- Kaiser β 10–40, squared windows, durations 6.4–9.6/floor.
+
+Nothing beat our default; its median was 3.6e-3 dB. The residual correlated
+with the local intensity slope (r = +0.27). A sub-sample time shift was tried
+and didn't help: the best shift, +0.03 ms, gained 10 %.
+
+**The impulse sweep** (`int_impulse.py`). Within one frame, a unit impulse at
+sample k gives 10·log10(w_k / Σw / 4e-10), so sweeping k reads Praat's
+weights directly. At 16 kHz with a 100 Hz floor:
+- the weights have 1025 nonzero values, symmetric, peaking at sample 8000;
+- a Kaiser-20 window at those positions is off by 0.6 %;
+- a fitted Kaiser gives β = 20.2392090, with an rms log error of 3e-8.
+
+At 8 kHz with a 200 Hz floor the fit gives the same β (20.23920897, 257
+weights). The manual names the window "Kaiser-20 … sidelobes below −190 dB";
+the measured β is the constant. Its origin is not known.
+
+**Exact ties.** At 8 kHz the frame at 0.5 s centres on sample 3999; at 16
+kHz on 8000. Both positions are x.5 ties. Praat's index arithmetic,
+(t − x1)/dx with x1 = 0.5/sr and dx = 1/sr, rounds 3999.4999… down and
+7999.5 up and reproduces both.
+
+**The mean.** On the frames that still differed, a plain (unweighted) mean
+over the window matched Praat exactly. A window-weighted mean was off by
+4.5 dB on a quiet frame.
+
+Result: median under 5e-5 dB, p99 0.031 dB. **Open:** max 0.54 dB on frames
+that land exactly on half-sample ties where our t1 differs from Praat's in
+the last bits. t1 = dur/2 − ((m−1)·dt)/2 bit-matches Praat on 58 of 70 files.
+No closed form found for the rest, which differ by 16–192 ulps.
+
+## Formant
+
+Baseline: the frame grid differed on all 10 Buckeye files; on TIMIT, F1
+median 0.45 Hz and p99 72 Hz.
+
+**The grid.** 120 random noise sounds (8–48 kHz, 0.2–2 s, ceilings
+4500–5500 Hz) settle the rule:
+- **Length:** Praat's resample produces round(n·to/fs) samples (116/120; the
+  rest are rounding ties).
+- **Time axis:** centred in the original duration,
+  x1 = (n/fs − (n_out − 1)/to)/2 (120/120).
+- **Frame count:** frames go over the resampled sound, n_frames =
+  floor((n_out·dx − 2·window)/dt) + 1, centred on its samples (120/120).
+
+The Buckeye chunks were exact ties: 59.95/0.00625 = 9592 exactly. Praat gives
+9592 frames. Computing the duration as n·(1/sr), the form pitch and intensity
+already use, rounds to 9591.999… and reproduces it.
+
+**The frame.** `fmt_frame_search.py` feeds Praat's own resampled sound into
+our frame code, so only the frame step is tested. Over 1101 frames the best
+convention gives F1 median 1.0e-5 Hz, p90 1.3e-4 Hz:
+- even window length;
+- start floor((t − x1)·sr) − n/2 + 1;
+- Gaussian exp(−12x²) with x = (i − mid)/(mid + 1) and the edge subtracted on
+  the same scale;
+- pre-emphasis placement makes no difference.
+
+The next best convention (rounded centre) was 100× worse.
+
+Result: no grid mismatches; F1 median 0.044 Hz (TIMIT 0.099), p99 27 Hz.
+
+**Open: the resampler.** Substituting Praat's resample inside our compat
+pipeline gives F1 median 9.4e-6 Hz and p99 0.64 Hz on 8 TIMIT files, against
+0.077 / 52 Hz with ours. So the resampler is the whole remaining gap.
+- **Axis:** the best time shift is 5e-6 samples, so the axis is exact.
+- **Where the difference is:** it lies entirely in the last 50 Hz below the
+  new Nyquist (5450–5500 Hz for 16 → 11 kHz). Everything below agrees to
+  1e-11 in relative power.
+- **Not stage 2:** the kernel half-width changes nothing (35–80 samples).
+- **Not the cutoff:** moving the brick-wall bin by ±2, half-weighting it, and
+  changing the padding or FFT size all leave a floor of 5e-4 relative rms.
+- **A lead:** Praat's impulse response depends on where the impulse sits in
+  the file. 200 samples from the peak, the tail is 5.7e-4 near the start of
+  the sound and 6.2e-4 in the middle; ours is the same everywhere. Praat's
+  first stage is therefore not one whole-signal filter.
+
+## Spectrogram (not implemented)
+
+**The grid.** 9 settings (16 / 22.05 / 44.1 kHz × 5 / 25 / 50 ms) all fit:
+- **Minimum steps (documented in the manual):** the frequency step becomes
+  at least √π/(8·window) and the time step at least window/(8√π).
+- **FFT size:** nfft is the smallest power of two ≥ max(Gaussian window
+  samples, sr/step).
+- **Bands:** each band sums B = floor(step/(sr/nfft)) FFT bins from bin 0, so
+  dy = B·sr/nfft and the first band centre is (B − 1)/2 · sr/nfft.
+- **Band count:** ny = floor(fmax/dy).
+- **Time grid:** the step is centred over n·dx − 2·window.
+
+**The values.** With an even-length Gaussian window, Praat's band value is
+the band mean of |FFT|² divided by Σw². The ratio is constant to 0.1 % at
+50 ms but varies by 1.8 % at 5 ms, so a short-window detail is still missing.
+
+## Scripts
+
+All in `scripts/compat/`. They read the dev set from the scratch directory
+named in each script (`ROOT`).
+
+| Script | What it settles |
+|---|---|
+| `devset.py` | builds the dev set and caches Praat's outputs |
+| `score.py`, `arms.py` | per-frame scoring of an arm |
+| `pitch_stages.py` | candidate-level comparison with Praat's Pitch frames |
+| `viterbi_praat_cands.py` | Praat's candidates through our path finder (octave anchor) |
+| `ac_frame_search.py`, `ac_taper_depth_search.py` | AC frame conventions; eq. 22 taper and depth |
+| `cc_frame_search.py`, `cc_conv_search.py` | CC refinement near lag 0; CC frame conventions |
+| `hnr_frame_search.py` | HNR AC window (Gaussian) |
+| `int_frame_search.py`, `int_impulse.py` | intensity conventions; the window from impulses |
+| `fmt_frame_search.py` | formant frame on Praat's resampled sound |
+| `synthetic_truth.py` | sinc vs parabola against a known F0 |

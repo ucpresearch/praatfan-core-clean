@@ -31,6 +31,8 @@ can tell what the engine applied.
 ## What `"praat"` changes on the open engine
 
 Filled in as each item lands, with the measured effect.
+How each rule was found, with the experiments and scripts:
+`docs/compat-findings.md`.
 
 Black-box against Praat 6.1.38 (parselmouth 0.4.x), 70 dev files (60 TIMIT
 test utterances, ten one-minute Buckeye chunks), per frame. Medians of
