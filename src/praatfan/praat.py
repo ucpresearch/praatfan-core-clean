@@ -96,22 +96,24 @@ def _to_pitch_full(obj: Any, args: tuple, method: str) -> Any:
     Full form (10 args): time_step, pitch_floor, max_candidates, very_accurate,
     silence_threshold, voicing_threshold, octave_cost, octave_jump_cost,
     voiced_unvoiced_cost, pitch_ceiling. Short form (3 args): time_step,
-    pitch_floor, pitch_ceiling. Every threshold and cost is passed through;
-    max_candidates is fixed at 15 internally, and very_accurate is not
-    implemented (a warning says so when it is requested).
+    pitch_floor, pitch_ceiling. Every threshold and cost is passed through,
+    and so are max_candidates and very_accurate. Praat's default of 15
+    candidates maps to praatfan's own default, so a script that spells out
+    Praat's defaults gets the same values as the 3-argument form.
     """
-    import warnings
     time_step = args[0] if len(args) > 0 else 0.0
     pitch_floor = args[1] if len(args) > 1 else 75.0
     kwargs = {}
     if len(args) > 9:
         pitch_ceiling = args[9]
-        if _parse_bool_arg(args[3]):
-            warnings.warn("very_accurate is not implemented; using the standard "
-                          "window", UserWarning, stacklevel=4)
         kwargs = dict(silence_threshold=args[4], voicing_threshold=args[5],
                       octave_cost=args[6], octave_jump_cost=args[7],
                       voiced_unvoiced_cost=args[8])
+        max_candidates = int(args[2])
+        if max_candidates != 15:
+            kwargs["max_candidates"] = max_candidates
+        if _parse_bool_arg(args[3]):
+            kwargs["very_accurate"] = True
     elif len(args) > 3:
         raise PraatCallError(
             f"To Pitch ({method}) takes 3 or 10 arguments, got {len(args)}")
@@ -160,7 +162,9 @@ def _call_sound(obj: Any, command: str, args: tuple) -> Any:
         # Arguments: time_step, max_num_formants, max_formant_hz,
         #            window_length, pre_emphasis_from
         time_step = args[0] if len(args) > 0 else 0.0
-        max_num_formants = int(args[1]) if len(args) > 1 else 5
+        max_num_formants = float(args[1]) if len(args) > 1 else 5.0
+        if max_num_formants.is_integer():
+            max_num_formants = int(max_num_formants)  # older native wheels want an int
         max_formant_hz = args[2] if len(args) > 2 else 5500.0
         window_length = args[3] if len(args) > 3 else 0.025
         pre_emphasis_from = args[4] if len(args) > 4 else 50.0
@@ -184,14 +188,17 @@ def _call_sound(obj: Any, command: str, args: tuple) -> Any:
 
     # To Intensity
     elif cmd == "to intensity" or cmd == "to intensity...":
-        # Arguments: min_pitch, time_step, subtract_mean (ignored)
+        # Arguments: min_pitch, time_step, subtract_mean
         min_pitch = args[0] if len(args) > 0 else 100.0
         time_step = args[1] if len(args) > 1 else 0.0
+        extra = {}
+        if len(args) > 2 and not _parse_bool_arg(args[2]):
+            extra["subtract_mean"] = False
         # Try both parameter name conventions
         try:
-            return obj.to_intensity(minimum_pitch=min_pitch, time_step=time_step)
+            return obj.to_intensity(minimum_pitch=min_pitch, time_step=time_step, **extra)
         except TypeError:
-            return obj.to_intensity(min_pitch=min_pitch, time_step=time_step)
+            return obj.to_intensity(min_pitch=min_pitch, time_step=time_step, **extra)
 
     # To Harmonicity (ac)
     elif cmd == "to harmonicity (ac)" or cmd == "to harmonicity (ac)...":

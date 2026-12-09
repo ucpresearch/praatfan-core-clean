@@ -55,7 +55,7 @@ import numpy as np
 
 from ._rounding import rhalf
 from pathlib import Path
-from typing import Union
+from typing import Optional, Union
 
 
 class Sound:
@@ -246,19 +246,22 @@ class Sound:
         from .spectrum import sound_to_spectrum
         return sound_to_spectrum(self, fast=fast)
 
-    def to_intensity(self, min_pitch: float = 100.0, time_step: float = 0.0) -> "Intensity":
+    def to_intensity(self, min_pitch: float = 100.0, time_step: float = 0.0,
+                     subtract_mean: bool = True) -> "Intensity":
         """
         Compute intensity contour.
 
         Args:
             min_pitch: Minimum pitch in Hz (determines window size)
             time_step: Time step in seconds (0 = auto)
+            subtract_mean: Praat's "Subtract mean" (remove each frame's DC)
 
         Returns:
             Intensity object
         """
         from .intensity import sound_to_intensity
-        return sound_to_intensity(self, min_pitch=min_pitch, time_step=time_step)
+        return sound_to_intensity(self, min_pitch=min_pitch, time_step=time_step,
+                                  subtract_mean=subtract_mean)
 
     def to_pitch(
         self,
@@ -271,6 +274,8 @@ class Sound:
         octave_cost: float = 0.01,
         octave_jump_cost: float = 0.35,
         voiced_unvoiced_cost: float = 0.14,
+        max_candidates: Optional[int] = None,
+        very_accurate: bool = False,
     ) -> "Pitch":
         """
         Compute pitch (F0) contour.
@@ -288,6 +293,10 @@ class Sound:
             octave_cost: Octave cost (default 0.01)
             octave_jump_cost: Cost for octave jumps across frames (default 0.35)
             voiced_unvoiced_cost: Cost for voicing transitions (default 0.14)
+            max_candidates: Praat's "Max. number of candidates" (counts the
+                unvoiced one); None keeps praatfan's default
+            very_accurate: Praat's "Very accurate" (AC: Gaussian window
+                twice as long; no effect on CC)
 
         Returns:
             Pitch object
@@ -304,6 +313,8 @@ class Sound:
             octave_cost=octave_cost,
             octave_jump_cost=octave_jump_cost,
             voiced_unvoiced_cost=voiced_unvoiced_cost,
+            max_candidates=max_candidates,
+            very_accurate=very_accurate,
         )
 
     def to_pitch_ac_referenced(
@@ -494,7 +505,7 @@ class Sound:
     def to_formant_burg(
         self,
         time_step: float = 0.0,
-        max_num_formants: int = 5,
+        max_num_formants: float = 5,
         max_formant_hz: float = 5500.0,
         window_length: float = 0.025,
         pre_emphasis_from: float = 50.0
@@ -504,7 +515,8 @@ class Sound:
 
         Args:
             time_step: Time step in seconds (0 = auto: 25% of window)
-            max_num_formants: Maximum number of formants to find
+            max_num_formants: Maximum number of formants (any multiple of 0.5;
+                the LPC order is twice it)
             max_formant_hz: Maximum formant frequency in Hz
             window_length: Window length in seconds (actual = 2x this value)
             pre_emphasis_from: Pre-emphasis from frequency in Hz
