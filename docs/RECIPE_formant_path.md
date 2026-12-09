@@ -179,8 +179,8 @@ wrong is several Hz to tens of Hz of formant divergence.
 
 ### DP-FP-3: bandwidth-from-pole convention
 
-See `TRANSFERABLE_FINDINGS.md` §"DP: bandwidth formula from LPC root
-magnitude". The formula has two scaling conventions in the literature.
+The bandwidth-from-root-magnitude formula has two scaling conventions in
+the literature.
 Run that experiment first because the wrong choice silently breaks the
 stress fit downstream.
 
@@ -188,8 +188,8 @@ stress fit downstream.
 
 `Path finder` exposes an `intensityModulationStepSize` argument so the
 DP works on a per-frame intensity. That value isn't exposed by
-parselmouth directly. See `TRANSFERABLE_FINDINGS.md` §"DP: what
-quantity does Praat use for per-frame intensity?".
+parselmouth directly: which per-frame intensity quantity is used is an
+open question for a black-box experiment.
 
 ### Default path ✅ DOCUMENTED
 
@@ -260,9 +260,8 @@ Same shape as DP-FP-5; sweep `frequencyChangeWeight` alone.
 
 #### DP-FP-7: track-count cap in transition-cost loop
 
-See `TRANSFERABLE_FINDINGS.md` §"DP: FormantPath Viterbi track count
-cap". This one is a single-knob change with very large parity
-consequences — definitely test it.
+Whether the transition-cost loop caps the number of tracks is an open
+question for a black-box experiment.
 
 ### 4.3 Stress via Legendre polynomial fit 📚 STANDARD + 🔬 DETERMINE
 

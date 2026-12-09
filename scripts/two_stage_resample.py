@@ -1,5 +1,5 @@
 """
-Two-stage resampler per docs/TRANSFERABLE_FINDINGS.md DP:
+Two-stage resampler, tested black-box against parselmouth's Resample:
   Stage 1: FFT brick-wall LPF at source rate (gives 1/d tail / silent baseline)
   Stage 2: Windowed-sinc interpolation at fractional output positions (precise phase)
 

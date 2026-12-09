@@ -5,8 +5,9 @@
 //! by Jean-Marc Valin) -> c2rust translation in speexdsp-rs (Luca Barbato):
 //! <https://github.com/rust-av/speexdsp-rs/tree/master/fft/src>.
 //!
-//! Vendored here at f64 precision with two operator-precedence / truncated-
-//! constant fixes documented in `docs/TRANSFERABLE_FINDINGS.md`.
+//! Vendored here at f64 precision, with an operator-precedence fix in
+//! `dradf.rs`, three constants (HSQT2, TAUI, TPI) restored from f32 to f64
+//! precision, and the two radix-p fixes of 3b19b36 (see git history).
 //!
 //! Licenses (all permissive, MIT-compatible; NOT public domain):
 //! - FFTPACK: UCAR BSD-style license (NCAR's FFTPACK curators state that the
