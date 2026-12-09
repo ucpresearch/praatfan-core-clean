@@ -247,7 +247,7 @@ class Sound:
         return sound_to_spectrum(self, fast=fast)
 
     def to_intensity(self, min_pitch: float = 100.0, time_step: float = 0.0,
-                     subtract_mean: bool = True) -> "Intensity":
+                     subtract_mean: bool = True, compat: bool = False) -> "Intensity":
         """
         Compute intensity contour.
 
@@ -255,13 +255,15 @@ class Sound:
             min_pitch: Minimum pitch in Hz (determines window size)
             time_step: Time step in seconds (0 = auto)
             subtract_mean: Praat's "Subtract mean" (remove each frame's DC)
+            compat: Praat compatibility (compat="praat"); False keeps
+                praatfan's values byte for byte
 
         Returns:
             Intensity object
         """
         from .intensity import sound_to_intensity
         return sound_to_intensity(self, min_pitch=min_pitch, time_step=time_step,
-                                  subtract_mean=subtract_mean)
+                                  subtract_mean=subtract_mean, compat=compat)
 
     def to_pitch(
         self,
@@ -276,6 +278,7 @@ class Sound:
         voiced_unvoiced_cost: float = 0.14,
         max_candidates: Optional[int] = None,
         very_accurate: bool = False,
+        compat: bool = False,
     ) -> "Pitch":
         """
         Compute pitch (F0) contour.
@@ -297,6 +300,8 @@ class Sound:
                 unvoiced one); None keeps praatfan's default
             very_accurate: Praat's "Very accurate" (AC: Gaussian window
                 twice as long; no effect on CC)
+            compat: Praat compatibility (compat="praat"); False keeps
+                praatfan's values byte for byte
 
         Returns:
             Pitch object
@@ -315,6 +320,7 @@ class Sound:
             voiced_unvoiced_cost=voiced_unvoiced_cost,
             max_candidates=max_candidates,
             very_accurate=very_accurate,
+            compat=compat,
         )
 
     def to_pitch_ac_referenced(
@@ -403,7 +409,8 @@ class Sound:
         time_step: float = 0.01,
         min_pitch: float = 75.0,
         silence_threshold: float = 0.1,
-        periods_per_window: float = 4.5
+        periods_per_window: float = 4.5,
+        compat: bool = False,
     ) -> "Harmonicity":
         """
         Compute harmonicity (HNR) using autocorrelation method.
@@ -413,6 +420,8 @@ class Sound:
             min_pitch: Minimum pitch in Hz
             silence_threshold: Silence threshold (0-1)
             periods_per_window: Number of periods per window
+            compat: Praat compatibility (compat="praat"); False keeps
+                praatfan's values byte for byte
 
         Returns:
             Harmonicity object. Values are dB; -200 marks frames with no
@@ -423,7 +432,8 @@ class Sound:
         from .harmonicity import sound_to_harmonicity_ac
         return sound_to_harmonicity_ac(
             self, time_step=time_step, min_pitch=min_pitch,
-            silence_threshold=silence_threshold, periods_per_window=periods_per_window
+            silence_threshold=silence_threshold, periods_per_window=periods_per_window,
+            compat=compat,
         )
 
     def to_harmonicity_cc(
@@ -431,7 +441,8 @@ class Sound:
         time_step: float = 0.01,
         min_pitch: float = 75.0,
         silence_threshold: float = 0.1,
-        periods_per_window: float = 1.0
+        periods_per_window: float = 1.0,
+        compat: bool = False,
     ) -> "Harmonicity":
         """
         Compute harmonicity (HNR) using cross-correlation method.
@@ -441,6 +452,8 @@ class Sound:
             min_pitch: Minimum pitch in Hz
             silence_threshold: Silence threshold (0-1)
             periods_per_window: Number of periods per window
+            compat: Praat compatibility (compat="praat"); False keeps
+                praatfan's values byte for byte
 
         Returns:
             Harmonicity object. Values are dB; -200 marks frames with no
@@ -451,7 +464,8 @@ class Sound:
         from .harmonicity import sound_to_harmonicity_cc
         return sound_to_harmonicity_cc(
             self, time_step=time_step, min_pitch=min_pitch,
-            silence_threshold=silence_threshold, periods_per_window=periods_per_window
+            silence_threshold=silence_threshold, periods_per_window=periods_per_window,
+            compat=compat,
         )
 
     def to_harmonicity_ac_referenced(
@@ -508,7 +522,8 @@ class Sound:
         max_num_formants: float = 5,
         max_formant_hz: float = 5500.0,
         window_length: float = 0.025,
-        pre_emphasis_from: float = 50.0
+        pre_emphasis_from: float = 50.0,
+        compat: bool = False,
     ) -> "Formant":
         """
         Compute formants using Burg's LPC method.
@@ -520,6 +535,8 @@ class Sound:
             max_formant_hz: Maximum formant frequency in Hz
             window_length: Window length in seconds (actual = 2x this value)
             pre_emphasis_from: Pre-emphasis from frequency in Hz
+            compat: Praat compatibility (compat="praat"); False keeps
+                praatfan's values byte for byte
 
         Returns:
             Formant object
@@ -528,7 +545,7 @@ class Sound:
         return sound_to_formant_burg(
             self, time_step=time_step, max_num_formants=max_num_formants,
             max_formant_hz=max_formant_hz, window_length=window_length,
-            pre_emphasis_from=pre_emphasis_from
+            pre_emphasis_from=pre_emphasis_from, compat=compat,
         )
 
     def to_spectrogram(

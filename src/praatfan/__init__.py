@@ -39,6 +39,8 @@ from .selector import (
     Sound,
     get_backend,
     set_backend,
+    get_compat,
+    set_compat,
     get_available_backends,
     BackendNotAvailableError,
     ReferencePeakIgnoredWarning,
@@ -82,6 +84,8 @@ __all__ = [
     # Backend management
     "get_backend",
     "set_backend",
+    "get_compat",
+    "set_compat",
     "get_available_backends",
     "BackendNotAvailableError",
     # Speech-referenced normalization

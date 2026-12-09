@@ -52,7 +52,7 @@ use crate::formant::Formant as RustFormant;
 use crate::harmonicity::Harmonicity as RustHarmonicity;
 use crate::intensity::Intensity as RustIntensity;
 use crate::pitch::{
-    sound_to_pitch_internal, sound_to_pitch_internal_with, FrameTiming, Pitch as RustPitch,
+    sound_to_pitch_internal, sound_to_pitch_internal_compat, FrameTiming, Pitch as RustPitch,
     PitchMethod,
 };
 use crate::sound::Sound as RustSound;
@@ -253,6 +253,10 @@ impl PySound {
     /// very_accurate : bool, optional
     ///     Praat's "Very accurate": AC uses a Gaussian window twice as long;
     ///     CC accepts it and ignores it (default: False).
+    /// compat : bool, optional
+    ///     Praat compatibility (compat = "praat"): get as close to Praat's
+    ///     own output as this engine can (docs/pipe-compat.md). Default False
+    ///     keeps praatfan's values byte for byte.
     ///
     /// Returns
     /// -------
@@ -269,6 +273,7 @@ impl PySound {
         voiced_unvoiced_cost=0.14,
         max_candidates=None,
         very_accurate=false,
+        compat=false,
     ))]
     fn to_pitch_ac(
         &self,
@@ -283,10 +288,11 @@ impl PySound {
         voiced_unvoiced_cost: f64,
         max_candidates: Option<usize>,
         very_accurate: bool,
+        compat: bool,
     ) -> PyResult<PyPitch> {
         check_max_candidates(max_candidates)?;
         Ok(PyPitch {
-            inner: py.allow_threads(|| sound_to_pitch_internal_with(
+            inner: py.allow_threads(|| sound_to_pitch_internal_compat(
                 &self.inner,
                 time_step,
                 pitch_floor,
@@ -304,6 +310,7 @@ impl PySound {
                 None,
                 max_candidates,
                 very_accurate,
+                compat,
             )),
         })
     }
@@ -335,6 +342,10 @@ impl PySound {
     /// very_accurate : bool, optional
     ///     Praat's "Very accurate": AC uses a Gaussian window twice as long;
     ///     CC accepts it and ignores it (default: False).
+    /// compat : bool, optional
+    ///     Praat compatibility (compat = "praat"): get as close to Praat's
+    ///     own output as this engine can (docs/pipe-compat.md). Default False
+    ///     keeps praatfan's values byte for byte.
     ///
     /// Returns
     /// -------
@@ -351,6 +362,7 @@ impl PySound {
         voiced_unvoiced_cost=0.14,
         max_candidates=None,
         very_accurate=false,
+        compat=false,
     ))]
     fn to_pitch_cc(
         &self,
@@ -365,10 +377,11 @@ impl PySound {
         voiced_unvoiced_cost: f64,
         max_candidates: Option<usize>,
         very_accurate: bool,
+        compat: bool,
     ) -> PyResult<PyPitch> {
         check_max_candidates(max_candidates)?;
         Ok(PyPitch {
-            inner: py.allow_threads(|| sound_to_pitch_internal_with(
+            inner: py.allow_threads(|| sound_to_pitch_internal_compat(
                 &self.inner,
                 time_step,
                 pitch_floor,
@@ -386,6 +399,7 @@ impl PySound {
                 None,
                 max_candidates,
                 very_accurate,
+                compat,
             )),
         })
     }
@@ -529,6 +543,7 @@ impl PySound {
         voiced_unvoiced_cost=0.14,
         max_candidates=None,
         very_accurate=false,
+        compat=false,
     ))]
     fn to_pitch(
         &self,
@@ -543,6 +558,7 @@ impl PySound {
         voiced_unvoiced_cost: f64,
         max_candidates: Option<usize>,
         very_accurate: bool,
+        compat: bool,
     ) -> PyResult<PyPitch> {
         self.to_pitch_ac(
             py,
@@ -556,6 +572,7 @@ impl PySound {
             voiced_unvoiced_cost,
             max_candidates,
             very_accurate,
+            compat,
         )
     }
 
@@ -573,11 +590,15 @@ impl PySound {
     ///     Window length in seconds (default: 0.025)
     /// pre_emphasis_from : float, optional
     ///     Pre-emphasis frequency in Hz (default: 50)
+    /// compat : bool, optional
+    ///     Praat compatibility (compat = "praat"): get as close to Praat's
+    ///     own output as this engine can (docs/pipe-compat.md). Default False
+    ///     keeps praatfan's values byte for byte.
     ///
     /// Returns
     /// -------
     /// Formant
-    #[pyo3(signature = (time_step=0.0, max_number_of_formants=5.0, maximum_formant=5500.0, window_length=0.025, pre_emphasis_from=50.0))]
+    #[pyo3(signature = (time_step=0.0, max_number_of_formants=5.0, maximum_formant=5500.0, window_length=0.025, pre_emphasis_from=50.0, compat=false))]
     fn to_formant_burg(
         &self,
         py: Python<'_>,
@@ -586,16 +607,18 @@ impl PySound {
         maximum_formant: f64,
         window_length: f64,
         pre_emphasis_from: f64,
+        compat: bool,
     ) -> PyResult<PyFormant> {
         let n_poles = formant_poles(max_number_of_formants)?;
         Ok(PyFormant {
-            inner: py.allow_threads(|| crate::formant::sound_to_formant_burg_poles(
+            inner: py.allow_threads(|| crate::formant::sound_to_formant_burg_compat(
                 &self.inner,
                 time_step,
                 n_poles,
                 maximum_formant,
                 window_length,
                 pre_emphasis_from,
+                compat,
             )),
         })
     }
@@ -620,11 +643,15 @@ impl PySound {
     ///     Window length in seconds (default: 0.025).
     /// pre_emphasis_from : float, optional
     ///     Pre-emphasis frequency in Hz (default: 50).
+    /// compat : bool, optional
+    ///     Praat compatibility (compat = "praat"): get as close to Praat's
+    ///     own output as this engine can (docs/pipe-compat.md). Default False
+    ///     keeps praatfan's values byte for byte.
     ///
     /// Returns
     /// -------
     /// list[Formant]
-    #[pyo3(signature = (maximum_formants, time_step=0.0, max_number_of_formants=5.0, window_length=0.025, pre_emphasis_from=50.0))]
+    #[pyo3(signature = (maximum_formants, time_step=0.0, max_number_of_formants=5.0, window_length=0.025, pre_emphasis_from=50.0, compat=false))]
     fn to_formant_burg_multi(
         &self,
         py: Python<'_>,
@@ -633,17 +660,19 @@ impl PySound {
         max_number_of_formants: f64,
         window_length: f64,
         pre_emphasis_from: f64,
+        compat: bool,
     ) -> PyResult<Vec<PyFormant>> {
         let n_poles = formant_poles(max_number_of_formants)?;
         let formants = py.allow_threads(|| {
             crate::parallel::map_frames(maximum_formants.len(), || (), |_, k| {
-                crate::formant::sound_to_formant_burg_poles(
+                crate::formant::sound_to_formant_burg_compat(
                     &self.inner,
                     time_step,
                     n_poles,
                     maximum_formants[k],
                     window_length,
                     pre_emphasis_from,
+                    compat,
                 )
             })
         });
@@ -663,25 +692,31 @@ impl PySound {
     ///     Time step in seconds (0 = auto, default)
     /// subtract_mean : bool, optional
     ///     Praat's "Subtract mean": remove each frame's mean (default: True)
+    /// compat : bool, optional
+    ///     Praat compatibility (compat = "praat"): get as close to Praat's
+    ///     own output as this engine can (docs/pipe-compat.md). Default False
+    ///     keeps praatfan's values byte for byte.
     ///
     /// Returns
     /// -------
     /// Intensity
-    #[pyo3(signature = (minimum_pitch=100.0, time_step=0.0, subtract_mean=true))]
+    #[pyo3(signature = (minimum_pitch=100.0, time_step=0.0, subtract_mean=true, compat=false))]
     fn to_intensity(
         &self,
         py: Python<'_>,
         minimum_pitch: f64,
         time_step: f64,
         subtract_mean: bool,
+        compat: bool,
     ) -> PyIntensity {
         PyIntensity {
             inner: py.allow_threads(|| {
-                crate::intensity::sound_to_intensity_with(
+                crate::intensity::sound_to_intensity_compat(
                     &self.inner,
                     minimum_pitch,
                     time_step,
                     subtract_mean,
+                    compat,
                 )
             }),
         }
@@ -699,11 +734,15 @@ impl PySound {
     ///     Silence threshold (default: 0.1)
     /// periods_per_window : float, optional
     ///     Number of periods per window (default: 4.5)
+    /// compat : bool, optional
+    ///     Praat compatibility (compat = "praat"): get as close to Praat's
+    ///     own output as this engine can (docs/pipe-compat.md). Default False
+    ///     keeps praatfan's values byte for byte.
     ///
     /// Returns
     /// -------
     /// Harmonicity
-    #[pyo3(signature = (time_step=0.01, minimum_pitch=75.0, silence_threshold=0.1, periods_per_window=4.5))]
+    #[pyo3(signature = (time_step=0.01, minimum_pitch=75.0, silence_threshold=0.1, periods_per_window=4.5, compat=false))]
     fn to_harmonicity_ac(
         &self,
         py: Python<'_>,
@@ -711,20 +750,27 @@ impl PySound {
         minimum_pitch: f64,
         silence_threshold: f64,
         periods_per_window: f64,
+        compat: bool,
     ) -> PyResult<PyHarmonicity> {
         warn_if_ill_conditioned(py, periods_per_window)?;
         Ok(PyHarmonicity {
-            inner: py.allow_threads(|| self.inner.to_harmonicity_ac(
+            inner: py.allow_threads(|| crate::harmonicity::sound_to_harmonicity_compat(
+                &self.inner,
+                PitchMethod::Ac,
                 time_step,
                 minimum_pitch,
                 silence_threshold,
                 periods_per_window,
+                None,
+                compat,
             )),
         })
     }
 
     /// Compute harmonicity (HNR) using cross-correlation method.
-    #[pyo3(signature = (time_step=0.01, minimum_pitch=75.0, silence_threshold=0.1, periods_per_window=1.0))]
+    ///
+    /// Parameters as in to_harmonicity_ac (periods_per_window default: 1.0).
+    #[pyo3(signature = (time_step=0.01, minimum_pitch=75.0, silence_threshold=0.1, periods_per_window=1.0, compat=false))]
     fn to_harmonicity_cc(
         &self,
         py: Python<'_>,
@@ -732,13 +778,18 @@ impl PySound {
         minimum_pitch: f64,
         silence_threshold: f64,
         periods_per_window: f64,
+        compat: bool,
     ) -> PyHarmonicity {
         PyHarmonicity {
-            inner: py.allow_threads(|| self.inner.to_harmonicity_cc(
+            inner: py.allow_threads(|| crate::harmonicity::sound_to_harmonicity_compat(
+                &self.inner,
+                PitchMethod::Cc,
                 time_step,
                 minimum_pitch,
                 silence_threshold,
                 periods_per_window,
+                None,
+                compat,
             )),
         }
     }
@@ -799,7 +850,7 @@ impl PySound {
     }
 
     /// Alias for to_harmonicity_ac (parselmouth compatibility).
-    #[pyo3(signature = (time_step=0.01, minimum_pitch=75.0, silence_threshold=0.1, periods_per_window=4.5))]
+    #[pyo3(signature = (time_step=0.01, minimum_pitch=75.0, silence_threshold=0.1, periods_per_window=4.5, compat=false))]
     fn to_harmonicity(
         &self,
         py: Python<'_>,
@@ -807,8 +858,9 @@ impl PySound {
         minimum_pitch: f64,
         silence_threshold: f64,
         periods_per_window: f64,
+        compat: bool,
     ) -> PyResult<PyHarmonicity> {
-        self.to_harmonicity_ac(py, time_step, minimum_pitch, silence_threshold, periods_per_window)
+        self.to_harmonicity_ac(py, time_step, minimum_pitch, silence_threshold, periods_per_window, compat)
     }
 
     /// Compute spectrum (single-frame FFT).

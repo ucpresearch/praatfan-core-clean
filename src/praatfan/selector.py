@@ -770,7 +770,7 @@ AUTO_PREFERENCE = ("praatfan_rust", "praatfan_gpl", "praatfan_wasm", "praatfan")
 _current_backend: Optional[str] = None
 
 
-def _read_config_file() -> Optional[str]:
+def _read_config_file(key: str = "backend") -> Optional[str]:
     """
     Read backend preference from TOML config file.
 
@@ -787,17 +787,17 @@ def _read_config_file() -> Optional[str]:
     # Try local config first (project-specific settings)
     local_config = Path("praatfan.toml")
     if local_config.exists():
-        return _parse_toml_backend(local_config)
+        return _parse_toml_backend(local_config, key)
 
     # Try user config (global user preferences)
     user_config = Path.home() / ".praatfan" / "config.toml"
     if user_config.exists():
-        return _parse_toml_backend(user_config)
+        return _parse_toml_backend(user_config, key)
 
     return None
 
 
-def _parse_toml_backend(path: Path) -> Optional[str]:
+def _parse_toml_backend(path: Path, key: str = "backend") -> Optional[str]:
     """
     Parse backend name from a TOML config file.
 
@@ -825,20 +825,20 @@ def _parse_toml_backend(path: Path) -> Optional[str]:
                     config = tomli.load(f)
             except ImportError:
                 # Fall back to simple parsing
-                return _simple_toml_parse(path)
+                return _simple_toml_parse(path, key)
 
-        return config.get("backend")
+        return config.get(key)
     except Exception:
         return None
 
 
-def _simple_toml_parse(path: Path) -> Optional[str]:
-    """Simple TOML parser for just the backend key."""
+def _simple_toml_parse(path: Path, key: str = "backend") -> Optional[str]:
+    """Simple TOML parser for one top-level string key (default: backend)."""
     try:
         with open(path) as f:
             for line in f:
                 line = line.strip()
-                if line.startswith("backend"):
+                if line.startswith(key):
                     # backend = "value" or backend = 'value'
                     if "=" in line:
                         value = line.split("=", 1)[1].strip()
@@ -910,13 +910,15 @@ def get_backend() -> str:
     return _select_backend()
 
 
-def set_backend(name: str) -> None:
+def set_backend(name: str, compat: Optional[str] = None) -> None:
     """
     Set the backend to use.
 
     Args:
         name: Backend name ("praatfan_rust", "praatfan_gpl", "praatfan_wasm",
             "praatfan", "parselmouth")
+        compat: optionally also set the compatibility mode ("praat" or
+            "default"); see set_compat()
 
     Raises:
         BackendNotAvailableError: If the backend is not installed
@@ -930,6 +932,55 @@ def set_backend(name: str) -> None:
         )
 
     _current_backend = name
+    if compat is not None:
+        set_compat(compat)
+
+
+# =============================================================================
+# Praat compatibility (compat = "praat")
+# =============================================================================
+#
+# "default" keeps each engine's own values (never changed between releases);
+# "praat" asks the open engines (praatfan, praatfan_rust, praatfan_wasm) to
+# get as close to Praat's output as they can (docs/pipe-compat.md). The GPL
+# engine and parselmouth are Praat-compatible already: there it changes
+# nothing. Priority: a compat= argument, then set_compat() / set_backend(...,
+# compat=), then PRAATFAN_COMPAT, then `compat = "praat"` in praatfan.toml or
+# ~/.praatfan/config.toml.
+
+COMPAT_VALUES = ("default", "praat")
+_compat_setting: Optional[str] = None
+
+
+def _check_compat(value) -> str:
+    if value not in COMPAT_VALUES:
+        raise ValueError(f"compat must be one of {COMPAT_VALUES}, got {value!r}")
+    return value
+
+
+def set_compat(value: Optional[str]) -> None:
+    """Set the session's compatibility mode: "praat", "default", or None to
+    fall back to PRAATFAN_COMPAT and the config file again."""
+    global _compat_setting
+    _compat_setting = None if value is None else _check_compat(value)
+
+
+def get_compat() -> str:
+    """The compatibility mode in effect: "default" or "praat"."""
+    if _compat_setting is not None:
+        return _compat_setting
+    env = os.environ.get("PRAATFAN_COMPAT")
+    if env:
+        return _check_compat(env)
+    conf = _read_config_file("compat")
+    if conf:
+        return _check_compat(conf)
+    return "default"
+
+
+def _want_compat(compat) -> bool:
+    """A method's compat= argument (None = the session setting) as a switch."""
+    return (get_compat() if compat is None else _check_compat(compat)) == "praat"
 
 
 # =============================================================================
@@ -1003,7 +1054,7 @@ class BaseSound(ABC):
                     voicing_threshold=0.45, silence_threshold=0.03,
                     octave_cost=0.01, octave_jump_cost=0.35,
                     voiced_unvoiced_cost=0.14,
-                    max_candidates=None, very_accurate=False) -> UnifiedPitch:
+                    max_candidates=None, very_accurate=False, compat=False) -> UnifiedPitch:
         pass
 
     @abstractmethod
@@ -1011,7 +1062,7 @@ class BaseSound(ABC):
                     voicing_threshold=0.45, silence_threshold=0.03,
                     octave_cost=0.01, octave_jump_cost=0.35,
                     voiced_unvoiced_cost=0.14,
-                    max_candidates=None, very_accurate=False) -> UnifiedPitch:
+                    max_candidates=None, very_accurate=False, compat=False) -> UnifiedPitch:
         pass
 
     @abstractmethod
@@ -1033,28 +1084,28 @@ class BaseSound(ABC):
     @abstractmethod
     def to_formant_burg(self, time_step=0.0, max_number_of_formants=5,
                         maximum_formant=5500.0, window_length=0.025,
-                        pre_emphasis_from=50.0) -> UnifiedFormant:
+                        pre_emphasis_from=50.0, compat=False) -> UnifiedFormant:
         pass
 
     @abstractmethod
     def to_formant_burg_multi(self, maximum_formants, time_step=0.0,
                               max_number_of_formants=5, window_length=0.025,
-                              pre_emphasis_from=50.0) -> List[UnifiedFormant]:
+                              pre_emphasis_from=50.0, compat=False) -> List[UnifiedFormant]:
         pass
 
     @abstractmethod
     def to_intensity(self, minimum_pitch=100.0, time_step=0.0,
-                     subtract_mean=True) -> UnifiedIntensity:
+                     subtract_mean=True, compat=False) -> UnifiedIntensity:
         pass
 
     @abstractmethod
     def to_harmonicity_ac(self, time_step=0.01, minimum_pitch=75.0,
-                          silence_threshold=0.1, periods_per_window=4.5) -> UnifiedHarmonicity:
+                          silence_threshold=0.1, periods_per_window=4.5, compat=False) -> UnifiedHarmonicity:
         pass
 
     @abstractmethod
     def to_harmonicity_cc(self, time_step=0.01, minimum_pitch=75.0,
-                          silence_threshold=0.1, periods_per_window=1.0) -> UnifiedHarmonicity:
+                          silence_threshold=0.1, periods_per_window=1.0, compat=False) -> UnifiedHarmonicity:
         pass
 
     @abstractmethod
@@ -1121,7 +1172,7 @@ class ParselmouthSound(BaseSound):
                     voicing_threshold=0.45, silence_threshold=0.03,
                     octave_cost=0.01, octave_jump_cost=0.35,
                     voiced_unvoiced_cost=0.14,
-                    max_candidates=None, very_accurate=False) -> UnifiedPitch:
+                    max_candidates=None, very_accurate=False, compat=False) -> UnifiedPitch:
         # parselmouth uses None for auto time_step, not 0.0
         ts = None if time_step == 0.0 else time_step
         result = self._inner.to_pitch_ac(
@@ -1138,7 +1189,7 @@ class ParselmouthSound(BaseSound):
                     voicing_threshold=0.45, silence_threshold=0.03,
                     octave_cost=0.01, octave_jump_cost=0.35,
                     voiced_unvoiced_cost=0.14,
-                    max_candidates=None, very_accurate=False) -> UnifiedPitch:
+                    max_candidates=None, very_accurate=False, compat=False) -> UnifiedPitch:
         ts = None if time_step == 0.0 else time_step
         result = self._inner.to_pitch_cc(
             time_step=ts, pitch_floor=pitch_floor, pitch_ceiling=pitch_ceiling,
@@ -1192,7 +1243,7 @@ class ParselmouthSound(BaseSound):
 
     def to_formant_burg(self, time_step=0.0, max_number_of_formants=5,
                         maximum_formant=5500.0, window_length=0.025,
-                        pre_emphasis_from=50.0) -> UnifiedFormant:
+                        pre_emphasis_from=50.0, compat=False) -> UnifiedFormant:
         ts = None if time_step == 0.0 else time_step
         result = self._inner.to_formant_burg(time_step=ts, max_number_of_formants=max_number_of_formants,
                                              maximum_formant=maximum_formant, window_length=window_length,
@@ -1201,7 +1252,7 @@ class ParselmouthSound(BaseSound):
 
     def to_formant_burg_multi(self, maximum_formants, time_step=0.0,
                               max_number_of_formants=5, window_length=0.025,
-                              pre_emphasis_from=50.0) -> List[UnifiedFormant]:
+                              pre_emphasis_from=50.0, compat=False) -> List[UnifiedFormant]:
         return [
             self.to_formant_burg(
                 time_step=time_step,
@@ -1214,20 +1265,20 @@ class ParselmouthSound(BaseSound):
         ]
 
     def to_intensity(self, minimum_pitch=100.0, time_step=0.0,
-                     subtract_mean=True) -> UnifiedIntensity:
+                     subtract_mean=True, compat=False) -> UnifiedIntensity:
         ts = None if time_step == 0.0 else time_step
         result = self._inner.to_intensity(minimum_pitch=minimum_pitch, time_step=ts,
                                           subtract_mean=bool(subtract_mean))
         return UnifiedIntensity(result, self.BACKEND)
 
     def to_harmonicity_ac(self, time_step=0.01, minimum_pitch=75.0,
-                          silence_threshold=0.1, periods_per_window=4.5) -> UnifiedHarmonicity:
+                          silence_threshold=0.1, periods_per_window=4.5, compat=False) -> UnifiedHarmonicity:
         result = self._inner.to_harmonicity(time_step=time_step, minimum_pitch=minimum_pitch,
                                             silence_threshold=silence_threshold, periods_per_window=periods_per_window)
         return UnifiedHarmonicity(result, self.BACKEND)
 
     def to_harmonicity_cc(self, time_step=0.01, minimum_pitch=75.0,
-                          silence_threshold=0.1, periods_per_window=1.0) -> UnifiedHarmonicity:
+                          silence_threshold=0.1, periods_per_window=1.0, compat=False) -> UnifiedHarmonicity:
         result = self._inner.to_harmonicity_cc(time_step=time_step, minimum_pitch=minimum_pitch,
                                                silence_threshold=silence_threshold, periods_per_window=periods_per_window)
         return UnifiedHarmonicity(result, self.BACKEND)
@@ -1296,7 +1347,7 @@ class PraatfanPythonSound(BaseSound):
                     voicing_threshold=0.45, silence_threshold=0.03,
                     octave_cost=0.01, octave_jump_cost=0.35,
                     voiced_unvoiced_cost=0.14,
-                    max_candidates=None, very_accurate=False) -> UnifiedPitch:
+                    max_candidates=None, very_accurate=False, compat=False) -> UnifiedPitch:
         result = self._inner.to_pitch(
             time_step=time_step, pitch_floor=pitch_floor,
             pitch_ceiling=pitch_ceiling, method="ac",
@@ -1304,6 +1355,7 @@ class PraatfanPythonSound(BaseSound):
             octave_cost=octave_cost, octave_jump_cost=octave_jump_cost,
             voiced_unvoiced_cost=voiced_unvoiced_cost,
             max_candidates=max_candidates, very_accurate=very_accurate,
+            compat=compat,
         )
         return UnifiedPitch(result, self.BACKEND)
 
@@ -1311,7 +1363,7 @@ class PraatfanPythonSound(BaseSound):
                     voicing_threshold=0.45, silence_threshold=0.03,
                     octave_cost=0.01, octave_jump_cost=0.35,
                     voiced_unvoiced_cost=0.14,
-                    max_candidates=None, very_accurate=False) -> UnifiedPitch:
+                    max_candidates=None, very_accurate=False, compat=False) -> UnifiedPitch:
         result = self._inner.to_pitch(
             time_step=time_step, pitch_floor=pitch_floor,
             pitch_ceiling=pitch_ceiling, method="cc",
@@ -1319,6 +1371,7 @@ class PraatfanPythonSound(BaseSound):
             octave_cost=octave_cost, octave_jump_cost=octave_jump_cost,
             voiced_unvoiced_cost=voiced_unvoiced_cost,
             max_candidates=max_candidates, very_accurate=very_accurate,
+            compat=compat,
         )
         return UnifiedPitch(result, self.BACKEND)
 
@@ -1376,17 +1429,18 @@ class PraatfanPythonSound(BaseSound):
 
     def to_formant_burg(self, time_step=0.0, max_number_of_formants=5,
                         maximum_formant=5500.0, window_length=0.025,
-                        pre_emphasis_from=50.0) -> UnifiedFormant:
+                        pre_emphasis_from=50.0, compat=False) -> UnifiedFormant:
         result = self._inner.to_formant_burg(time_step=time_step,
                                              max_num_formants=max_number_of_formants,
                                              max_formant_hz=maximum_formant,
                                              window_length=window_length,
-                                             pre_emphasis_from=pre_emphasis_from)
+                                             pre_emphasis_from=pre_emphasis_from,
+                                             compat=compat)
         return UnifiedFormant(result, self.BACKEND)
 
     def to_formant_burg_multi(self, maximum_formants, time_step=0.0,
                               max_number_of_formants=5, window_length=0.025,
-                              pre_emphasis_from=50.0) -> List[UnifiedFormant]:
+                              pre_emphasis_from=50.0, compat=False) -> List[UnifiedFormant]:
         return [
             self.to_formant_burg(
                 time_step=time_step,
@@ -1394,28 +1448,31 @@ class PraatfanPythonSound(BaseSound):
                 maximum_formant=float(hz),
                 window_length=window_length,
                 pre_emphasis_from=pre_emphasis_from,
+                compat=compat,
             )
             for hz in maximum_formants
         ]
 
     def to_intensity(self, minimum_pitch=100.0, time_step=0.0,
-                     subtract_mean=True) -> UnifiedIntensity:
+                     subtract_mean=True, compat=False) -> UnifiedIntensity:
         result = self._inner.to_intensity(min_pitch=minimum_pitch, time_step=time_step,
-                                          subtract_mean=subtract_mean)
+                                          subtract_mean=subtract_mean, compat=compat)
         return UnifiedIntensity(result, self.BACKEND)
 
     def to_harmonicity_ac(self, time_step=0.01, minimum_pitch=75.0,
-                          silence_threshold=0.1, periods_per_window=4.5) -> UnifiedHarmonicity:
+                          silence_threshold=0.1, periods_per_window=4.5, compat=False) -> UnifiedHarmonicity:
         result = self._inner.to_harmonicity_ac(time_step=time_step, min_pitch=minimum_pitch,
                                                silence_threshold=silence_threshold,
-                                               periods_per_window=periods_per_window)
+                                               periods_per_window=periods_per_window,
+                                               compat=compat)
         return UnifiedHarmonicity(result, self.BACKEND)
 
     def to_harmonicity_cc(self, time_step=0.01, minimum_pitch=75.0,
-                          silence_threshold=0.1, periods_per_window=1.0) -> UnifiedHarmonicity:
+                          silence_threshold=0.1, periods_per_window=1.0, compat=False) -> UnifiedHarmonicity:
         result = self._inner.to_harmonicity_cc(time_step=time_step, min_pitch=minimum_pitch,
                                                silence_threshold=silence_threshold,
-                                               periods_per_window=periods_per_window)
+                                               periods_per_window=periods_per_window,
+                                               compat=compat)
         return UnifiedHarmonicity(result, self.BACKEND)
 
     def to_spectrum(self, fast=True) -> UnifiedSpectrum:
@@ -1502,13 +1559,14 @@ class PraatfanWasmSound(PraatfanPythonSound):
 
     BACKEND = "praatfan_wasm"
 
-    def _run(self, analyses):
+    def _run(self, analyses, compat=False):
         from . import _wasm
-        return _wasm.run(self._inner.samples, self._inner.sample_rate, analyses)
+        return _wasm.run(self._inner.samples, self._inner.sample_rate, analyses,
+                         compat="praat" if compat else None)
 
     def _pitch(self, method, time_step, pitch_floor, pitch_ceiling, voicing_threshold,
                silence_threshold, octave_cost, octave_jump_cost, voiced_unvoiced_cost,
-               max_candidates=None, very_accurate=False):
+               max_candidates=None, very_accurate=False, compat=False):
         from .pitch import PitchCandidate, PitchFrame
         extra = _pitch_extra(max_candidates, very_accurate)
         (r,) = self._run([{
@@ -1518,7 +1576,7 @@ class PraatfanWasmSound(PraatfanPythonSound):
             "silence_threshold": float(silence_threshold),
             "octave_cost": float(octave_cost), "octave_jump_cost": float(octave_jump_cost),
             "voiced_unvoiced_cost": float(voiced_unvoiced_cost), **extra,
-        }])
+        }], compat)
         frames = []
         for t, f, st in zip(r["times"], _floats(r["frequencies"]), _floats(r["strengths"])):
             frames.append(PitchFrame(time=t, candidates=[PitchCandidate(f, st)],
@@ -1532,19 +1590,19 @@ class PraatfanWasmSound(PraatfanPythonSound):
                     voicing_threshold=0.45, silence_threshold=0.03,
                     octave_cost=0.01, octave_jump_cost=0.35,
                     voiced_unvoiced_cost=0.14,
-                    max_candidates=None, very_accurate=False) -> UnifiedPitch:
+                    max_candidates=None, very_accurate=False, compat=False) -> UnifiedPitch:
         return self._pitch("ac", time_step, pitch_floor, pitch_ceiling, voicing_threshold,
                            silence_threshold, octave_cost, octave_jump_cost,
-                           voiced_unvoiced_cost, max_candidates, very_accurate)
+                           voiced_unvoiced_cost, max_candidates, very_accurate, compat)
 
     def to_pitch_cc(self, time_step=0.0, pitch_floor=75.0, pitch_ceiling=600.0,
                     voicing_threshold=0.45, silence_threshold=0.03,
                     octave_cost=0.01, octave_jump_cost=0.35,
                     voiced_unvoiced_cost=0.14,
-                    max_candidates=None, very_accurate=False) -> UnifiedPitch:
+                    max_candidates=None, very_accurate=False, compat=False) -> UnifiedPitch:
         return self._pitch("cc", time_step, pitch_floor, pitch_ceiling, voicing_threshold,
                            silence_threshold, octave_cost, octave_jump_cost,
-                           voiced_unvoiced_cost, max_candidates, very_accurate)
+                           voiced_unvoiced_cost, max_candidates, very_accurate, compat)
 
     @staticmethod
     def _formant_request(time_step, max_number_of_formants, maximum_formant,
@@ -1571,34 +1629,34 @@ class PraatfanWasmSound(PraatfanPythonSound):
 
     def to_formant_burg(self, time_step=0.0, max_number_of_formants=5,
                         maximum_formant=5500.0, window_length=0.025,
-                        pre_emphasis_from=50.0) -> UnifiedFormant:
+                        pre_emphasis_from=50.0, compat=False) -> UnifiedFormant:
         (r,) = self._run([self._formant_request(time_step, max_number_of_formants,
                                                 maximum_formant, window_length,
-                                                pre_emphasis_from)])
+                                                pre_emphasis_from)], compat)
         return self._formant(r, time_step, max_number_of_formants, maximum_formant,
                              window_length)
 
     def to_formant_burg_multi(self, maximum_formants, time_step=0.0,
                               max_number_of_formants=5, window_length=0.025,
-                              pre_emphasis_from=50.0) -> List[UnifiedFormant]:
+                              pre_emphasis_from=50.0, compat=False) -> List[UnifiedFormant]:
         # one request: the samples cross into the engine once for every ceiling
         ceilings = [float(hz) for hz in maximum_formants]
         if not ceilings:
             return []
         results = self._run([self._formant_request(time_step, max_number_of_formants, hz,
                                                    window_length, pre_emphasis_from)
-                             for hz in ceilings])
+                             for hz in ceilings], compat)
         return [self._formant(r, time_step, max_number_of_formants, hz, window_length)
                 for r, hz in zip(results, ceilings)]
 
     def to_intensity(self, minimum_pitch=100.0, time_step=0.0,
-                     subtract_mean=True) -> UnifiedIntensity:
+                     subtract_mean=True, compat=False) -> UnifiedIntensity:
         from .intensity import Intensity
         req = {"type": "intensity", "min_pitch": float(minimum_pitch),
                "time_step": float(time_step)}
         if not subtract_mean:
             req["subtract_mean"] = False
-        (r,) = self._run([req])
+        (r,) = self._run([req], compat)
         if time_step <= 0:
             time_step = 0.8 / minimum_pitch
         return UnifiedIntensity(Intensity(np.asarray(r["times"], dtype=np.float64),
@@ -1606,27 +1664,27 @@ class PraatfanWasmSound(PraatfanPythonSound):
                                 self.BACKEND)
 
     def _harmonicity(self, method, time_step, minimum_pitch, silence_threshold,
-                     periods_per_window) -> UnifiedHarmonicity:
+                     periods_per_window, compat=False) -> UnifiedHarmonicity:
         from .harmonicity import Harmonicity
         (r,) = self._run([{"type": "harmonicity_" + method, "time_step": float(time_step),
                            "min_pitch": float(minimum_pitch),
                            "silence_threshold": float(silence_threshold),
-                           "periods_per_window": float(periods_per_window)}])
+                           "periods_per_window": float(periods_per_window)}], compat)
         return UnifiedHarmonicity(Harmonicity(np.asarray(r["times"], dtype=np.float64),
                                               _floats(r["values"]), time_step, minimum_pitch),
                                   self.BACKEND)
 
     def to_harmonicity_ac(self, time_step=0.01, minimum_pitch=75.0,
-                          silence_threshold=0.1, periods_per_window=4.5) -> UnifiedHarmonicity:
+                          silence_threshold=0.1, periods_per_window=4.5, compat=False) -> UnifiedHarmonicity:
         from .harmonicity import _warn_if_ill_conditioned
         _warn_if_ill_conditioned(periods_per_window)
         return self._harmonicity("ac", time_step, minimum_pitch, silence_threshold,
-                                 periods_per_window)
+                                 periods_per_window, compat)
 
     def to_harmonicity_cc(self, time_step=0.01, minimum_pitch=75.0,
-                          silence_threshold=0.1, periods_per_window=1.0) -> UnifiedHarmonicity:
+                          silence_threshold=0.1, periods_per_window=1.0, compat=False) -> UnifiedHarmonicity:
         return self._harmonicity("cc", time_step, minimum_pitch, silence_threshold,
-                                 periods_per_window)
+                                 periods_per_window, compat)
 
     def get_spectral_moments_at_times(self, times: np.ndarray, window_length: float = 0.025,
                                       power: float = 2.0) -> dict:
@@ -1693,9 +1751,11 @@ class PraatfanRustSound(BaseSound):
                     voicing_threshold=0.45, silence_threshold=0.03,
                     octave_cost=0.01, octave_jump_cost=0.35,
                     voiced_unvoiced_cost=0.14,
-                    max_candidates=None, very_accurate=False) -> UnifiedPitch:
+                    max_candidates=None, very_accurate=False, compat=False) -> UnifiedPitch:
         extra = _pitch_extra(max_candidates, very_accurate)
-        result = _call_new_option(self.BACKEND, "max_candidates / very_accurate",
+        if compat:
+            extra["compat"] = True
+        result = _call_new_option(self.BACKEND, "max_candidates / very_accurate / compat",
                                   lambda: self._inner.to_pitch_ac(
             time_step, pitch_floor, pitch_ceiling,
             voicing_threshold, silence_threshold,
@@ -1706,9 +1766,11 @@ class PraatfanRustSound(BaseSound):
                     voicing_threshold=0.45, silence_threshold=0.03,
                     octave_cost=0.01, octave_jump_cost=0.35,
                     voiced_unvoiced_cost=0.14,
-                    max_candidates=None, very_accurate=False) -> UnifiedPitch:
+                    max_candidates=None, very_accurate=False, compat=False) -> UnifiedPitch:
         extra = _pitch_extra(max_candidates, very_accurate)
-        result = _call_new_option(self.BACKEND, "max_candidates / very_accurate",
+        if compat:
+            extra["compat"] = True
+        result = _call_new_option(self.BACKEND, "max_candidates / very_accurate / compat",
                                   lambda: self._inner.to_pitch_cc(
             time_step, pitch_floor, pitch_ceiling,
             voicing_threshold, silence_threshold,
@@ -1784,46 +1846,51 @@ class PraatfanRustSound(BaseSound):
 
     def to_formant_burg(self, time_step=0.0, max_number_of_formants=5,
                         maximum_formant=5500.0, window_length=0.025,
-                        pre_emphasis_from=50.0) -> UnifiedFormant:
-        result = _call_new_option(self.BACKEND, "half values of max_number_of_formants",
+                        pre_emphasis_from=50.0, compat=False) -> UnifiedFormant:
+        kw = {"compat": True} if compat else {}
+        result = _call_new_option(self.BACKEND, "half values of max_number_of_formants / compat",
                                   lambda: self._inner.to_formant_burg(
             time_step, _formant_count_arg(max_number_of_formants),
-            maximum_formant, window_length, pre_emphasis_from),
-            float(max_number_of_formants) != int(float(max_number_of_formants)))
+            maximum_formant, window_length, pre_emphasis_from, **kw),
+            compat or float(max_number_of_formants) != int(float(max_number_of_formants)))
         return UnifiedFormant(result, self.BACKEND)
 
     def to_formant_burg_multi(self, maximum_formants, time_step=0.0,
                               max_number_of_formants=5, window_length=0.025,
-                              pre_emphasis_from=50.0) -> List[UnifiedFormant]:
+                              pre_emphasis_from=50.0, compat=False) -> List[UnifiedFormant]:
         ceilings = [float(hz) for hz in maximum_formants]
-        results = self._inner.to_formant_burg_multi(
+        kw = {"compat": True} if compat else {}
+        results = _call_new_option(self.BACKEND, "compat", lambda: self._inner.to_formant_burg_multi(
             ceilings, time_step, max_number_of_formants,
-            window_length, pre_emphasis_from,
-        )
+            window_length, pre_emphasis_from, **kw,
+        ), compat)
         return [UnifiedFormant(r, self.BACKEND) for r in results]
 
     def to_intensity(self, minimum_pitch=100.0, time_step=0.0,
-                     subtract_mean=True) -> UnifiedIntensity:
-        if subtract_mean:
+                     subtract_mean=True, compat=False) -> UnifiedIntensity:
+        if subtract_mean and not compat:
             result = self._inner.to_intensity(minimum_pitch, time_step)
         else:
-            result = _call_new_option(self.BACKEND, "subtract_mean", lambda: self._inner.to_intensity(
-                minimum_pitch, time_step, subtract_mean=False))
+            kw = {"compat": True} if compat else {}
+            result = _call_new_option(self.BACKEND, "subtract_mean / compat", lambda: self._inner.to_intensity(
+                minimum_pitch, time_step, subtract_mean=subtract_mean, **kw))
         return UnifiedIntensity(result, self.BACKEND)
 
     def to_harmonicity_ac(self, time_step=0.01, minimum_pitch=75.0,
-                          silence_threshold=0.1, periods_per_window=4.5) -> UnifiedHarmonicity:
+                          silence_threshold=0.1, periods_per_window=4.5, compat=False) -> UnifiedHarmonicity:
         result = _reattribute_native_ppw_warning(
             periods_per_window,
-            lambda: self._inner.to_harmonicity_ac(time_step, minimum_pitch,
-                                                  silence_threshold, periods_per_window),
+            lambda: _call_new_option(self.BACKEND, "compat", lambda: self._inner.to_harmonicity_ac(
+                time_step, minimum_pitch, silence_threshold, periods_per_window,
+                **({"compat": True} if compat else {})), compat),
         )
         return UnifiedHarmonicity(result, self.BACKEND)
 
     def to_harmonicity_cc(self, time_step=0.01, minimum_pitch=75.0,
-                          silence_threshold=0.1, periods_per_window=1.0) -> UnifiedHarmonicity:
-        result = self._inner.to_harmonicity_cc(time_step, minimum_pitch,
-                                               silence_threshold, periods_per_window)
+                          silence_threshold=0.1, periods_per_window=1.0, compat=False) -> UnifiedHarmonicity:
+        result = _call_new_option(self.BACKEND, "compat", lambda: self._inner.to_harmonicity_cc(
+            time_step, minimum_pitch, silence_threshold, periods_per_window,
+            **({"compat": True} if compat else {})), compat)
         return UnifiedHarmonicity(result, self.BACKEND)
 
     def to_spectrum(self, fast=True) -> UnifiedSpectrum:
@@ -1884,7 +1951,7 @@ class PraatfanCoreSound(BaseSound):
                     voicing_threshold=0.45, silence_threshold=0.03,
                     octave_cost=0.01, octave_jump_cost=0.35,
                     voiced_unvoiced_cost=0.14,
-                    max_candidates=None, very_accurate=False) -> UnifiedPitch:
+                    max_candidates=None, very_accurate=False, compat=False) -> UnifiedPitch:
         # praatfan_gpl's to_pitch is the AC method.
         extra = _pitch_extra(max_candidates, very_accurate)
         result = _call_new_option(self.BACKEND, "max_candidates / very_accurate",
@@ -1901,7 +1968,7 @@ class PraatfanCoreSound(BaseSound):
                     voicing_threshold=0.45, silence_threshold=0.03,
                     octave_cost=0.01, octave_jump_cost=0.35,
                     voiced_unvoiced_cost=0.14,
-                    max_candidates=None, very_accurate=False) -> UnifiedPitch:
+                    max_candidates=None, very_accurate=False, compat=False) -> UnifiedPitch:
         # Native FCC cross-correlation if the wheel exposes it; older wheels
         # (pre-native-CC) fall back to autocorrelation with a warning.
         extra = _pitch_extra(max_candidates, very_accurate)
@@ -2009,7 +2076,7 @@ class PraatfanCoreSound(BaseSound):
 
     def to_formant_burg(self, time_step=0.0, max_number_of_formants=5,
                         maximum_formant=5500.0, window_length=0.025,
-                        pre_emphasis_from=50.0) -> UnifiedFormant:
+                        pre_emphasis_from=50.0, compat=False) -> UnifiedFormant:
         result = _call_new_option(self.BACKEND, "half values of max_number_of_formants",
                                   lambda: self._inner.to_formant_burg(
             time_step, _formant_count_arg(max_number_of_formants),
@@ -2019,7 +2086,7 @@ class PraatfanCoreSound(BaseSound):
 
     def to_formant_burg_multi(self, maximum_formants, time_step=0.0,
                               max_number_of_formants=5, window_length=0.025,
-                              pre_emphasis_from=50.0) -> List[UnifiedFormant]:
+                              pre_emphasis_from=50.0, compat=False) -> List[UnifiedFormant]:
         ceilings = [float(hz) for hz in maximum_formants]
         if hasattr(self._inner, "to_formant_burg_multi"):
             # praatfan_gpl signature: (time_step, max_num_formants,
@@ -2041,7 +2108,7 @@ class PraatfanCoreSound(BaseSound):
         ]
 
     def to_intensity(self, minimum_pitch=100.0, time_step=0.0,
-                     subtract_mean=True) -> UnifiedIntensity:
+                     subtract_mean=True, compat=False) -> UnifiedIntensity:
         if subtract_mean:
             result = self._inner.to_intensity(minimum_pitch, time_step)
         else:
@@ -2050,13 +2117,13 @@ class PraatfanCoreSound(BaseSound):
         return UnifiedIntensity(result, self.BACKEND)
 
     def to_harmonicity_ac(self, time_step=0.01, minimum_pitch=75.0,
-                          silence_threshold=0.1, periods_per_window=4.5) -> UnifiedHarmonicity:
+                          silence_threshold=0.1, periods_per_window=4.5, compat=False) -> UnifiedHarmonicity:
         result = self._inner.to_harmonicity_ac(time_step, minimum_pitch,
                                                silence_threshold, periods_per_window)
         return UnifiedHarmonicity(result, self.BACKEND)
 
     def to_harmonicity_cc(self, time_step=0.01, minimum_pitch=75.0,
-                          silence_threshold=0.1, periods_per_window=1.0) -> UnifiedHarmonicity:
+                          silence_threshold=0.1, periods_per_window=1.0, compat=False) -> UnifiedHarmonicity:
         result = self._inner.to_harmonicity_cc(time_step, minimum_pitch,
                                                silence_threshold, periods_per_window)
         return UnifiedHarmonicity(result, self.BACKEND)
@@ -2232,7 +2299,8 @@ class Sound:
     def to_pitch_ac(self, time_step=0.0, pitch_floor=75.0, pitch_ceiling=600.0,
                     voicing_threshold=0.45, silence_threshold=0.03,
                     octave_cost=0.01, octave_jump_cost=0.35,
-                    voiced_unvoiced_cost=0.14, max_candidates=None, very_accurate=False):
+                    voiced_unvoiced_cost=0.14, max_candidates=None, very_accurate=False,
+                    compat=None):
         """Compute pitch using autocorrelation method.
 
         Accepts the full Boersma (1993) parameter set. Lower ``silence_threshold``
@@ -2240,35 +2308,43 @@ class Sound:
         global peak and spuriously triggers silence detection on voiced frames.
         ``max_candidates`` / ``very_accurate`` are Praat's settings of the same
         name (``None`` / ``False`` keep praatfan's defaults).
+
+        ``compat``: ``"praat"`` gets as close to Praat's own output as the
+        backend can, ``"default"`` keeps praatfan's values; ``None`` (default)
+        follows :func:`set_compat` / ``PRAATFAN_COMPAT`` / the config file.
+        The same argument exists on every analysis method.
         """
         return self._inner.to_pitch_ac(
             time_step, pitch_floor, pitch_ceiling,
             voicing_threshold, silence_threshold,
             octave_cost, octave_jump_cost, voiced_unvoiced_cost,
             max_candidates=max_candidates, very_accurate=very_accurate,
+            compat=_want_compat(compat),
         )
 
     def to_pitch_cc(self, time_step=0.0, pitch_floor=75.0, pitch_ceiling=600.0,
                     voicing_threshold=0.45, silence_threshold=0.03,
                     octave_cost=0.01, octave_jump_cost=0.35,
-                    voiced_unvoiced_cost=0.14, max_candidates=None, very_accurate=False):
+                    voiced_unvoiced_cost=0.14, max_candidates=None, very_accurate=False,
+                    compat=None):
         """Compute pitch using cross-correlation method. See :meth:`to_pitch_ac` for parameters."""
         return self._inner.to_pitch_cc(
             time_step, pitch_floor, pitch_ceiling,
             voicing_threshold, silence_threshold,
             octave_cost, octave_jump_cost, voiced_unvoiced_cost,
             max_candidates=max_candidates, very_accurate=very_accurate,
+            compat=_want_compat(compat),
         )
 
     def to_pitch(self, time_step=0.0, pitch_floor=75.0, pitch_ceiling=600.0,
                  voicing_threshold=0.45, silence_threshold=0.03,
                  octave_cost=0.01, octave_jump_cost=0.35,
-                 voiced_unvoiced_cost=0.14):
+                 voiced_unvoiced_cost=0.14, compat=None):
         """Compute pitch (alias for to_pitch_ac)."""
         return self.to_pitch_ac(
             time_step, pitch_floor, pitch_ceiling,
             voicing_threshold, silence_threshold,
-            octave_cost, octave_jump_cost, voiced_unvoiced_cost,
+            octave_cost, octave_jump_cost, voiced_unvoiced_cost, compat=compat,
         )
 
     def to_pitch_ac_referenced(self, time_step=0.0, pitch_floor=75.0, pitch_ceiling=600.0,
@@ -2316,15 +2392,15 @@ class Sound:
 
     def to_formant_burg(self, time_step=0.0, max_number_of_formants=5,
                         maximum_formant=5500.0, window_length=0.025,
-                        pre_emphasis_from=50.0):
+                        pre_emphasis_from=50.0, compat=None):
         """Compute formants using Burg's LPC method."""
         return self._inner.to_formant_burg(time_step, max_number_of_formants,
                                            maximum_formant, window_length,
-                                           pre_emphasis_from)
+                                           pre_emphasis_from, compat=_want_compat(compat))
 
     def to_formant_burg_multi(self, maximum_formants, time_step=0.0,
                               max_number_of_formants=5, window_length=0.025,
-                              pre_emphasis_from=50.0):
+                              pre_emphasis_from=50.0, compat=None):
         """Compute Burg-LPC formants for each ceiling in ``maximum_formants``.
 
         Equivalent to calling :meth:`to_formant_burg` once per ceiling with all
@@ -2334,24 +2410,28 @@ class Sound:
         """
         return self._inner.to_formant_burg_multi(
             maximum_formants, time_step, max_number_of_formants,
-            window_length, pre_emphasis_from,
+            window_length, pre_emphasis_from, compat=_want_compat(compat),
         )
 
-    def to_intensity(self, minimum_pitch=100.0, time_step=0.0, subtract_mean=True):
+    def to_intensity(self, minimum_pitch=100.0, time_step=0.0, subtract_mean=True,
+                     compat=None):
         """Compute intensity contour (``subtract_mean``: Praat's "Subtract mean")."""
-        return self._inner.to_intensity(minimum_pitch, time_step, subtract_mean=subtract_mean)
+        return self._inner.to_intensity(minimum_pitch, time_step, subtract_mean=subtract_mean,
+                                        compat=_want_compat(compat))
 
     def to_harmonicity_ac(self, time_step=0.01, minimum_pitch=75.0,
-                          silence_threshold=0.1, periods_per_window=4.5):
+                          silence_threshold=0.1, periods_per_window=4.5, compat=None):
         """Compute harmonicity using autocorrelation method."""
         return self._inner.to_harmonicity_ac(time_step, minimum_pitch,
-                                             silence_threshold, periods_per_window)
+                                             silence_threshold, periods_per_window,
+                                             compat=_want_compat(compat))
 
     def to_harmonicity_cc(self, time_step=0.01, minimum_pitch=75.0,
-                          silence_threshold=0.1, periods_per_window=1.0):
+                          silence_threshold=0.1, periods_per_window=1.0, compat=None):
         """Compute harmonicity using cross-correlation method."""
         return self._inner.to_harmonicity_cc(time_step, minimum_pitch,
-                                             silence_threshold, periods_per_window)
+                                             silence_threshold, periods_per_window,
+                                             compat=_want_compat(compat))
 
     def to_harmonicity_ac_referenced(self, time_step=0.01, minimum_pitch=75.0,
                                      silence_threshold=0.1, periods_per_window=4.5,
@@ -2378,10 +2458,10 @@ class Sound:
         )
 
     def to_harmonicity(self, time_step=0.01, minimum_pitch=75.0,
-                       silence_threshold=0.1, periods_per_window=4.5):
+                       silence_threshold=0.1, periods_per_window=4.5, compat=None):
         """Compute harmonicity (alias for to_harmonicity_ac)."""
         return self.to_harmonicity_ac(time_step, minimum_pitch,
-                                      silence_threshold, periods_per_window)
+                                      silence_threshold, periods_per_window, compat=compat)
 
     def to_spectrum(self, fast=True):
         """Compute spectrum (single-frame FFT)."""
