@@ -25,16 +25,20 @@ ANALYSES (defaults shown):
     pitch_ac / pitch_cc
         time_step 0 (auto), pitch_floor 75, pitch_ceiling 600,
         voicing_threshold 0.45, silence_threshold 0.03, octave_cost 0.01,
-        octave_jump_cost 0.35, voiced_unvoiced_cost 0.14
+        octave_jump_cost 0.35, voiced_unvoiced_cost 0.14,
+        max_candidates (absent = praatfan's default; n >= 2 = Praat's
+        setting, counting the unvoiced candidate), very_accurate false
+        (AC: Gaussian window twice as long; no effect on CC)
         → times[], frequencies[] (0 = unvoiced), strengths[]
 
     formant_burg
-        time_step 0 (auto), max_num_formants 5, max_formant_hz 5500,
+        time_step 0 (auto), max_num_formants 5 (any multiple of 0.5:
+        poles = 2 x it; k = floor of it), max_formant_hz 5500,
         window_length 0.025, pre_emphasis_from 50
         → times[], n_formants[], F1..Fk[], B1..Bk[] (null = not found)
 
     intensity
-        min_pitch 100, time_step 0 (auto)
+        min_pitch 100, time_step 0 (auto), subtract_mean true
         → times[], values[] (dB)
 
     harmonicity_ac / harmonicity_cc

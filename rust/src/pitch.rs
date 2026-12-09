@@ -1064,6 +1064,58 @@ pub fn sound_to_pitch_internal(
     apply_intensity_adjustment: bool,
     reference_peak: Option<f64>,
 ) -> Pitch {
+    sound_to_pitch_internal_with(
+        sound, time_step, pitch_floor, pitch_ceiling, method, voicing_threshold,
+        silence_threshold, octave_cost, octave_jump_cost, voiced_unvoiced_cost,
+        periods_per_window, frame_timing, apply_octave_cost, apply_intensity_adjustment,
+        reference_peak, None, false,
+    )
+}
+
+/// [`sound_to_pitch_internal`] with Praat's "Max. number of candidates" and
+/// "Very accurate" settings.
+///
+/// * `max_candidates`: `None` keeps praatfan's own default (up to 15 voiced
+///   candidates plus the unvoiced one; output unchanged since 0.1.x).
+///   `Some(n)` follows Praat's setting, which counts the unvoiced candidate
+///   (Praat manual). Black-box (Praat 6.1.38, 2026-12-08): a frame keeps up
+///   to `max(n, floor(ceiling / floor))` candidates. Only peaks between the
+///   pitch floor and ceiling are candidates here; Praat also ranks peaks
+///   above the ceiling, which can crowd out usable ones when `n` is small.
+/// * `very_accurate` (AC only): the Gaussian window of Boersma (1993,
+///   postscript), with a physical length of twice `periods_per_window`
+///   periods of the floor, instead of a Hanning window; frames are placed
+///   for that longer window. For CC it has no effect (in Praat it moves F0
+///   by under 0.05 Hz).
+#[allow(clippy::too_many_arguments)]
+pub fn sound_to_pitch_internal_with(
+    sound: &Sound,
+    time_step: f64,
+    pitch_floor: f64,
+    pitch_ceiling: f64,
+    method: PitchMethod,
+    voicing_threshold: f64,
+    silence_threshold: f64,
+    octave_cost: f64,
+    octave_jump_cost: f64,
+    voiced_unvoiced_cost: f64,
+    periods_per_window: f64,
+    frame_timing: FrameTiming,
+    apply_octave_cost: bool,
+    apply_intensity_adjustment: bool,
+    reference_peak: Option<f64>,
+    max_candidates: Option<usize>,
+    very_accurate: bool,
+) -> Pitch {
+    // Voiced candidates kept per frame
+    let n_voiced = match max_candidates {
+        None => 15,
+        Some(n) => n
+            .max(libm::floor(pitch_ceiling / pitch_floor) as usize)
+            .saturating_sub(1)
+            .max(1),
+    };
+    let gaussian = very_accurate && matches!(method, PitchMethod::Ac);
     let samples = sound.samples();
     let sample_rate = sound.sample_rate();
     // Duration as n_samples * (1 / sample_rate): at exact frame boundaries
@@ -1083,7 +1135,11 @@ pub fn sound_to_pitch_internal(
 
     // Window duration: periods_per_window periods of minimum pitch
     // AC uses 3 periods, CC uses 2 periods
-    let window_duration = periods_per_window / pitch_floor;
+    let window_duration = if gaussian {
+        2.0 * periods_per_window / pitch_floor
+    } else {
+        periods_per_window / pitch_floor
+    };
 
     // Lag range for pitch search
     // min_lag corresponds to pitch_ceiling (highest frequency = shortest period)
@@ -1117,7 +1173,11 @@ pub fn sound_to_pitch_internal(
     // The window autocorrelation is used for normalization (Eq. 9)
     let (window, r_w) = match method {
         PitchMethod::Ac => {
-            let w = hanning_window(window_samples);
+            let w = if gaussian {
+                crate::formant::gaussian_window(window_samples)
+            } else {
+                hanning_window(window_samples)
+            };
             let rw = compute_autocorrelation_fft(
                 &w, max_lag, &mut fft_buffer, &fft, &mut fft_work,
             );
@@ -1266,7 +1326,7 @@ pub fn sound_to_pitch_internal(
                 );
 
                 // Find peaks with window normalization
-                find_autocorrelation_peaks(&r, r_w, min_lag, max_lag, sample_rate, 15, local_intensity, apply_intensity_adjustment)
+                find_autocorrelation_peaks(&r, r_w, min_lag, max_lag, sample_rate, n_voiced, local_intensity, apply_intensity_adjustment)
             }
             PitchMethod::Cc => {
                 // CC method: forward cross-correlation (one-period segment)
@@ -1274,7 +1334,7 @@ pub fn sound_to_pitch_internal(
                     samples, center_sample, half_window_samples, cc_segment_samples,
                     frame_mean, max_lag, cc_ext,
                 );
-                find_cc_peaks(&r, min_lag, max_lag, sample_rate, 15)
+                find_cc_peaks(&r, min_lag, max_lag, sample_rate, n_voiced)
             }
         };
 

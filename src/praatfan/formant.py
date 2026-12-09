@@ -712,7 +712,7 @@ def _resample_wsinc(samples: np.ndarray, old_rate: float, new_rate: float,
 def sound_to_formant_burg(
     sound: "Sound",
     time_step: float = 0.0,
-    max_num_formants: int = 5,
+    max_num_formants: float = 5,
     max_formant_hz: float = 5500.0,
     window_length: float = 0.025,
     pre_emphasis_from: float = 50.0
@@ -734,7 +734,8 @@ def sound_to_formant_burg(
     Args:
         sound: Sound object
         time_step: Time step in seconds (0 = auto: 25% of window)
-        max_num_formants: Maximum number of formants to find
+        max_num_formants: Maximum number of formants (any multiple of 0.5;
+            the LPC order is twice it, so 5.5 = 11 poles)
         max_formant_hz: Maximum formant frequency in Hz
         window_length: Window length in seconds (actual = 2× this value)
         pre_emphasis_from: Pre-emphasis from frequency in Hz
@@ -779,7 +780,14 @@ def sound_to_formant_burg(
         time_step = window_length / 4.0
 
     # LPC order: 2 × number of formants
-    lpc_order = 2 * max_num_formants
+    # Any multiple of 0.5 (Praat manual): the number of poles is twice it,
+    # e.g. 5.5 formants = 11 poles; a frame reports at most floor(n).
+    poles = 2.0 * float(max_num_formants)
+    if not (np.isfinite(poles) and poles >= 2 and poles == round(poles)):
+        raise ValueError(
+            f"max_num_formants must be >= 1 and a multiple of 0.5, got {max_num_formants}")
+    lpc_order = int(round(poles))
+    max_num_formants = lpc_order // 2
 
     # Generate Gaussian window
     window = _gaussian_window(window_samples)

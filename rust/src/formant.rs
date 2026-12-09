@@ -462,7 +462,9 @@ impl Formant {
 /// where x = (i - mid) / mid ranges from -1 to 1.
 ///
 /// We use α = 12.0 which gives approximately -120 dB sidelobes,
-/// as specified in the Praat documentation for formant analysis.
+/// as specified in the Praat documentation for formant analysis. This is
+/// also the Gaussian of Boersma (1993, postscript) for pitch: zero outside
+/// [-T/2, 3T/2] and (exp(-12 (t/T - 1/2)^2) - e^-12) / (1 - e^-12) inside.
 ///
 /// # Arguments
 ///
@@ -471,7 +473,7 @@ impl Formant {
 /// # Returns
 ///
 /// Vector of window coefficients, symmetric around the center.
-fn gaussian_window(n: usize) -> Vec<f64> {
+pub(crate) fn gaussian_window(n: usize) -> Vec<f64> {
     if n <= 1 {
         return vec![1.0];
     }
@@ -1337,6 +1339,30 @@ pub fn sound_to_formant_burg(
     window_length: f64,
     pre_emphasis_from: f64,
 ) -> Formant {
+    sound_to_formant_burg_poles(
+        sound,
+        time_step,
+        2 * max_num_formants,
+        max_formant_hz,
+        window_length,
+        pre_emphasis_from,
+    )
+}
+
+/// [`sound_to_formant_burg`] with the LPC order (number of poles) given
+/// directly: Praat's "Maximum number of formants" may be any multiple of
+/// 0.5, and the number of poles is twice it (Praat manual, Sound: To
+/// Formant (burg)), so 5.5 formants is 11 poles. A frame reports at most
+/// `n_poles / 2` (rounded down) formants.
+pub fn sound_to_formant_burg_poles(
+    sound: &Sound,
+    time_step: f64,
+    n_poles: usize,
+    max_formant_hz: f64,
+    window_length: f64,
+    pre_emphasis_from: f64,
+) -> Formant {
+    let max_num_formants = n_poles / 2;
     let original_samples = sound.samples();
     let original_rate = sound.sample_rate();
     let duration = sound.duration();
@@ -1397,8 +1423,9 @@ pub fn sound_to_formant_burg(
         time_step
     };
 
-    // LPC order: 2 coefficients per formant (each formant is a complex conjugate pair)
-    let lpc_order = 2 * max_num_formants;
+    // LPC order: 2 coefficients per formant (each formant is a complex
+    // conjugate pair); an odd order adds one real pole.
+    let lpc_order = n_poles;
 
     // Generate the Gaussian analysis window (computed once, reused for all frames)
     let window = gaussian_window(window_samples);
