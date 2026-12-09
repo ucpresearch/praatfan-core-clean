@@ -553,14 +553,16 @@ def _brent_max(f, a: float, b: float, tol: float = 1e-10, max_iter: int = 100):
 
 def _praat_candidates(rn: np.ndarray, max_lag: int, sample_rate: float, n_keep: int,
                       voicing_threshold: float, octave_cost: float,
-                      pitch_floor: float, pitch_ceiling: float, mirror: bool = True):
+                      pitch_floor: float, pitch_ceiling: float, mirror: bool = True,
+                      top_lag: Optional[int] = None):
     """Voiced candidates as Praat recruits them (compat="praat"): every
     sampled maximum from lag 2 to max_lag, refined by eq. 22, kept if its
     height exceeds VoicingThreshold / 2, ranked by height plus the octave
     bonus, the n_keep best kept, then those above the ceiling dropped.
+    top_lag (CC): the last lag at which a sampled maximum counts.
     Returns [(frequency, height)] by decreasing height."""
     cands = []
-    top = min(max_lag, len(rn) - 2)
+    top = min(max_lag if top_lag is None else top_lag, len(rn) - 2)
     for m in range(2, top + 1):
         if rn[m] > rn[m - 1] and rn[m] > rn[m + 1]:
             lag, h = _brent_max(lambda q: _sinc_eq22(rn, q, mirror=mirror), m - 1.0, m + 1.0)
@@ -1061,9 +1063,17 @@ def sound_to_pitch(
                 rr = np.asarray(r, dtype=float)
                 raw_ac_max = (min(1.0, float(np.max(rr[min_lag:max_lag + 1])))
                               if min_lag <= max_lag and len(rr) > min_lag else 0.0)
+                # Black-box (2026-12-09, tones of integer period swept past
+                # the floor at 36 rate/floor settings): a CC peak counts only
+                # if its sampled maximum lies at or below the largest odd lag
+                # <= floor(sr/floor) - 3.
+                cc_top = max_lag - 3
+                if cc_top % 2 == 0:
+                    cc_top -= 1
                 peaks = _praat_candidates(rr, max_lag, sample_rate, n_voiced,
                                           voicing_threshold, octave_cost,
-                                          pitch_floor, pitch_ceiling, mirror=False)
+                                          pitch_floor, pitch_ceiling, mirror=False,
+                                          top_lag=cc_top)
             else:
                 peaks, raw_ac_max = _find_cc_peaks(r, min_lag, max_lag, sample_rate, n_voiced)
 
