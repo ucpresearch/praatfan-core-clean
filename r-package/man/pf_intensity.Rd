@@ -11,7 +11,8 @@ pf_intensity(
   channel = NULL,
   gapless = NULL,
   engine = NULL,
-  on_error = c("stop", "warn")
+  on_error = c("stop", "warn"),
+  subtract_mean = NULL
 )
 }
 \arguments{
@@ -39,6 +40,11 @@ first failure, or \code{"warn"}: skip failing files, warn once, and
 list them in \code{attr(result, "errors")}.  A progress bar shows in
 interactive sessions (\code{options(praatfan.progress = FALSE)} hides
 it).}
+
+\item{subtract_mean}{Praat's "Subtract mean": remove each frame's mean
+pressure (a DC offset) before measuring.  \code{NULL} (default) = the
+engine default, which is \code{TRUE}; \code{FALSE} needs engine
+version 0.1.19 or later.}
 }
 \value{
 A data.frame with one row per frame: \code{file}, \code{time},
