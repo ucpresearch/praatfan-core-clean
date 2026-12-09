@@ -304,9 +304,10 @@ def sound_to_intensity(
     if n_frames < 1:
         n_frames = 1
     if compat:
-        # Same value, Praat's rounding: the first time bit-equals Praat's on
-        # 58 of 70 dev files (ours: 0), which decides exact-tie frame centres
-        t1 = duration / 2.0 - ((n_frames - 1) * time_step) / 2.0
+        # Same value, Praat's rounding: bit-equal to Praat's frame times on
+        # 70/70 dev files (also for pitch and HNR; scripts/compat/
+        # frame_times.py). It decides exact-tie frame centres.
+        t1 = duration / 2.0 - (n_frames * time_step) / 2.0 + time_step / 2.0
     else:
         t1 = (duration - (n_frames - 1) * time_step) / 2.0
 
@@ -323,7 +324,12 @@ def sound_to_intensity(
 
         # Centre on the sample nearest t; sample i sits at (i + 0.5) / sr.
         if compat:
-            center_sample = rhalf((t - 0.5 / sample_rate) / (1.0 / sample_rate))
+            # Nearest sample as Praat's arithmetic lands at exact half-sample
+            # ties: floor(x + 1.5) - 1, not floor(x + 0.5) (equal in exact
+            # arithmetic; the sum rounds differently). Black-box 2026-12-09:
+            # removes the last 26 tie frames of the dev set.
+            dx = 1.0 / sample_rate
+            center_sample = int(np.floor((t - 0.5 * dx) / dx + 1.5)) - 1
         else:
             center_sample = rhalf(t * sample_rate - 0.5)
 
