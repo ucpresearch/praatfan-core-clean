@@ -4,11 +4,14 @@
 \alias{pf_engine}
 \title{Get or set the analysis engine.}
 \usage{
-pf_engine(engine = NULL)
+pf_engine(engine = NULL, compat = NULL)
 }
 \arguments{
 \item{engine}{\code{NULL} to query, or one of \code{"open"},
 \code{"wasm"}, \code{"gpl"}, \code{"gpl_wasm"} to select.}
+
+\item{compat}{Optionally also set the session's compatibility mode
+(\code{"praat"} or \code{"default"}); see \code{\link{pf_compat}}.}
 }
 \value{
 The current engine name (invisibly, when setting).

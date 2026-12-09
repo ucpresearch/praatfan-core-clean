@@ -15,7 +15,8 @@ pf_harmonicity(
   gapless = NULL,
   undefined = -200,
   engine = NULL,
-  on_error = c("stop", "warn")
+  on_error = c("stop", "warn"),
+  compat = NULL
 )
 }
 \arguments{
@@ -56,6 +57,10 @@ first failure, or \code{"warn"}: skip failing files, warn once, and
 list them in \code{attr(result, "errors")}.  A progress bar shows in
 interactive sessions (\code{options(praatfan.progress = FALSE)} hides
 it).}
+
+\item{compat}{\code{"praat"} for Praat's own values on the open
+engines, \code{"default"} for theirs; \code{NULL} = the session setting
+(see \code{\link{pf_compat}} and \code{\link{pf_analyze}}).}
 }
 \value{
 A data.frame with one row per frame: \code{file}, \code{time},

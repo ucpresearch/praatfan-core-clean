@@ -175,3 +175,24 @@ test_that("Praat settings added in 0.1.19 reach the engine", {
   expect_error(pf_pitch(f, max_candidates = 1), "at least 2")
   expect_error(pf_pitch(f, max_candidates = 2.5), "at least 2")
 })
+
+test_that("compat = \"praat\" reaches the open engine; the session setting works", {
+  skip_no_wasm()
+  f <- fx("one_two_three_four_five_16k.wav")
+  old <- options(praatfan.compat = NULL)
+  on.exit(options(old))
+  d <- pf_intensity(f, engine = "wasm")
+  p <- pf_intensity(f, engine = "wasm", compat = "praat")
+  expect_false(isTRUE(all.equal(d$intensity, p$intensity)))
+  expect_identical(pf_intensity(f, engine = "wasm", compat = "default"), d)
+  expect_identical(pf_compat(), "default")
+  pf_compat("praat")
+  expect_identical(pf_compat(), "praat")
+  expect_identical(pf_intensity(f, engine = "wasm"), p)
+  expect_identical(pf_intensity(f, engine = "wasm", compat = "default"), d)
+  options(praatfan.compat = NULL)
+  expect_error(pf_intensity(f, engine = "wasm", compat = "exact"), "compat must be")
+  for (fn in list(pf_pitch, pf_formants, pf_harmonicity)) {
+    expect_false(identical(fn(f, engine = "wasm"), fn(f, engine = "wasm", compat = "praat")))
+  }
+})

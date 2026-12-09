@@ -88,9 +88,15 @@ NULL
 #'
 #' @param engine \code{NULL} to query, or one of \code{"open"},
 #'   \code{"wasm"}, \code{"gpl"}, \code{"gpl_wasm"} to select.
+#' @param compat Optionally also set the session's compatibility mode
+#'   (\code{"praat"} or \code{"default"}); see \code{\link{pf_compat}}.
 #' @return The current engine name (invisibly, when setting).
 #' @export
-pf_engine <- function(engine = NULL) {
+pf_engine <- function(engine = NULL, compat = NULL) {
+  if (!is.null(compat)) {
+    pf_compat(compat)
+    if (is.null(engine)) return(invisible(pf_engine()))
+  }
   if (is.null(engine)) {
     current <- .pf_engine_requested()
     if (is.null(current)) current <- .pf_auto_engine()
@@ -99,6 +105,58 @@ pf_engine <- function(engine = NULL) {
   engine <- .pf_engine_of(engine)$name
   options(praatfan.engine = engine)
   invisible(engine)
+}
+
+#' Get or set the compatibility mode.
+#'
+#' \code{"praat"} asks the open engines (\code{"open"}, \code{"wasm"}) to
+#' get as close to Praat's own output as they can: pitch, harmonicity,
+#' intensity and formants follow Praat's rules as measured black-box (see
+#' \code{docs/pipe-compat.md} in the source repository for what changes and
+#' by how much), and MP3s keep the encoder delay.  \code{"default"} keeps
+#' the open engines' own values, which never change between releases.  The
+#' GPL engines are Praat-compatible already; there the setting changes
+#' nothing.
+#'
+#' A \code{compat =} argument to an analysis function wins, then
+#' \code{pf_compat(...)} (stored in \code{options(praatfan.compat = ...)};
+#' \code{pf_engine(compat = )} does the same), then the
+#' \code{PRAATFAN_COMPAT} environment variable; with none, \code{"default"}.
+#'
+#' @param compat \code{NULL} to query, or \code{"praat"} / \code{"default"}
+#'   to set for this session.
+#' @return The mode in effect (invisibly, when setting).
+#' @export
+pf_compat <- function(compat = NULL) {
+  if (is.null(compat)) {
+    current <- .pf_compat_of(NULL)
+    return(if (is.null(current)) "default" else current)
+  }
+  compat <- .pf_check_compat(compat)
+  options(praatfan.compat = compat)
+  invisible(compat)
+}
+
+#' Validate a compat value.
+#' @keywords internal
+.pf_check_compat <- function(compat) {
+  if (!is.character(compat) || length(compat) != 1L || is.na(compat) ||
+      !compat %in% c("default", "praat")) {
+    stop("praatfan: compat must be \"praat\" or \"default\"", call. = FALSE)
+  }
+  compat
+}
+
+#' A call's compat (argument, then option, then environment), or NULL.
+#' @keywords internal
+.pf_compat_of <- function(compat) {
+  if (is.null(compat)) compat <- getOption("praatfan.compat")
+  if (is.null(compat)) {
+    env <- Sys.getenv("PRAATFAN_COMPAT", "")
+    if (nzchar(env)) compat <- env
+  }
+  if (is.null(compat)) return(NULL)
+  .pf_check_compat(compat)
 }
 
 #' The engine the user asked for (option, then environment), or NULL.

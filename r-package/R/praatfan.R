@@ -66,12 +66,20 @@
 #'   \code{"wasm"}), keep on the GPL engines.  Pass \code{TRUE} or
 #'   \code{FALSE} to get the same samples on every engine.  Other formats
 #'   (WAV, FLAC, Ogg, SPHERE) decode the same either way.
+#' @param compat   \code{"praat"} asks the open engines (\code{"open"},
+#'   \code{"wasm"}) to get as close to Praat's own output as they can
+#'   (pitch, harmonicity, intensity, formants; MP3s then keep the encoder
+#'   delay, as with \code{gapless = FALSE}); \code{"default"} keeps their own
+#'   values, which never change between releases.  The GPL engines are
+#'   Praat-compatible already, so there it changes nothing.  \code{NULL}
+#'   (default) = the session setting (see \code{\link{pf_compat}}).
+#'   Explicit parameters still win.
 #' @return The parsed response: a list with \code{duration},
 #'   \code{sample_rate}, \code{version}, and \code{results} — one entry per
 #'   analysis, in request order, each a list of parallel vectors.
 #' @export
 pf_analyze <- function(wav, analyses, channel = NULL, engine = NULL,
-                       gapless = NULL) {
+                       gapless = NULL, compat = NULL) {
   channel <- .pf_channel(channel)
   inp <- .pf_input(wav, channel)
   if (inp$temp) on.exit(unlink(inp$path))
@@ -86,6 +94,12 @@ pf_analyze <- function(wav, analyses, channel = NULL, engine = NULL,
     stopifnot(is.logical(gapless), length(gapless) == 1, !is.na(gapless))
     req$gapless <- gapless
   }
+  compat <- .pf_compat_of(compat)
+  # Only "praat" is sent, and only to the open engines: an engine that
+  # predates the key refuses it, and the GPL engines need no switch.
+  if (identical(compat, "praat") && eng$name %in% c("open", "wasm")) {
+    req$compat <- compat
+  }
   tryCatch(
     .pf_pipe_call(req, eng$name),
     error = function(e) {
@@ -96,7 +110,12 @@ pf_analyze <- function(wav, analyses, channel = NULL, engine = NULL,
                       eng$name, "\", force = TRUE), or leave gapless = NULL.")
       }
       m <- regmatches(msg, regexpr("unknown field `[a-z_]+`", msg))
-      if (length(m) && !grepl("gapless", m, fixed = TRUE)) {
+      if (identical(req$compat, "praat") &&
+          grepl("unknown field `compat`", msg, fixed = TRUE)) {
+        msg <- paste0(msg, "\nThis engine's installed version predates ",
+                      "compat = \"praat\"; update it with pf_setup(engine = \"",
+                      eng$name, "\", force = TRUE).")
+      } else if (length(m) && !grepl("gapless", m, fixed = TRUE)) {
         msg <- paste0(msg, "\nThis engine's installed version may predate ",
                       "that setting; update it with pf_setup(engine = \"",
                       eng$name, "\", force = TRUE).")
@@ -150,6 +169,9 @@ pf_analyze <- function(wav, analyses, channel = NULL, engine = NULL,
 #' @param gapless       MP3 decoding (see \code{\link{pf_analyze}}).
 #' @param engine        Engine for this call (see \code{\link{pf_engine}});
 #'   \code{NULL} = the session engine.
+#' @param compat        \code{"praat"} for Praat's own values on the open
+#'   engines, \code{"default"} for theirs; \code{NULL} = the session setting
+#'   (see \code{\link{pf_compat}} and \code{\link{pf_analyze}}).
 #' @param on_error      With several files: \code{"stop"} (default) at the
 #'   first failure, or \code{"warn"}: skip failing files, warn once, and
 #'   list them in \code{attr(result, "errors")}.  A progress bar shows in
@@ -178,7 +200,7 @@ pf_pitch <- function(wav, method = c("ac", "cc"), time_step = 0,
                      octave_cost = NULL, octave_jump_cost = NULL,
                      voiced_unvoiced_cost = NULL, channel = NULL, gapless = NULL,
                      engine = NULL, on_error = c("stop", "warn"),
-                     max_candidates = NULL, very_accurate = NULL) {
+                     max_candidates = NULL, very_accurate = NULL, compat = NULL) {
   method <- match.arg(method)
   spec <- list(
     type = paste0("pitch_", method),
@@ -206,7 +228,7 @@ pf_pitch <- function(wav, method = c("ac", "cc"), time_step = 0,
     spec$very_accurate <- very_accurate
   }
   .pf_each(wav, on_error[1], function(w) {
-    r <- .pf_track(w, spec, channel, engine, gapless)
+    r <- .pf_track(w, spec, channel, engine, gapless, compat)
     f0 <- as.numeric(r$frequencies)
     voiced <- f0 > 0
     f0[!voiced] <- NA_real_
@@ -244,7 +266,8 @@ pf_pitch <- function(wav, method = c("ac", "cc"), time_step = 0,
 pf_formants <- function(wav, time_step = 0, max_num_formants = 5,
                         max_formant_hz = 5500, window_length = 0.025,
                         pre_emphasis_from = 50, channel = NULL, gapless = NULL,
-                        engine = NULL, on_error = c("stop", "warn")) {
+                        engine = NULL, on_error = c("stop", "warn"),
+                        compat = NULL) {
   if (!is.numeric(max_num_formants) || length(max_num_formants) != 1L ||
       is.na(max_num_formants) || 2 * max_num_formants != round(2 * max_num_formants) ||
       max_num_formants < 1) {
@@ -261,7 +284,7 @@ pf_formants <- function(wav, time_step = 0, max_num_formants = 5,
     pre_emphasis_from = pre_emphasis_from
   )
   .pf_each(wav, on_error[1], function(w) {
-    r <- .pf_track(w, spec, channel, engine, gapless)
+    r <- .pf_track(w, spec, channel, engine, gapless, compat)
     df <- data.frame(file = r$file, time = r$times,
                      n_formants = as.integer(unlist(r$n_formants)),
                      stringsAsFactors = FALSE)
@@ -301,7 +324,7 @@ pf_formants <- function(wav, time_step = 0, max_num_formants = 5,
 pf_intensity <- function(wav, min_pitch = 100, time_step = 0,
                          channel = NULL, gapless = NULL,
                          engine = NULL, on_error = c("stop", "warn"),
-                         subtract_mean = NULL) {
+                         subtract_mean = NULL, compat = NULL) {
   spec <- list(type = "intensity", min_pitch = min_pitch,
                time_step = time_step)
   if (!is.null(subtract_mean)) {
@@ -310,7 +333,7 @@ pf_intensity <- function(wav, min_pitch = 100, time_step = 0,
     spec$subtract_mean <- subtract_mean
   }
   .pf_each(wav, on_error[1], function(w) {
-    r <- .pf_track(w, spec, channel, engine, gapless)
+    r <- .pf_track(w, spec, channel, engine, gapless, compat)
     data.frame(file = r$file, time = r$times,
                intensity = as.numeric(unlist(lapply(r$values, function(x) if (is.null(x)) NA else x))),
                stringsAsFactors = FALSE)
@@ -352,7 +375,8 @@ pf_harmonicity <- function(wav, method = c("ac", "cc"), time_step = 0.01,
                            min_pitch = 75, silence_threshold = 0.1,
                            periods_per_window = NULL, channel = NULL,
                            gapless = NULL, undefined = -200,
-                           engine = NULL, on_error = c("stop", "warn")) {
+                           engine = NULL, on_error = c("stop", "warn"),
+                           compat = NULL) {
   method <- match.arg(method)
   stopifnot(length(undefined) == 1L, is.na(undefined) || is.numeric(undefined))
   spec <- list(
@@ -363,7 +387,7 @@ pf_harmonicity <- function(wav, method = c("ac", "cc"), time_step = 0.01,
   )
   spec$periods_per_window <- periods_per_window
   .pf_each(wav, on_error[1], function(w) {
-    r <- .pf_track(w, spec, channel, engine, gapless)
+    r <- .pf_track(w, spec, channel, engine, gapless, compat)
     hnr <- as.numeric(unlist(lapply(r$values, function(x) if (is.null(x)) NA else x)))
     hnr[!is.na(hnr) & hnr == -200] <- as.numeric(undefined)
     data.frame(file = r$file, time = r$times, hnr = hnr,

@@ -20,7 +20,8 @@ pf_pitch(
   engine = NULL,
   on_error = c("stop", "warn"),
   max_candidates = NULL,
-  very_accurate = NULL
+  very_accurate = NULL,
+  compat = NULL
 )
 }
 \arguments{
@@ -72,6 +73,10 @@ the floor instead of a 3-period Hanning window); frames then start
 later and there are fewer of them.  For \code{"cc"} the open engines
 ignore it (in Praat it moves F0 by under 0.05 Hz).  \code{NULL}
 (default) = off.  Needs engine version 0.1.19 or later.}
+
+\item{compat}{\code{"praat"} for Praat's own values on the open
+engines, \code{"default"} for theirs; \code{NULL} = the session setting
+(see \code{\link{pf_compat}} and \code{\link{pf_analyze}}).}
 }
 \value{
 A data.frame with one row per frame: \code{file} (the path as
