@@ -58,7 +58,7 @@ Medians and 99th percentiles are over frames, not over files.
 | HNR AC | median 0.18 → 0.0019 dB, p99 6.4 → 0.10 dB; state disagreements 3278 → 295 | solved |
 | HNR CC | median 0.16 → 0.0008 dB; full dev set p99 2.6 dB, state disagreements 204 (were 634) | tail follows pitch CC |
 | Intensity | median 0.0033 → < 0.00005 dB, p99 0.097 → 0.031 dB | solved except exact time ties |
-| Formant | grid mismatches 10 → 0 files; F1 median 0.45 → 0.00001 Hz, p99 → 0.002 Hz | small TIMIT tail (3 formant-count mismatches, max 92 Hz) |
+| Formant | grid mismatches 10 → 0 files; F1 median 0.45 → 0.00001 Hz, p99 → 0.001 Hz, max 0.66 Hz | solved |
 | Spectrogram | grid rule found, values within ~2 % | not implemented |
 
 ## Pitch (AC)
@@ -358,7 +358,26 @@ Result: no grid mismatches; F1 median 0.044 Hz (TIMIT 0.099), p99 27 Hz.
 With the resampler of E4–E6 (2026-12-09), over 129,012 frames: F1 median
 1e-5 Hz, p99 0.0023 Hz (F2, F3 alike). Buckeye: 0 formant-count mismatches,
 max |dF1| 0.15 Hz. TIMIT: 3 formant-count mismatches and a tail (p99 0.44 Hz,
-max 92 Hz), not yet examined.
+max 92 Hz).
+
+**Frame times and ties (2026-12-09).** The TIMIT tail (430 frames above
+1 Hz in 28 files) sat in one class of frame index mod 4 per file. At
+11 kHz the step is 68.75 samples, so every fourth frame has the same
+fractional position, and in that class the position is an exact integer.
+There the frame start depends on the last bit of the computed position, and
+Praat took the lower sample in some of those frames and the upper in
+others. Two things reproduce it:
+- **The index** (`fmt_tie_index.py`): Praat's exact frame times and x1, with
+  the start between the two candidates settled by Praat's own resampled
+  sound. floor((t − x1)/dx) with dx = 1/sr matches every tie (67/67,
+  176/176, 166/166 in three files); floor((t − x1)·sr), which we used,
+  matches 58–145 of them.
+- **The times** (`fmt_t1_forms.py`): t1 = x1 + 0.5·(n·dx − dx − (nf − 1)·dt)
+  reproduces Praat's frame times bit for bit in 70/70 files. Algebraically
+  equal arrangements match 32–53/70.
+
+Result: no formant-count mismatches; |dF1| median 1e-5 Hz, p99 0.0011 Hz,
+max 0.66 Hz over all 129,012 frames (F2, F3 max 0.14 and 0.37 Hz).
 
 **Formerly open: the resampler (closed 2026-12-09, see "Resampler" E4–E6
 below).** Substituting Praat's resample inside our compat
@@ -504,4 +523,5 @@ named in each script (`ROOT`).
 | `hnr_frame_search.py` | HNR AC window (Gaussian) |
 | `int_frame_search.py`, `int_impulse.py` | intensity conventions; the window from impulses |
 | `fmt_frame_search.py` | formant frame on Praat's resampled sound |
+| `fmt_tie_index.py`, `fmt_t1_forms.py` | frame index at exact ties; bit-exact frame times |
 | `synthetic_truth.py` | sinc vs parabola against a known F0 |
