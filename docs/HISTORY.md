@@ -171,9 +171,16 @@ fed into our Burg stage, and the 95th-percentile error sum dropped from 234 to
 the FFT resampler helped (234 → 140). Plain windowed sinc, edge tapering,
 polyphase and mirror padding did not.
 
-**Two stages (2026-04).** The hypothesis tested: Praat's resample is
+**Two stages (2026-04).** Praat's manual ("Sound: Resample") describes two
+steps when downsampling: an anti-aliasing low-pass, then sinc interpolation
+"with a depth equal to Precision". The tested form was
 - an FFT low-pass at the source rate,
 - followed by windowed-sinc interpolation at the output positions.
+
+The idea for this form first came from notes made outside the project. In
+2026-12 it was derived again from the manual and impulse measurements alone,
+and each stage was confirmed separately; see "Resampler" in
+`docs/compat-findings.md`.
 
 Against Praat's Resample on real audio the samples then agreed to a mean
 of 2.7e-8. Formant error against Praat fell sharply: F1 mean 6.1 → 3.4 Hz,

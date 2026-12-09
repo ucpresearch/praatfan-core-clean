@@ -341,6 +341,60 @@ pipeline gives F1 median 9.4e-6 Hz and p99 0.64 Hz on 8 TIMIT files, against
   the sound and 6.2e-4 in the middle; ours is the same everywhere. Praat's
   first stage is therefore not one whole-signal filter.
 
+## Resampler, derived from the manual and measurements (2026-12-08)
+
+praatfan has used a two-stage resampler since 2026-04: a low-pass at the
+source rate, then windowed-sinc interpolation. The idea for that structure
+came from notes made outside this project. To make every step of it
+traceable to documentation or measurement, it was derived again without
+them. Script: `scripts/compat/resample_blackbox.py`.
+
+**The manual documents the structure.** "Sound: Resample" says that with
+Precision above 1 "the method is sin(x)/x ('sinc') interpolation, with a
+depth equal to Precision", and that when the new rate is lower "an
+anti-aliasing low-pass filtering is performed prior to resampling". So the
+manual names the two stages and their order. What it leaves open is the
+interpolation window and the type of the low-pass.
+
+**E1: the interpolation stage is Boersma (1993) eq. 22.** When upsampling,
+the manual mentions no low-pass, so an impulse read through an upsample
+gives the interpolation kernel directly (11 → 16 kHz, impulses at three
+positions):
+- A symmetric Hann taper fits only to 1.6e-2 at Precision 50.
+- Eq. 22 fits to 3e-13 at Precision 5, 10 and 50. Its taper denominators
+  depend on the phase: φ_l + N on the left, φ_r + N on the right. Taps run
+  from i0 − N + 1 to i0 + N, and input sample i sits at (i + ½)/fs.
+- Precision 2 is off by 2e-2, an unexplained special case.
+
+**E2: the low-pass is a brick wall at the new Nyquist.** At 16 → 8 kHz
+with an odd input length, every output position falls exactly on an input
+sample. There eq. 22 returns the sample itself, so the output is the
+low-passed signal and an impulse reads the low-pass directly.
+- The response matches an ideal half-band sinc to 3e-4.
+- Its 1/d tail continues across the whole file at the ideal sinc's level
+  (rms beyond 200 samples 2.6e-4, ideal 2.6e-4). A finite FIR filter would
+  have no such tail.
+- The transfer function is flat to 1 % up to 3,990 Hz and falls to 0.13–0.27
+  at 4,000 Hz. Measured by a sine sweep, the stopband is about 0.001.
+- The filter is identical at Precision 5, 50 and 200 (difference 1e-16),
+  which confirms the manual's split: Precision belongs to the sinc stage
+  only.
+- The residual has a recognisable form: a constant-amplitude tone at exactly
+  the cutoff, the edge bin of a discrete Fourier grid.
+
+**E3: the two together.** On white noise (16 → 11 kHz), a brick-wall FFT
+low-pass followed by eq. 22 matches Praat to 4e-3 to 6e-3 relative rms. All
+of the difference is in the band edge. No single FFT size or cutoff-bin rule
+fits exactly. That remains the open compat gap above.
+
+**Consequences.**
+- The structure in use since 0.1.6 stands on the manual plus E1–E2.
+- The default's interpolation stage uses a symmetric Hann taper of
+  half-width Precision + ½. That is close to eq. 22 but not equal; a fit
+  across both taper forms gives 7e-3. In downsampling the signal is already
+  band-limited, so the effect is small. Compat mode should use eq. 22, and
+  the default stays as it is.
+
 ## Spectrogram (not implemented)
 
 **The grid.** 9 settings (16 / 22.05 / 44.1 kHz × 5 / 25 / 50 ms) all fit:
