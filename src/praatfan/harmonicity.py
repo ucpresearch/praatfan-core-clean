@@ -361,7 +361,8 @@ def sound_to_harmonicity_ac(
     min_pitch: float = 75.0,
     silence_threshold: float = 0.1,
     periods_per_window: float = 4.5,
-    reference_peak: float = None
+    reference_peak: float = None,
+    compat: bool = False
 ) -> Harmonicity:
     """
     Compute harmonicity using autocorrelation method.
@@ -417,7 +418,12 @@ def sound_to_harmonicity_ac(
         frame_timing="left",
         apply_octave_cost=False,
         apply_intensity_adjustment=False,
-        reference_peak=reference_peak
+        reference_peak=reference_peak,
+        compat=compat,
+        # compat: Praat's AC HNR uses the Gaussian window of Boersma (1993,
+        # postscript) at twice the length, i.e. "very accurate" (black-box,
+        # 2026-12-08: median |dr| 1.2e-5 against 1.4e-3 with a Hanning window)
+        very_accurate=compat,
     )
 
     # Step 2: Extract times and convert strengths to HNR
@@ -445,7 +451,8 @@ def sound_to_harmonicity_cc(
     min_pitch: float = 75.0,
     silence_threshold: float = 0.1,
     periods_per_window: float = 1.0,
-    reference_peak: float = None
+    reference_peak: float = None,
+    compat: bool = False
 ) -> Harmonicity:
     """
     Compute harmonicity using cross-correlation method.
@@ -478,7 +485,10 @@ def sound_to_harmonicity_cc(
         # Boersma (1993, sec. 4) HNR settings: path finder off, VoicingThreshold
         # zero. The ceiling stays at 600 Hz: a Nyquist ceiling matched Praat
         # worse for CC (black-box, 2026-11-02).
-        pitch_ceiling=600.0,
+        # compat: the Nyquist ceiling of Boersma (1993, sec. 4) does match
+        # Praat once its candidate rules are used (black-box, 2026-12-08:
+        # p99 |dHNR| 7.5 -> 1.2 dB on 32 TIMIT files)
+        pitch_ceiling=0.5 * sound.sample_rate if compat else 600.0,
         method="cc",
         voicing_threshold=0.0,
         octave_jump_cost=0.0,
@@ -488,7 +498,8 @@ def sound_to_harmonicity_cc(
         frame_timing="centered",
         apply_octave_cost=False,
         apply_intensity_adjustment=False,
-        reference_peak=reference_peak
+        reference_peak=reference_peak,
+        compat=compat,
     )
 
     # Step 2: Extract times and convert strengths to HNR
