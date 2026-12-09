@@ -51,7 +51,10 @@ use pyo3::types::PyDict;
 use crate::formant::Formant as RustFormant;
 use crate::harmonicity::Harmonicity as RustHarmonicity;
 use crate::intensity::Intensity as RustIntensity;
-use crate::pitch::{sound_to_pitch_internal, FrameTiming, Pitch as RustPitch, PitchMethod};
+use crate::pitch::{
+    sound_to_pitch_internal, sound_to_pitch_internal_with, FrameTiming, Pitch as RustPitch,
+    PitchMethod,
+};
 use crate::sound::Sound as RustSound;
 use crate::spectrogram::Spectrogram as RustSpectrogram;
 use crate::spectrum::Spectrum as RustSpectrum;
@@ -241,6 +244,15 @@ impl PySound {
     ///     Minimum pitch in Hz (default: 75)
     /// pitch_ceiling : float, optional
     ///     Maximum pitch in Hz (default: 600)
+    /// voicing_threshold, silence_threshold, octave_cost, octave_jump_cost,
+    /// voiced_unvoiced_cost : float, optional
+    ///     Boersma (1993) settings, as in to_pitch_cc.
+    /// max_candidates : int or None, optional
+    ///     Praat's "Max. number of candidates" (counts the unvoiced one;
+    ///     at least 2). None (default) keeps praatfan's default.
+    /// very_accurate : bool, optional
+    ///     Praat's "Very accurate": AC uses a Gaussian window twice as long;
+    ///     CC accepts it and ignores it (default: False).
     ///
     /// Returns
     /// -------
@@ -255,6 +267,8 @@ impl PySound {
         octave_cost=0.01,
         octave_jump_cost=0.35,
         voiced_unvoiced_cost=0.14,
+        max_candidates=None,
+        very_accurate=false,
     ))]
     fn to_pitch_ac(
         &self,
@@ -267,9 +281,12 @@ impl PySound {
         octave_cost: f64,
         octave_jump_cost: f64,
         voiced_unvoiced_cost: f64,
-    ) -> PyPitch {
-        PyPitch {
-            inner: py.allow_threads(|| sound_to_pitch_internal(
+        max_candidates: Option<usize>,
+        very_accurate: bool,
+    ) -> PyResult<PyPitch> {
+        check_max_candidates(max_candidates)?;
+        Ok(PyPitch {
+            inner: py.allow_threads(|| sound_to_pitch_internal_with(
                 &self.inner,
                 time_step,
                 pitch_floor,
@@ -285,8 +302,10 @@ impl PySound {
                 true,
                 true,
                 None,
+                max_candidates,
+                very_accurate,
             )),
-        }
+        })
     }
 
     /// Compute pitch contour using cross-correlation method.
@@ -310,6 +329,12 @@ impl PySound {
     ///     Cost for octave jumps across frames (default: 0.35).
     /// voiced_unvoiced_cost : float, optional
     ///     Cost for voicing transitions (default: 0.14).
+    /// max_candidates : int or None, optional
+    ///     Praat's "Max. number of candidates" (counts the unvoiced one;
+    ///     at least 2). None (default) keeps praatfan's default.
+    /// very_accurate : bool, optional
+    ///     Praat's "Very accurate": AC uses a Gaussian window twice as long;
+    ///     CC accepts it and ignores it (default: False).
     ///
     /// Returns
     /// -------
@@ -324,6 +349,8 @@ impl PySound {
         octave_cost=0.01,
         octave_jump_cost=0.35,
         voiced_unvoiced_cost=0.14,
+        max_candidates=None,
+        very_accurate=false,
     ))]
     fn to_pitch_cc(
         &self,
@@ -336,9 +363,12 @@ impl PySound {
         octave_cost: f64,
         octave_jump_cost: f64,
         voiced_unvoiced_cost: f64,
-    ) -> PyPitch {
-        PyPitch {
-            inner: py.allow_threads(|| sound_to_pitch_internal(
+        max_candidates: Option<usize>,
+        very_accurate: bool,
+    ) -> PyResult<PyPitch> {
+        check_max_candidates(max_candidates)?;
+        Ok(PyPitch {
+            inner: py.allow_threads(|| sound_to_pitch_internal_with(
                 &self.inner,
                 time_step,
                 pitch_floor,
@@ -354,8 +384,10 @@ impl PySound {
                 true,
                 true,
                 None,
+                max_candidates,
+                very_accurate,
             )),
-        }
+        })
     }
 
     /// Compute pitch (AC method) against a speech-scoped amplitude reference.
@@ -495,6 +527,8 @@ impl PySound {
         octave_cost=0.01,
         octave_jump_cost=0.35,
         voiced_unvoiced_cost=0.14,
+        max_candidates=None,
+        very_accurate=false,
     ))]
     fn to_pitch(
         &self,
@@ -507,7 +541,9 @@ impl PySound {
         octave_cost: f64,
         octave_jump_cost: f64,
         voiced_unvoiced_cost: f64,
-    ) -> PyPitch {
+        max_candidates: Option<usize>,
+        very_accurate: bool,
+    ) -> PyResult<PyPitch> {
         self.to_pitch_ac(
             py,
             time_step,
@@ -518,6 +554,8 @@ impl PySound {
             octave_cost,
             octave_jump_cost,
             voiced_unvoiced_cost,
+            max_candidates,
+            very_accurate,
         )
     }
 
@@ -539,25 +577,27 @@ impl PySound {
     /// Returns
     /// -------
     /// Formant
-    #[pyo3(signature = (time_step=0.0, max_number_of_formants=5, maximum_formant=5500.0, window_length=0.025, pre_emphasis_from=50.0))]
+    #[pyo3(signature = (time_step=0.0, max_number_of_formants=5.0, maximum_formant=5500.0, window_length=0.025, pre_emphasis_from=50.0))]
     fn to_formant_burg(
         &self,
         py: Python<'_>,
         time_step: f64,
-        max_number_of_formants: usize,
+        max_number_of_formants: f64,
         maximum_formant: f64,
         window_length: f64,
         pre_emphasis_from: f64,
-    ) -> PyFormant {
-        PyFormant {
-            inner: py.allow_threads(|| self.inner.to_formant_burg(
+    ) -> PyResult<PyFormant> {
+        let n_poles = formant_poles(max_number_of_formants)?;
+        Ok(PyFormant {
+            inner: py.allow_threads(|| crate::formant::sound_to_formant_burg_poles(
+                &self.inner,
                 time_step,
-                max_number_of_formants,
+                n_poles,
                 maximum_formant,
                 window_length,
                 pre_emphasis_from,
             )),
-        }
+        })
     }
 
     /// Compute formants using Burg's LPC method for each ceiling in
@@ -584,29 +624,33 @@ impl PySound {
     /// Returns
     /// -------
     /// list[Formant]
-    #[pyo3(signature = (maximum_formants, time_step=0.0, max_number_of_formants=5, window_length=0.025, pre_emphasis_from=50.0))]
+    #[pyo3(signature = (maximum_formants, time_step=0.0, max_number_of_formants=5.0, window_length=0.025, pre_emphasis_from=50.0))]
     fn to_formant_burg_multi(
         &self,
         py: Python<'_>,
         maximum_formants: Vec<f64>,
         time_step: f64,
-        max_number_of_formants: usize,
+        max_number_of_formants: f64,
         window_length: f64,
         pre_emphasis_from: f64,
-    ) -> Vec<PyFormant> {
+    ) -> PyResult<Vec<PyFormant>> {
+        let n_poles = formant_poles(max_number_of_formants)?;
         let formants = py.allow_threads(|| {
-            self.inner.to_formant_burg_multi(
-                time_step,
-                max_number_of_formants,
-                &maximum_formants,
-                window_length,
-                pre_emphasis_from,
-            )
+            crate::parallel::map_frames(maximum_formants.len(), || (), |_, k| {
+                crate::formant::sound_to_formant_burg_poles(
+                    &self.inner,
+                    time_step,
+                    n_poles,
+                    maximum_formants[k],
+                    window_length,
+                    pre_emphasis_from,
+                )
+            })
         });
-        formants
+        Ok(formants
             .into_iter()
             .map(|inner| PyFormant { inner })
-            .collect()
+            .collect())
     }
 
     /// Compute intensity contour.
@@ -617,14 +661,29 @@ impl PySound {
     ///     Minimum pitch in Hz (default: 100)
     /// time_step : float, optional
     ///     Time step in seconds (0 = auto, default)
+    /// subtract_mean : bool, optional
+    ///     Praat's "Subtract mean": remove each frame's mean (default: True)
     ///
     /// Returns
     /// -------
     /// Intensity
-    #[pyo3(signature = (minimum_pitch=100.0, time_step=0.0))]
-    fn to_intensity(&self, py: Python<'_>, minimum_pitch: f64, time_step: f64) -> PyIntensity {
+    #[pyo3(signature = (minimum_pitch=100.0, time_step=0.0, subtract_mean=true))]
+    fn to_intensity(
+        &self,
+        py: Python<'_>,
+        minimum_pitch: f64,
+        time_step: f64,
+        subtract_mean: bool,
+    ) -> PyIntensity {
         PyIntensity {
-            inner: py.allow_threads(|| self.inner.to_intensity(minimum_pitch, time_step)),
+            inner: py.allow_threads(|| {
+                crate::intensity::sound_to_intensity_with(
+                    &self.inner,
+                    minimum_pitch,
+                    time_step,
+                    subtract_mean,
+                )
+            }),
         }
     }
 
@@ -1572,4 +1631,27 @@ fn praatfan_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
 
     Ok(())
+}
+
+/// Poles for Praat's "Max. number of formants": any multiple of 0.5, as in
+/// the pipe (`max_num_formants`).
+fn formant_poles(max_number_of_formants: f64) -> PyResult<usize> {
+    let poles = 2.0 * max_number_of_formants;
+    if !poles.is_finite() || poles < 2.0 || poles != poles.trunc() || poles > 1000.0 {
+        return Err(PyValueError::new_err(format!(
+            "max_number_of_formants must be a multiple of 0.5 between 1 and 500, got {}",
+            max_number_of_formants
+        )));
+    }
+    Ok(poles as usize)
+}
+
+fn check_max_candidates(max_candidates: Option<usize>) -> PyResult<()> {
+    match max_candidates {
+        Some(n) if n < 2 => Err(PyValueError::new_err(format!(
+            "max_candidates must be at least 2 (it counts the unvoiced candidate), got {}",
+            n
+        ))),
+        _ => Ok(()),
+    }
 }

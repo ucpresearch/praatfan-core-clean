@@ -40,7 +40,20 @@ def test_partial_form_rejected():
         call(snd, "To Pitch (ac)", 0.01, 75, 15, "no", 0.03)
 
 
-def test_very_accurate_warns():
+def test_very_accurate_passes_through():
     snd = _tone_then_fade()
-    with pytest.warns(UserWarning, match="very_accurate"):
-        call(snd, "To Pitch (ac)", 0.01, 75, 15, "yes", 0.03, 0.45, 0.01, 0.35, 0.14, 600)
+    via_call = call(snd, "To Pitch (ac)", 0, 75, 15, "yes", 0.03, 0.45, 0.01, 0.35, 0.14, 600)
+    direct = snd.to_pitch_ac(very_accurate=True)
+    plain = snd.to_pitch_ac()
+    assert via_call.n_frames == direct.n_frames != plain.n_frames
+    assert np.array_equal(np.asarray(via_call.values()), np.asarray(direct.values()),
+                          equal_nan=True)
+
+
+def test_fifteen_candidates_is_the_default():
+    # Praat's default spelled out must not move values from the short form
+    snd = _tone_then_fade()
+    full = call(snd, "To Pitch (ac)", 0, 75, 15, "no", 0.03, 0.45, 0.01, 0.35, 0.14, 600)
+    short = call(snd, "To Pitch (ac)", 0, 75, 600)
+    assert np.array_equal(np.asarray(full.values()), np.asarray(short.values()),
+                          equal_nan=True)
