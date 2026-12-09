@@ -53,11 +53,11 @@ Medians and 99th percentiles are over frames, not over files.
 
 | Analysis | Default → compat | State |
 |---|---|---|
-| Pitch AC | F0 median 0.0145 → 0.00001 Hz, p99 0.49 → 0.018 Hz; voicing disagreements 1754 → 111 of 80,724 | solved |
-| Pitch CC | F0 p99 1.13 → 0.25 Hz, median 0.0001 Hz; voicing 613 → 35 + 49 frames | p99 tail: 15 Hz errors at 500–600 Hz |
+| Pitch AC | F0 median 0.0145 → 0.00001 Hz, p99 0.49 → 0.008 Hz; voicing disagreements 1754 → 108 of 80,724 | solved |
+| Pitch CC | F0 p99 1.13 → 0.23 Hz, median 0.0001 Hz; voicing 613 → 35 + 44 frames | p99 tail: 15 Hz errors at 500–600 Hz |
 | HNR AC | median 0.18 → 0.0019 dB, p99 6.4 → 0.10 dB; state disagreements 3278 → 295 | solved |
 | HNR CC | median 0.16 → 0.0008 dB; full dev set p99 2.6 dB, state disagreements 204 (were 634) | tail follows pitch CC |
-| Intensity | median 0.0033 → < 0.00005 dB, p99 0.097 → 0.031 dB | solved except exact time ties |
+| Intensity | median 0.0033 → < 0.00005 dB, max 1.83 → < 0.0005 dB | solved |
 | Formant | grid mismatches 10 → 0 files; F1 median 0.45 → 0.00001 Hz, p99 → 0.001 Hz, max 0.66 Hz | solved |
 | Spectrogram | grid rule found, values within ~2 % | not implemented |
 
@@ -324,6 +324,28 @@ that land exactly on half-sample ties where our t1 differs from Praat's in
 the last bits. t1 = dur/2 − ((m−1)·dt)/2 bit-matches Praat on 58 of 70 files.
 No closed form found for the rest, which differ by 16–192 ulps.
 
+**Closed (2026-12-09): t1 and the centre index.** Praat's t1 here is
+0.032 − 1.3e-15 on the Buckeye chunks: off by about one ulp of a number near
+30, which suggests it is formed from large intermediates such as the
+sound's midpoint and the total span of the frames. Searching that family
+(`frame_times.py`) gave t1 = mid − (nf·dt)/2 + dt/2 with mid = (n·dx)/2,
+bit-exact on 70/70 files, and the same for pitch AC/CC and HNR AC/CC. That
+left 26 frames on exact half-sample ties. The centre index floor((t −
+x1)/dx + 1.5) − 1 takes the same sample as round((t − x1)/dx) in exact
+arithmetic but rounds the sum as Praat does, and removes all 26.
+
+Result: every frame of the dev set within 0.0005 dB of Praat (the scorer's
+display precision), no finite/−300 mismatches.
+
+**The same in pitch and HNR.** Pitch and HNR frame times were bit-equal to
+Praat's on 0/70 files before; with this t1 on 70/70. About 10 % of pitch
+frames sit on exact half-sample positions, so the centre index matters too:
+- AC: round half up in the form floor((t − x1)/dx + 1). Pitch AC F0 p99
+  0.018 → 0.008 Hz; voicing mismatches 111 → 108.
+- CC: round half down, ceil((t − x1)/dx). Voicing mismatches 84 → 79; the
+  AC rule gives 95.
+- HNR state disagreements: AC 295 (unchanged), CC 204 → 201.
+
 ## Formant
 
 Baseline: the frame grid differed on all 10 Buckeye files; on TIMIT, F1
@@ -524,4 +546,5 @@ named in each script (`ROOT`).
 | `int_frame_search.py`, `int_impulse.py` | intensity conventions; the window from impulses |
 | `fmt_frame_search.py` | formant frame on Praat's resampled sound |
 | `fmt_tie_index.py`, `fmt_t1_forms.py` | frame index at exact ties; bit-exact frame times |
+| `frame_times.py` | bit-exact frame times for pitch, HNR and intensity |
 | `synthetic_truth.py` | sinc vs parabola against a known F0 |

@@ -958,6 +958,11 @@ def sound_to_pitch(
             n_frames = 1
         t1 = (duration - (n_frames - 1) * time_step) / 2.0
 
+    if compat:
+        # Praat's arrangement of the same centred grid: bit-equal frame
+        # times on 70/70 dev files for pitch and HNR (the forms above: 0/70)
+        t1 = duration / 2.0 - (n_frames * time_step) / 2.0 + time_step / 2.0
+
     # Compute global peak for silence detection.
     # 99.99th percentile rather than true max: robust to single-sample transients
     # (clicks, coughs) that would otherwise inflate the denominator and cause
@@ -986,9 +991,19 @@ def sound_to_pitch(
 
     for i in range(n_frames):
         t = t1 + i * time_step
-
-        # Extract frame samples
-        center_sample = rhalf(t * sample_rate)
+        if compat:
+            # Same sample as rhalf(t * sr), in the arithmetic that reproduces
+            # Praat at exact half-sample positions (about 10% of frames on
+            # the dev set; 2026-12-09, scripts/compat/frame_times.py)
+            dx = 1.0 / sample_rate
+            # CC takes the lower sample at a tie (dev set: voicing
+            # mismatches 84 -> 79; the upper one, as for AC: 95)
+            if method == "cc":
+                center_sample = int(np.ceil((t - 0.5 * dx) / dx))
+            else:
+                center_sample = int(np.floor((t - 0.5 * dx) / dx + 1.0))
+        else:
+            center_sample = rhalf(t * sample_rate)
         start_sample = center_sample - half_window_samples
         end_sample = start_sample + window_samples
 
