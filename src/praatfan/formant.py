@@ -289,6 +289,18 @@ def _gaussian_window(n: int) -> np.ndarray:
     return w
 
 
+def _gaussian_window_praat(n: int) -> np.ndarray:
+    """compat="praat": the formant Gaussian as Praat applies it (black-box,
+    2026-12-08): exp(-12 x^2) with x = (i - mid) / (mid + 1), edge value
+    subtracted on the same scale, mid = (n - 1) / 2."""
+    if n <= 1:
+        return np.array([1.0])
+    mid = (n - 1) / 2.0
+    x = (np.arange(n) - mid) / (mid + 1.0)
+    edge = np.exp(-12.0 * (mid / (mid + 1.0)) ** 2)
+    return (np.exp(-12.0 * x * x) - edge) / (1.0 - edge)
+
+
 def _burg_lpc(samples: np.ndarray, order: int) -> np.ndarray:
     """
     Compute LPC coefficients using Burg's algorithm.
@@ -567,15 +579,24 @@ def _lowpass_block(samples: np.ndarray, upfactor: float, anti_turn_around: int,
     return np.fft.irfft(spectrum, nfft)[anti_turn_around:anti_turn_around + n]
 
 
+def _out_pos(m: int, ratio: float, x0: Optional[float]) -> float:
+    """Input-sample position of output sample m. x0 None: praatfan's axis,
+    output m at (m + 0.5) / new_rate. Otherwise output 0 sits at input
+    position x0 (compat: Praat's centred axis)."""
+    if x0 is None:
+        return (m + 0.5) * ratio - 0.5
+    return x0 + m * ratio
+
+
 def _interpolate(src: np.ndarray, src_off: int, n_in: int, m0: int, m1: int,
-                 ratio: float, n_half: float) -> np.ndarray:
+                 ratio: float, n_half: float, x0: Optional[float] = None) -> np.ndarray:
     """Stage 2 for outputs ``m0..m1``: pure-sinc Hann-windowed interpolation.
     ``src`` holds input samples ``src_off .. src_off + len(src)`` of a signal of
     ``n_in`` samples and must cover every tap of every requested output."""
     inv_n_half = 1.0 / n_half
     out = np.empty(m1 - m0, dtype=np.float64)
     for m in range(m0, m1):
-        x = (m + 0.5) * ratio - 0.5
+        x = _out_pos(m, ratio, x0)
         low = max(0, int(math.ceil(x - n_half)))
         high = min(n_in - 1, int(math.floor(x + n_half)))
         if high < low:
@@ -593,9 +614,16 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
               precision: int = 50, anti_turn_around: int = 1000,
               max_whole_nfft: int = _STAGE1_MAX_WHOLE_NFFT,
               core: int = _STAGE1_CHUNK_CORE,
-              overlap: int = _STAGE1_CHUNK_OVERLAP) -> np.ndarray:
+              overlap: int = _STAGE1_CHUNK_OVERLAP,
+              compat: bool = False) -> np.ndarray:
     """
     Two-stage resampler matching Praat's ``Sound: Resample``.
+
+    compat (compat="praat"): Praat's length round(n * new / old) and its
+    time axis, centred in the original duration: output m at
+    x1 + m / new_rate with x1 = (n / old - (n_out - 1) / new) / 2
+    (black-box, 2026-12-08: 120/120 noise sounds at 8-48 kHz for the axis,
+    116/120 for the length; the rest are rounding ties).
 
     Long inputs (padded FFT above ``max_whole_nfft``) are processed in
     overlapping blocks without a full-length filtered copy; see
@@ -625,21 +653,28 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
         return samples.copy()
 
     n = len(samples)
-    n_out = int(math.floor(n * new_rate / old_rate))
+    if compat:
+        n_out = int(rhalf(n * new_rate / old_rate))
+    else:
+        n_out = int(math.floor(n * new_rate / old_rate))
     ratio = old_rate / new_rate
     n_half = precision + 0.5
     samples = np.asarray(samples, dtype=np.float64)
+    x0 = None
+    if compat:
+        x1 = (n / old_rate - (n_out - 1) / new_rate) / 2.0
+        x0 = x1 * old_rate - 0.5
 
     # Upsampling: no stage 1.
     if new_rate > old_rate:
-        return _interpolate(samples, 0, n, 0, n_out, ratio, n_half)
+        return _interpolate(samples, 0, n, 0, n_out, ratio, n_half, x0)
 
     # Stage 1: FFT brick-wall LPF at source rate, whole-signal when it fits.
     upfactor = new_rate / old_rate
     whole_nfft = _next_pow2(n + 2 * anti_turn_around)
     if whole_nfft <= max_whole_nfft:
         filtered = _lowpass_block(samples, upfactor, anti_turn_around, whole_nfft)
-        return _interpolate(filtered, 0, n, 0, n_out, ratio, n_half)
+        return _interpolate(filtered, 0, n, 0, n_out, ratio, n_half, x0)
 
     # Chunked (long signals): each block lowpasses ``core`` samples plus
     # ``overlap`` of context per side and interpolates the outputs whose
@@ -659,11 +694,11 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
             m1 = n_out
         else:
             m1 = m0
-            while m1 < n_out and (m1 + 0.5) * ratio - 0.5 < end:
+            while m1 < n_out and _out_pos(m1, ratio, x0) < end:
                 m1 += 1
         if m1 > m0:
             block = _lowpass_block(samples[a:b], upfactor, anti_turn_around, nfft)
-            out[m0:m1] = _interpolate(block, a, n, m0, m1, ratio, n_half)
+            out[m0:m1] = _interpolate(block, a, n, m0, m1, ratio, n_half, x0)
         m0 = m1
         start = end
     return out
@@ -715,7 +750,8 @@ def sound_to_formant_burg(
     max_num_formants: float = 5,
     max_formant_hz: float = 5500.0,
     window_length: float = 0.025,
-    pre_emphasis_from: float = 50.0
+    pre_emphasis_from: float = 50.0,
+    compat: bool = False
 ) -> Formant:
     """
     Compute formants using Burg's LPC method.
@@ -739,6 +775,12 @@ def sound_to_formant_burg(
         max_formant_hz: Maximum formant frequency in Hz
         window_length: Window length in seconds (actual = 2× this value)
         pre_emphasis_from: Pre-emphasis from frequency in Hz
+        compat: Praat compatibility (compat="praat"; default False keeps
+            praatfan's output byte for byte). Praat's resample (length and
+            centred axis, see _resample) and frames placed on the resampled
+            sound: n_frames = floor((n_out / rate - 2 * window_length) /
+            time_step) + 1, centred on the span of its samples (black-box,
+            2026-12-08: count and first time on 120/120 noise sounds).
 
     Returns:
         Formant object
@@ -752,11 +794,13 @@ def sound_to_formant_burg(
     # Resample in either direction: Praat upsamples too (black-box: on 8 kHz
     # input with a 5500 Hz ceiling its result equals analysing at 11 kHz).
     if target_rate != original_rate:
-        samples = _resample(original_samples, original_rate, target_rate)
+        samples = _resample(original_samples, original_rate, target_rate, compat=compat)
         sample_rate = target_rate
     else:
         samples = original_samples.copy()
         sample_rate = original_rate
+    # compat: time of sample 0 on Praat's axis
+    x1r = (len(original_samples) / original_rate - (len(samples) - 1) / sample_rate) / 2.0
 
     # Step 2: Pre-emphasis
     # x'[i] = x[i] - α × x[i-1]
@@ -771,7 +815,7 @@ def sound_to_formant_burg(
     # Window: actual length is 2× the parameter value
     physical_window_duration = 2.0 * window_length
     window_samples = rhalf(physical_window_duration * sample_rate)
-    if window_samples % 2 == 0:
+    if window_samples % 2 == 0 and not compat:
         window_samples += 1
     half_window = window_samples // 2
 
@@ -790,13 +834,20 @@ def sound_to_formant_burg(
     max_num_formants = lpc_order // 2
 
     # Generate Gaussian window
-    window = _gaussian_window(window_samples)
+    window = _gaussian_window_praat(window_samples) if compat else _gaussian_window(window_samples)
 
     # Frame timing - centered
-    n_frames = int(np.floor((duration - physical_window_duration) / time_step)) + 1
-    if n_frames < 1:
-        n_frames = 1
-    t1 = (duration - (n_frames - 1) * time_step) / 2.0
+    if compat:
+        span = len(samples) * (1.0 / sample_rate)  # n * dx, as Praat (exact ties)
+        n_frames = int(np.floor((span - physical_window_duration) / time_step)) + 1
+        if n_frames < 1:
+            n_frames = 1
+        t1 = x1r + ((len(samples) - 1) / sample_rate - (n_frames - 1) * time_step) / 2.0
+    else:
+        n_frames = int(np.floor((duration - physical_window_duration) / time_step)) + 1
+        if n_frames < 1:
+            n_frames = 1
+        t1 = (duration - (n_frames - 1) * time_step) / 2.0
 
     frames = []
 
@@ -804,8 +855,14 @@ def sound_to_formant_burg(
         t = t1 + i * time_step
 
         # Extract frame in resampled signal
-        center_sample = rhalf(t * sample_rate)
-        start_sample = center_sample - half_window
+        if compat:
+            # Black-box (2026-12-08, frames fed Praat's own resampled sound:
+            # F1 median 1e-5 Hz): even window starting one sample after
+            # floor(position) - n / 2
+            start_sample = int(np.floor((t - x1r) * sample_rate)) - half_window + 1
+        else:
+            center_sample = rhalf(t * sample_rate)
+            start_sample = center_sample - half_window
         end_sample = start_sample + window_samples
 
         # Handle boundaries

@@ -221,11 +221,17 @@ def _gauss_window(n: int, alpha: float = 12.0) -> np.ndarray:
     return window
 
 
+# Black-box (2026-12-08): the Kaiser beta of Praat's intensity window,
+# fitted to unit-impulse responses (rms log error 3e-8 at two settings).
+PRAAT_INTENSITY_BETA = 20.2392090
+
+
 def sound_to_intensity(
     sound: "Sound",
     min_pitch: float = 100.0,
     time_step: float = 0.0,
-    subtract_mean: bool = True
+    subtract_mean: bool = True,
+    compat: bool = False
 ) -> Intensity:
     """
     Compute intensity from sound.
@@ -245,6 +251,13 @@ def sound_to_intensity(
         min_pitch: Minimum pitch in Hz (determines window size)
         time_step: Time step in seconds (0 = auto: 0.8 / min_pitch)
         subtract_mean: Whether to subtract DC before analysis
+        compat: Praat compatibility (compat="praat"; default False keeps
+            praatfan's output byte for byte). Black-box (2026-12-08, unit
+            impulses against Praat 6.1.38): the window is a Kaiser window
+            with beta = 20.2392090 (not 20), identical at 16 kHz / 100 Hz
+            and 8 kHz / 200 Hz; the frame centre is the sample nearest
+            (t - x1) / dx with x1 = 0.5 / sr, dx = 1 / sr (this decides
+            exact ties); digital silence is -300 dB.
 
     Returns:
         Intensity object
@@ -272,7 +285,7 @@ def sound_to_intensity(
 
     half_window_samples = window_samples // 2
 
-    window = _kaiser_window(window_samples, beta=20.0)
+    window = _kaiser_window(window_samples, beta=PRAAT_INTENSITY_BETA if compat else 20.0)
 
     # Frame timing (black-box, 2026-11-02): frames are centred in the sound,
     # and their count is set by a span of 6.4 / min_pitch (not the 7.2 /
@@ -290,7 +303,12 @@ def sound_to_intensity(
     n_frames = int(np.floor((duration - frame_span) / time_step)) + 1
     if n_frames < 1:
         n_frames = 1
-    t1 = (duration - (n_frames - 1) * time_step) / 2.0
+    if compat:
+        # Same value, Praat's rounding: the first time bit-equals Praat's on
+        # 58 of 70 dev files (ours: 0), which decides exact-tie frame centres
+        t1 = duration / 2.0 - ((n_frames - 1) * time_step) / 2.0
+    else:
+        t1 = (duration - (n_frames - 1) * time_step) / 2.0
 
     # Compute intensity for each frame
     times = np.zeros(n_frames)
@@ -304,7 +322,10 @@ def sound_to_intensity(
         times[i] = t
 
         # Centre on the sample nearest t; sample i sits at (i + 0.5) / sr.
-        center_sample = rhalf(t * sample_rate - 0.5)
+        if compat:
+            center_sample = rhalf((t - 0.5 / sample_rate) / (1.0 / sample_rate))
+        else:
+            center_sample = rhalf(t * sample_rate - 0.5)
 
         # Extract window region
         start_sample = center_sample - half_window_samples
@@ -335,7 +356,7 @@ def sound_to_intensity(
         # Digital silence is -inf. (Praat floors at -300 dB; we keep -inf,
         # which existing callers rely on.)
         if mean_square <= 0:
-            intensity_db = -np.inf
+            intensity_db = -300.0 if compat else -np.inf
         else:
             intensity_db = 10.0 * np.log10(mean_square / p_ref)
 
