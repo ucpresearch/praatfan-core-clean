@@ -567,13 +567,25 @@ _STAGE1_CHUNK_OVERLAP = 1 << 16
 
 
 def _lowpass_block(samples: np.ndarray, upfactor: float, anti_turn_around: int,
-                   nfft: int) -> np.ndarray:
+                   nfft: int, compat: bool = False) -> np.ndarray:
     """Brick-wall lowpass in one FFT of length ``nfft``, signal after
-    ``anti_turn_around`` zeros."""
+    ``anti_turn_around`` zeros.
+
+    compat (compat="praat"): the cut as Praat makes it (black-box,
+    scripts/compat/resample_blackbox.py, E4): in the packed real-FFT layout
+    (Re 0, Re 1, Im 1, Re 2, Im 2, ...) every entry from index
+    floor(upfactor * nfft) - 2 on is zeroed. That index is an imaginary
+    slot, so the last bin below the cut keeps its real part only."""
     n = len(samples)
     padded = np.zeros(nfft, dtype=np.float64)
     padded[anti_turn_around:anti_turn_around + n] = samples
     spectrum = np.fft.rfft(padded)
+    if compat:
+        first_zero = int(math.floor(upfactor * nfft)) - 2  # packed index, even
+        half_bin = first_zero // 2  # Re kept, Im zeroed
+        spectrum[half_bin] = spectrum[half_bin].real
+        spectrum[half_bin + 1:] = 0.0
+        return np.fft.irfft(spectrum, nfft)[anti_turn_around:anti_turn_around + n]
     cutoff_bin = int(math.floor(upfactor * nfft / 2))
     spectrum[cutoff_bin:] = 0.0
     return np.fft.irfft(spectrum, nfft)[anti_turn_around:anti_turn_around + n]
@@ -593,6 +605,9 @@ def _interpolate(src: np.ndarray, src_off: int, n_in: int, m0: int, m1: int,
     """Stage 2 for outputs ``m0..m1``: pure-sinc Hann-windowed interpolation.
     ``src`` holds input samples ``src_off .. src_off + len(src)`` of a signal of
     ``n_in`` samples and must cover every tap of every requested output."""
+    if x0 is not None:
+        return _interpolate_eq22(src, src_off, n_in, m0, m1, ratio,
+                                 int(round(n_half - 0.5)), x0)
     inv_n_half = 1.0 / n_half
     out = np.empty(m1 - m0, dtype=np.float64)
     for m in range(m0, m1):
@@ -607,6 +622,52 @@ def _interpolate(src: np.ndarray, src_off: int, n_in: int, m0: int, m1: int,
         s = np.sinc(phi)
         w = 0.5 + 0.5 * np.cos(np.pi * phi * inv_n_half)
         out[m - m0] = np.dot(src[low - src_off:high + 1 - src_off], s * w)
+    return out
+
+
+def _interpolate_eq22(src: np.ndarray, src_off: int, n_in: int, m0: int, m1: int,
+                      ratio: float, depth: int, x0: float) -> np.ndarray:
+    """compat="praat" stage 2: Boersma (1993) eq. 22 with depth N = precision
+    (Praat manual, "Sound: Resample": sinc interpolation "with a depth equal
+    to Precision"). For output position x with i0 = floor(x) and phl = x - i0,
+    taps i0-N+1 .. i0+N, weight sinc(d) * (0.5 + 0.5 cos(pi |d| / den)),
+    d = x - i, den = phl + N for taps at or left of x and (1 - phl) + N to the
+    right. Black-box (scripts/compat/resample_blackbox.py, E1): Praat's
+    upsampled impulse responses match this to 3e-13 at precision 5/10/50."""
+    out = np.empty(m1 - m0, dtype=np.float64)
+    for m in range(m0, m1):
+        x = _out_pos(m, ratio, x0)
+        i0 = int(math.floor(x))
+        phl = x - i0
+        # Near the ends the depth shrinks so that no tap falls outside the
+        # signal; depth 2 is a Catmull-Rom cubic, 1 linear, 0 the end sample
+        # (black-box: upsampled impulses next to both ends, E5).
+        d_eff = min(depth, i0 + 1, n_in - 1 - i0)
+        if d_eff <= 0:
+            out[m - m0] = src[(0 if x < 0.5 * n_in else n_in - 1) - src_off]
+            continue
+        if d_eff == 1:
+            j = i0 - src_off
+            out[m - m0] = src[j] * (1.0 - phl) + src[j + 1] * phl
+            continue
+        if d_eff == 2:
+            j = i0 - src_off
+            t = phl
+            t2 = t * t
+            t3 = t2 * t
+            out[m - m0] = 0.5 * (src[j - 1] * (-t3 + 2.0 * t2 - t)
+                                 + src[j] * (3.0 * t3 - 5.0 * t2 + 2.0)
+                                 + src[j + 1] * (-3.0 * t3 + 4.0 * t2 + t)
+                                 + src[j + 2] * (t3 - t2))
+            continue
+        depth_m = d_eff
+        low = i0 - depth_m + 1
+        high = i0 + depth_m
+        k = np.arange(low, high + 1, dtype=np.float64)
+        d = x - k
+        den = np.where(d >= 0.0, phl + depth_m, (1.0 - phl) + depth_m)
+        w = np.sinc(d) * (0.5 + 0.5 * np.cos(np.pi * np.abs(d) / den))
+        out[m - m0] = np.dot(src[low - src_off:high + 1 - src_off], w)
     return out
 
 
@@ -673,7 +734,8 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
     upfactor = new_rate / old_rate
     whole_nfft = _next_pow2(n + 2 * anti_turn_around)
     if whole_nfft <= max_whole_nfft:
-        filtered = _lowpass_block(samples, upfactor, anti_turn_around, whole_nfft)
+        filtered = _lowpass_block(samples, upfactor, anti_turn_around, whole_nfft,
+                                  compat=compat)
         return _interpolate(filtered, 0, n, 0, n_out, ratio, n_half, x0)
 
     # Chunked (long signals): each block lowpasses ``core`` samples plus
@@ -697,7 +759,8 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
             while m1 < n_out and _out_pos(m1, ratio, x0) < end:
                 m1 += 1
         if m1 > m0:
-            block = _lowpass_block(samples[a:b], upfactor, anti_turn_around, nfft)
+            block = _lowpass_block(samples[a:b], upfactor, anti_turn_around, nfft,
+                                   compat=compat)
             out[m0:m1] = _interpolate(block, a, n, m0, m1, ratio, n_half, x0)
         m0 = m1
         start = end
