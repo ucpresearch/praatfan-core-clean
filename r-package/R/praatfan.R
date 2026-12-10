@@ -73,7 +73,9 @@
 #'   values, which never change between releases.  The GPL engines are
 #'   Praat-compatible already, so there it changes nothing.  \code{NULL}
 #'   (default) = the session setting (see \code{\link{pf_compat}}).
-#'   Explicit parameters still win.
+#'   Explicit parameters still win.  The setting is sent only with an
+#'   analysis it changes; for the others (spectral moments, band energy,
+#'   spectrogram, sound) it only keeps an MP3's encoder delay.
 #' @return The parsed response: a list with \code{duration},
 #'   \code{sample_rate}, \code{version}, and \code{results} — one entry per
 #'   analysis, in request order, each a list of parallel vectors.
@@ -97,8 +99,16 @@ pf_analyze <- function(wav, analyses, channel = NULL, engine = NULL,
   compat <- .pf_compat_of(compat)
   # Only "praat" is sent, and only to the open engines: an engine that
   # predates the key refuses it, and the GPL engines need no switch.
+  # The key goes only with an analysis it changes, so a session setting
+  # does not make an older engine refuse, say, spectral moments.  For the
+  # others its one effect is on MP3 decoding, sent as gapless = FALSE.
   if (identical(compat, "praat") && eng$name %in% c("open", "wasm")) {
-    req$compat <- compat
+    types <- vapply(analyses, function(a) as.character(a$type)[1], "")
+    if (any(types %in% .pf_compat_types)) {
+      req$compat <- compat
+    } else if (is.null(gapless) && grepl("\\.mp3$", inp$path, ignore.case = TRUE)) {
+      req$gapless <- FALSE
+    }
   }
   tryCatch(
     .pf_pipe_call(req, eng$name),
@@ -162,7 +172,7 @@ pf_analyze <- function(wav, analyses, channel = NULL, engine = NULL,
 #'   the floor instead of a 3-period Hanning window); frames then start
 #'   later and there are fewer of them.  For \code{"cc"} the open engines
 #'   ignore it (in Praat it moves F0 by under 0.05 Hz).  \code{NULL}
-#'   (default) = off.  Needs engine version 0.1.18-rc3 or later.
+#'   (default) = off.  Needs engine version 0.1.18 or later.
 #' @param channel       Channel of a multi-channel file: \code{"left"},
 #'   \code{"right"}, or a number counting from 0 (see
 #'   \code{\link{pf_analyze}}).
@@ -248,7 +258,7 @@ pf_pitch <- function(wav, method = c("ac", "cc"), time_step = 0,
 #' @param max_num_formants Maximum formants per frame (default 5).  Like
 #'   Praat, any multiple of 0.5: the LPC order is twice it (5.5 = 11
 #'   poles), and a frame reports at most \code{floor(max_num_formants)}
-#'   formants.  Half values need engine version 0.1.18-rc3 or later.
+#'   formants.  Half values need engine version 0.1.18 or later.
 #' @param max_formant_hz   Formant ceiling in Hz (default 5500; use ~5000
 #'   for a typical male speaker).
 #' @param window_length    Analysis window parameter in seconds (default
@@ -311,10 +321,12 @@ pf_formants <- function(wav, time_step = 0, max_num_formants = 5,
 #' @param subtract_mean Praat's "Subtract mean": remove each frame's mean
 #'   pressure (a DC offset) before measuring.  \code{NULL} (default) = the
 #'   engine default, which is \code{TRUE}; \code{FALSE} needs engine
-#'   version 0.1.18-rc3 or later.
+#'   version 0.1.18 or later.
 #' @return A data.frame with one row per frame: \code{file}, \code{time},
 #'   \code{intensity} (dB).  \code{NA} marks frames of digital silence
-#'   (all-zero samples), whose intensity is minus infinity.
+#'   (all-zero samples), whose intensity is minus infinity.  With
+#'   \code{compat = "praat"} such frames are \code{-300} instead, as in
+#'   Praat; drop them before averaging.
 #' @examples
 #' \dontrun{
 #' it <- pf_intensity("speaker.wav")
@@ -463,3 +475,7 @@ pf_band_energy <- function(wav, times, f_min = 0, f_max = 0,
                function(r) list(energy = r$values))
   })
 }
+
+# Analyses that compat = "praat" changes (docs/pipe-compat.md).
+.pf_compat_types <- c("pitch_ac", "pitch_cc", "harmonicity_ac", "harmonicity_cc",
+                      "intensity", "formant_burg")

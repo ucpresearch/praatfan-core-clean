@@ -53,7 +53,9 @@ delay, as with \code{gapless = FALSE}); \code{"default"} keeps their own
 values, which never change between releases.  The GPL engines are
 Praat-compatible already, so there it changes nothing.  \code{NULL}
 (default) = the session setting (see \code{\link{pf_compat}}).
-Explicit parameters still win.}
+Explicit parameters still win.  The setting is sent only with an
+analysis it changes; for the others (spectral moments, band energy,
+spectrogram, sound) it only keeps an MP3's encoder delay.}
 }
 \value{
 The parsed response: a list with \code{duration},

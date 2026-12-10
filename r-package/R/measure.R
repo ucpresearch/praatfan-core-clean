@@ -67,9 +67,12 @@ pf_at <- function(track, times, method = c("linear", "nearest")) {
     proto <- if (is.double(track[[m]])) NA_real_ else track[[m]][NA_integer_]
     out[[m]] <- rep(proto, nrow(out))
   }
-  for (f in unique(times$file)) {
-    rows <- which(times$file == f)
-    tr <- track[track$file == f, , drop = FALSE]
+  # Match files by name (factors compare by level set otherwise).
+  time_files <- as.character(times$file)
+  track_files <- as.character(track$file)
+  for (f in unique(time_files)) {
+    rows <- which(time_files == f)
+    tr <- track[track_files == f, , drop = FALSE]
     if (!nrow(tr)) {
       stop("praatfan: no frames for file ", f, " in track", call. = FALSE)
     }
@@ -160,17 +163,20 @@ pf_summarize <- function(track, intervals, fun = mean, na.rm = TRUE) {
     stop("praatfan: intervals already has column(s) ",
          paste(clash, collapse = ", "), "; rename them first", call. = FALSE)
   }
-  missing <- setdiff(unique(intervals$file), unique(track$file))
+  # Files are matched by name: a factor column would otherwise index the
+  # per-file list by its integer code.
+  keys <- as.character(intervals$file)
+  missing <- setdiff(unique(keys), unique(as.character(track$file)))
   if (length(missing)) {
     stop("praatfan: no frames in track for ", paste(utils::head(missing, 3),
          collapse = ", "), if (length(missing) > 3) ", ...", call. = FALSE)
   }
-  by_file <- split(seq_len(nrow(track)), track$file)
+  by_file <- split(seq_len(nrow(track)), as.character(track$file))
   out <- intervals
   out$n_frames <- integer(nrow(intervals))
   for (m in measures) out[[m]] <- NA_real_
   for (k in seq_len(nrow(intervals))) {
-    rows <- by_file[[intervals$file[k]]]
+    rows <- by_file[[keys[k]]]
     t <- track$time[rows]
     sel <- rows[t >= intervals$start[k] & t <= intervals$end[k]]
     out$n_frames[k] <- length(sel)

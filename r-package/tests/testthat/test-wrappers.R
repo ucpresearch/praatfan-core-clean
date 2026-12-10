@@ -147,6 +147,17 @@ test_that("pf_summarize applies fun per interval and keeps the interval columns"
   expect_equal(pf_summarize(tr, iv, na.rm = FALSE)$f0, c(150, NA, NA))
 })
 
+test_that("pf_summarize and pf_at match files by name, factors included", {
+  tr <- data.frame(file = c("a.wav", "a.wav", "b.wav", "b.wav"),
+                   time = c(1, 2, 1, 2), f0 = c(1, 1, 9, 9),
+                   stringsAsFactors = FALSE)
+  iv <- data.frame(file = factor("b.wav"), start = 0, end = 5)
+  expect_equal(pf_summarize(tr, iv)$f0, 9)
+  tr$file <- factor(tr$file)
+  expect_equal(pf_summarize(tr, data.frame(file = "b.wav", start = 0, end = 5))$f0, 9)
+  expect_equal(pf_at(tr, data.frame(file = factor("b.wav"), time = 1.5))$f0, 9)
+})
+
 test_that("a GPL engine is never installed as a side effect", {
   skip_if(praatfan:::.pf_is_ready(praatfan:::.pf_engines$gpl), "GPL engine installed")
   skip_if(praatfan:::.pf_is_ready(praatfan:::.pf_engines$gpl_wasm), "GPL WASM installed")
@@ -154,7 +165,7 @@ test_that("a GPL engine is never installed as a side effect", {
   expect_error(pf_pitch(f, engine = "gpl"), "pf_setup\\(engine = \"gpl\"\\)")
 })
 
-test_that("Praat settings added in 0.1.18-rc3 reach the engine", {
+test_that("Praat settings added in 0.1.18 reach the engine", {
   skip_no_wasm()
   f <- fx("one_two_three_four_five_16k.wav")
   fm <- pf_formants(f, max_num_formants = 5.5, engine = "wasm")
@@ -174,6 +185,34 @@ test_that("Praat settings added in 0.1.18-rc3 reach the engine", {
   expect_identical(nrow(pf_pitch(f, max_candidates = 4, engine = "wasm")), nrow(p0))
   expect_error(pf_pitch(f, max_candidates = 1), "at least 2")
   expect_error(pf_pitch(f, max_candidates = 2.5), "at least 2")
+})
+
+test_that("compat goes only with analyses it changes; elsewhere it keeps MP3 delay", {
+  skip_no_wasm()
+  sent <- list()
+  testthat::local_mocked_bindings(
+    .pf_pipe_call = function(req, engine) {
+      sent[[length(sent) + 1L]] <<- req
+      list(results = list(list()))
+    })
+  w <- fx("one_two_three_four_five_16k.wav")
+  m <- testthat::test_path("one_two_three_four_five.mp3")
+  pf_analyze(w, list(list(type = "spectral_moments", times = 0.5)), engine = "wasm",
+             compat = "praat")
+  pf_analyze(m, list(list(type = "spectral_moments", times = 0.5)), engine = "wasm",
+             compat = "praat")
+  pf_analyze(m, list(list(type = "spectral_moments", times = 0.5)), engine = "wasm",
+             compat = "praat", gapless = TRUE)
+  pf_analyze(m, list(list(type = "intensity")), engine = "wasm", compat = "praat")
+  pf_analyze(m, list(list(type = "intensity")), engine = "gpl_wasm", compat = "praat")
+  expect_null(sent[[1]]$compat)
+  expect_null(sent[[1]]$gapless)
+  expect_null(sent[[2]]$compat)
+  expect_false(sent[[2]]$gapless)
+  expect_true(sent[[3]]$gapless)
+  expect_identical(sent[[4]]$compat, "praat")
+  expect_null(sent[[4]]$gapless)
+  expect_null(sent[[5]]$compat)
 })
 
 test_that("compat = \"praat\" reaches the open engine; the session setting works", {
