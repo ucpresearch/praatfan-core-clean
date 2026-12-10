@@ -488,6 +488,9 @@ def _sinc_eq22(r: np.ndarray, x: float, depth: int = PRAAT_SINC_DEPTH,
         depth = max(1, min(depth, i0, len(r) - 2 - i0))
     phl = x - i0
     i = np.arange(i0 - depth + 1, i0 + depth + 1)
+    # Past the end: r[last], which on AC is exactly 0 (the window ends at
+    # zero), i.e. zero padding (black-box 2026-12-09: same as zeros vs
+    # Praat; cutting at half the window is worse).
     v = r[np.minimum(np.abs(i), len(r) - 1)]
     phi = x - i
     den = np.where(i <= i0, phl + depth, (1.0 - phl) + depth)

@@ -1,4 +1,4 @@
-"""Praat settings added in 0.1.18-rc3 (docs/pipe-params-0119.md) through the
+"""Praat settings added in 0.1.18 (docs/pipe-params-0119.md) through the
 unified Python API, on every open backend that is installed: max number of
 formants in halves, intensity subtract mean, pitch max candidates and very
 accurate. Defaults must not move."""

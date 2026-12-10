@@ -772,6 +772,10 @@ fn sinc_eq22(r: &[f64], x: f64, depth: usize, mirror: bool) -> f64 {
     let last = r.len() as isize - 1;
     let mut sum = 0.0;
     for i in (i0 - depth + 1)..=(i0 + depth) {
+        // Past the end: r[last]. On AC r is the full window's normalised
+        // correlation and r[last] is exactly 0 (the window ends at zero), so
+        // this is zero padding (black-box 2026-12-09: same as zeros vs Praat;
+        // cutting at half the window is worse).
         let v = r[i.abs().min(last) as usize];
         let phi = x - i as f64;
         let den = if i <= i0 { phl + depth as f64 } else { (1.0 - phl) + depth as f64 };

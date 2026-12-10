@@ -93,3 +93,81 @@ def test_open_backends_agree_in_compat():
             assert np.array_equal(np.isfinite(a), np.isfinite(c)), (b, i)
             ok = np.isfinite(a)
             assert np.max(np.abs(a[ok] - c[ok]), initial=0.0) < 1e-4, (b, i)
+
+
+def test_set_backend_checks_compat_before_switching():
+    before = praatfan.get_backend()
+    other = next((b for b in get_available_backends() if b != before), before)
+    with pytest.raises(ValueError):
+        set_backend(other, compat="Praat")
+    assert praatfan.get_backend() == before
+
+
+def test_simple_toml_parser_matches_whole_keys(tmp_path):
+    from praatfan.selector import _simple_toml_parse
+    p = tmp_path / "praatfan.toml"
+    p.write_text('compat_note = "x"\ncompatibility = "y"\n')
+    assert _simple_toml_parse(p, "compat") is None
+    p.write_text('compat_note = "x"\ncompat = "praat"\n')
+    assert _simple_toml_parse(p, "compat") == "praat"
+
+
+def test_referenced_methods_warn_that_compat_does_not_apply():
+    snd = Sound(FIXTURE)
+    with pytest.warns(praatfan.CompatIgnoredWarning):
+        snd.to_pitch_ac_referenced(compat="praat")
+    set_compat("praat")
+    with pytest.warns(praatfan.CompatIgnoredWarning):
+        snd.to_harmonicity_cc_referenced()
+    set_compat(None)
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", praatfan.CompatIgnoredWarning)
+        snd.to_pitch_cc_referenced()
+
+
+def test_to_pitch_alias_takes_praat_settings():
+    snd = Sound(FIXTURE)
+    a = snd.to_pitch(max_candidates=4, very_accurate=True).values()
+    b = snd.to_pitch_ac(max_candidates=4, very_accurate=True).values()
+    assert _same(a, b)
+
+
+MP3 = "r-package/tests/testthat/one_two_three_four_five.mp3"
+
+
+def _decoders():
+    """Can this environment keep an MP3's encoder delay?"""
+    from praatfan import _wasm
+    try:
+        import praatfan_rust
+        praatfan_rust.Sound(MP3, gapless=False)
+        return True
+    except (ImportError, TypeError):
+        return _wasm.unavailable_reason() is None
+
+
+@pytest.mark.skipif(not _decoders(), reason="no decoder that keeps the MP3 delay")
+@pytest.mark.parametrize("backend", OPEN)
+def test_gapless_and_compat_keep_the_mp3_delay(backend):
+    set_backend(backend)
+    trimmed = Sound(MP3).values
+    kept = Sound(MP3, gapless=False).values
+    assert len(kept) > len(trimmed)
+    assert _same(Sound(MP3, gapless=True).values, trimmed)
+    set_compat("praat")
+    assert _same(Sound(MP3).values, kept)
+    assert _same(Sound(MP3, gapless=True).values, trimmed)
+    # WAV is unaffected
+    assert _same(Sound(FIXTURE).values, Sound(FIXTURE, gapless=False).values)
+
+
+@pytest.mark.skipif(not _decoders() or len(OPEN) < 2, reason="needs two open backends")
+def test_kept_mp3_samples_agree_across_backends():
+    got = []
+    for b in OPEN:
+        set_backend(b)
+        got.append(np.asarray(Sound(MP3, gapless=False).values, float))
+    for g in got[1:]:
+        assert g.shape == got[0].shape
+        assert np.max(np.abs(g - got[0])) < 1e-6

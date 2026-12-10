@@ -44,6 +44,7 @@ from .selector import (
     get_available_backends,
     BackendNotAvailableError,
     ReferencePeakIgnoredWarning,
+    CompatIgnoredWarning,
     estimate_speech_reference,
     # Unified result types
     UnifiedPitch,
@@ -92,6 +93,7 @@ __all__ = [
     "estimate_speech_reference",
     "SpeechReference",
     "ReferencePeakIgnoredWarning",
+    "CompatIgnoredWarning",
     # Result types
     "Pitch",
     "Formant",

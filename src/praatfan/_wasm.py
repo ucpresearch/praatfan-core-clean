@@ -81,6 +81,12 @@ function __pf_call(sr, req) {
   if (globalThis.__praatfan_log) globalThis.__praatfan_log.length = 0;
   return wasm_bindgen.pipe_request_samples(x, sr, req);
 }
+function __pf_call_bytes(n, req) {
+  var x = new Uint8Array(__pf_samples.buffer, 0, n);
+  __pf_samples = null;
+  if (globalThis.__praatfan_log) globalThis.__praatfan_log.length = 0;
+  return wasm_bindgen.pipe_request_bytes(x, req);
+}
 function __pf_drain_log() {
   var l = globalThis.__praatfan_log || [];
   var s = l.join('\n');
@@ -141,12 +147,17 @@ class Engine:
         self._alloc = self._ctx.eval("__pf_alloc")
         self._put = self._ctx.eval("__pf_put")
         self._call = self._ctx.eval("__pf_call")
+        self._call_bytes = self._ctx.eval("__pf_call_bytes")
         self._drain = self._ctx.eval("__pf_drain_log")
         self.broken = False
 
-    def request(self, samples, sample_rate, request):
+    def request(self, samples, sample_rate, request, nbytes=None):
         """One pipe request (a dict, without ``wav_path``) against mono
         ``samples`` at ``sample_rate`` Hz -> the parsed response's ``results``.
+        With ``nbytes``, ``samples`` instead holds an audio file's first
+        ``nbytes`` bytes (see ``_as_f8``), decoded by the engine, and the
+        request may carry ``wav_path`` (format hint), ``channel`` and
+        ``gapless``.
 
         Raises ``WasmEngineError`` with the engine's message when the response
         is ``ok: false``; a trap also marks this context broken.
@@ -154,7 +165,7 @@ class Engine:
         with self._lock:
             if self.broken:
                 raise WasmEngineError("this engine context is closed")
-            text = _call_raw(self, samples, sample_rate, request)
+            text = _call_raw(self, samples, sample_rate, request, nbytes)
         resp = json.loads(text)
         if not resp.get("ok"):
             raise WasmEngineError(resp.get("error") or "the wasm engine returned no result")
@@ -190,10 +201,10 @@ class HelperEngine:
         self.version = self._exchange(np.zeros(0), 1.0, None)
         self.broken = False
 
-    def _exchange(self, samples, sample_rate, request):
+    def _exchange(self, samples, sample_rate, request, nbytes=None):
         raw = np.ascontiguousarray(samples, dtype="<f8").tobytes()
         head = json.dumps({"sample_rate": float(sample_rate), "n": len(raw) // 8,
-                           "request": request}, allow_nan=False)
+                           "nbytes": nbytes, "request": request}, allow_nan=False)
         try:
             self._proc.stdin.write(head.encode() + b"\n" + raw)
             self._proc.stdin.flush()
@@ -211,11 +222,11 @@ class HelperEngine:
             raise WasmEngineError(out["fatal"])
         return out["text"]
 
-    def request(self, samples, sample_rate, request):
+    def request(self, samples, sample_rate, request, nbytes=None):
         with self._lock:
             if self.broken:
                 raise WasmEngineError("this engine context is closed")
-            text = self._exchange(samples, sample_rate, request)
+            text = self._exchange(samples, sample_rate, request, nbytes)
         resp = json.loads(text)
         if not resp.get("ok"):
             raise WasmEngineError(resp.get("error") or "the wasm engine returned no result")
@@ -250,7 +261,8 @@ def _serve():
             else:
                 samples = np.frombuffer(raw, dtype="<f8")
                 with eng._lock:
-                    text = _call_raw(eng, samples, head["sample_rate"], head["request"])
+                    text = _call_raw(eng, samples, head["sample_rate"], head["request"],
+                                     head.get("nbytes"))
                 reply = {"text": text}
         except Exception as exc:                  # noqa: BLE001 - reported to the parent
             reply = {"fatal": str(exc)}
@@ -258,7 +270,14 @@ def _serve():
         out.flush()
 
 
-def _call_raw(eng, samples, sample_rate, request):
+def _as_f8(data: bytes):
+    """File bytes padded to whole float64s, to travel as ``samples`` with
+    ``nbytes = len(data)`` (the engine sees only the first nbytes)."""
+    pad = (-len(data)) % 8
+    return np.frombuffer(data + b"\0" * pad, dtype="<f8")
+
+
+def _call_raw(eng, samples, sample_rate, request, nbytes=None):
     """``Engine.request`` without parsing the response (the helper forwards it)."""
     raw = np.ascontiguousarray(samples, dtype="<f8").tobytes()
     try:
@@ -266,7 +285,10 @@ def _call_raw(eng, samples, sample_rate, request):
         off = 0
         for i in range(0, len(raw), CHUNK_BYTES):
             off = eng._put(off, base64.b64encode(raw[i:i + CHUNK_BYTES]).decode("ascii"))
-        return eng._call(float(sample_rate), json.dumps(request, allow_nan=False))
+        req = json.dumps(request, allow_nan=False)
+        if nbytes is not None:
+            return eng._call_bytes(int(nbytes), req)
+        return eng._call(float(sample_rate), req)
     except Exception as exc:                      # noqa: BLE001 - JS errors vary by type
         eng.broken = True
         try:
@@ -340,6 +362,22 @@ def engine():
             e = HelperEngine() if _FORKED_FROM_V8 else Engine()
             _ENGINES[pid] = e
         return e
+
+
+def decode_file(path, gapless=True, channel=None):
+    """Decode an audio file in the engine (as ``praatfan-open-pipe`` does)
+    -> ``(samples, sample_rate)``. ``gapless`` False keeps an MP3's encoder
+    delay and padding, as Praat does; ``channel`` picks one channel of a
+    multi-channel file (None requires mono)."""
+    with open(path, "rb") as fh:
+        data = fh.read()
+    request = {"wav_path": os.path.basename(os.fspath(path)), "gapless": bool(gapless),
+               "analyses": [{"type": "sound"}]}
+    if channel is not None:
+        request["channel"] = int(channel)
+    res = engine().request(_as_f8(data), 1.0, request, nbytes=len(data))[0]
+    samples = np.frombuffer(base64.b64decode(res["samples_b64"]), dtype="<f8").copy()
+    return samples, float(res["sample_rate"])
 
 
 def run(samples, sample_rate, analyses, compat=None):
