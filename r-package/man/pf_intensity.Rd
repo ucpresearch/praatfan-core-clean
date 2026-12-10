@@ -45,7 +45,7 @@ it).}
 \item{subtract_mean}{Praat's "Subtract mean": remove each frame's mean
 pressure (a DC offset) before measuring.  \code{NULL} (default) = the
 engine default, which is \code{TRUE}; \code{FALSE} needs engine
-version 0.1.18-rc3 or later.}
+version 0.1.18 or later.}
 
 \item{compat}{\code{"praat"} for Praat's own values on the open
 engines, \code{"default"} for theirs; \code{NULL} = the session setting
@@ -54,7 +54,9 @@ engines, \code{"default"} for theirs; \code{NULL} = the session setting
 \value{
 A data.frame with one row per frame: \code{file}, \code{time},
 \code{intensity} (dB).  \code{NA} marks frames of digital silence
-(all-zero samples), whose intensity is minus infinity.
+(all-zero samples), whose intensity is minus infinity.  With
+\code{compat = "praat"} such frames are \code{-300} instead, as in
+Praat; drop them before averaging.
 }
 \description{
 Equivalent to Praat's \emph{Sound: To Intensity}.
