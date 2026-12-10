@@ -208,7 +208,7 @@ test_that("compat goes only with analyses it changes; elsewhere it keeps MP3 del
   expect_null(sent[[1]]$compat)
   expect_null(sent[[1]]$gapless)
   expect_null(sent[[2]]$compat)
-  expect_false(sent[[2]]$gapless)
+  expect_identical(sent[[2]]$gapless, "praat")
   expect_true(sent[[3]]$gapless)
   expect_identical(sent[[4]]$compat, "praat")
   expect_null(sent[[4]]$gapless)

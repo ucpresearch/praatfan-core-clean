@@ -55,7 +55,7 @@ use crate::pitch::{
     sound_to_pitch_internal, sound_to_pitch_internal_compat, FrameTiming, Pitch as RustPitch,
     PitchMethod,
 };
-use crate::sound::Sound as RustSound;
+use crate::sound::{Mp3Window, Sound as RustSound};
 use crate::spectrogram::Spectrogram as RustSpectrogram;
 use crate::spectrum::Spectrum as RustSpectrum;
 use crate::speech_reference::{
@@ -105,6 +105,21 @@ fn warn_if_ill_conditioned(py: Python<'_>, periods_per_window: f64) -> PyResult<
     PyErr::warn(py, &py.get_type::<pyo3::exceptions::PyFutureWarning>(), &std::ffi::CString::new(msg)?, 1)
 }
 
+/// The `gapless` argument (None, a bool or "praat") as an [`Mp3Window`].
+fn mp3_window(py: Python<'_>, gapless: Option<PyObject>) -> PyResult<Mp3Window> {
+    let Some(g) = gapless else { return Ok(Mp3Window::Trim) };
+    if g.is_none(py) {
+        return Ok(Mp3Window::Trim);
+    }
+    if let Ok(b) = g.extract::<bool>(py) {
+        return Ok(if b { Mp3Window::Trim } else { Mp3Window::Keep });
+    }
+    match g.extract::<String>(py) {
+        Ok(s) if s == "praat" => Ok(Mp3Window::Praat),
+        _ => Err(PyValueError::new_err("gapless must be None, True, False or \"praat\"")),
+    }
+}
+
 #[pymethods]
 impl PySound {
     /// Create a Sound from a file path or numpy array.
@@ -115,23 +130,24 @@ impl PySound {
     ///     Either a path to a WAV file, or a numpy array of samples
     /// sampling_frequency : float, optional
     ///     Sample rate in Hz (required if providing samples array)
-    /// gapless : bool, optional
-    ///     MP3 only: False keeps the encoder delay and padding, as Praat
-    ///     does; True or None (default) trims them.
+    /// gapless : bool or "praat", optional
+    ///     MP3 only: False keeps the encoder delay and padding; "praat"
+    ///     cuts the sound to Praat's start and end; True or None (default)
+    ///     trims them.
     #[new]
     #[pyo3(signature = (path_or_samples, sampling_frequency=None, gapless=None))]
     fn new(
         py: Python<'_>,
         path_or_samples: PyObject,
         sampling_frequency: Option<f64>,
-        gapless: Option<bool>,
+        gapless: Option<PyObject>,
     ) -> PyResult<Self> {
         // Try to interpret as a path string first
         if let Ok(path_str) = path_or_samples.extract::<String>(py) {
             let path = PathBuf::from(&path_str);
-            let loaded = match gapless {
-                Some(false) => RustSound::from_file_gapless(&path, None, false),
-                _ => RustSound::from_file(&path),
+            let loaded = match mp3_window(py, gapless)? {
+                Mp3Window::Trim => RustSound::from_file(&path),
+                w => RustSound::from_file_mp3(&path, None, w),
             };
             let sound = loaded.map_err(|e| {
                 PyValueError::new_err(format!("Failed to load audio file: {}", e))
@@ -170,10 +186,15 @@ impl PySound {
     ///     As for the constructor.
     #[staticmethod]
     #[pyo3(signature = (path, channel, gapless=None))]
-    fn from_file_channel(path: &str, channel: usize, gapless: Option<bool>) -> PyResult<Self> {
-        let loaded = match gapless {
-            Some(false) => RustSound::from_file_gapless(path, Some(channel), false),
-            _ => RustSound::from_file_channel(path, channel),
+    fn from_file_channel(
+        py: Python<'_>,
+        path: &str,
+        channel: usize,
+        gapless: Option<PyObject>,
+    ) -> PyResult<Self> {
+        let loaded = match mp3_window(py, gapless)? {
+            Mp3Window::Trim => RustSound::from_file_channel(path, channel),
+            w => RustSound::from_file_mp3(path, Some(channel), w),
         };
         let sound = loaded.map_err(|e| {
             PyValueError::new_err(format!("Failed to load audio file: {}", e))

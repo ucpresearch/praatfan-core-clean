@@ -64,9 +64,10 @@ decoded them: no rescaling, dithering or resampling.  With
 
 Engines decode MP3 differently by default: the open engines
 (\code{"open"}, \code{"wasm"}) remove the encoder delay and padding,
-while the GPL engine keeps them, as Praat does.  Pass
-\code{gapless = TRUE} or \code{FALSE} to get the same samples, and
-length, on every engine (see \code{\link{pf_analyze}}).  WAV, FLAC, Ogg
+while the GPL engine keeps them.  Pass \code{gapless = TRUE} or
+\code{FALSE} to get the same samples, and length, on every engine, or
+\code{"praat"} on the open engines for Praat's own start and end (see
+\code{\link{pf_analyze}}).  WAV, FLAC, Ogg
 and SPHERE decode the same on every engine.
 }
 \examples{

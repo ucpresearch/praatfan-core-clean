@@ -23,7 +23,7 @@ the open engines.
 
 `compat` changes defaults, never explicit settings: a parameter written in
 the request wins over the mode. With `"praat"`, `gapless` defaults to
-`false` (Praat keeps an MP3's encoder delay).
+`"praat"` (Praat's own MP3 start and end; see `docs/pipe-sound.md`).
 
 When the request carries the key, the response echoes it as
 `"compat": "<value>"` next to `"version"`, so a caller can tell that the
@@ -53,7 +53,7 @@ wasm, praatfan_rust) and the Python engine score the same
 | intensity | Kaiser β = 20; silence = -inf (JSON null) | Kaiser β = 20.2392090 (measured from unit-impulse responses); Praat's frame-centre arithmetic; -300 dB | 0.0033 → under 0.0005 dB on every frame |
 | formant | resample to floor(n·to/fs) samples, axis at (k + 0.5)/to; frames over the original duration; odd Gaussian window | Praat's resampler (length round(n·to/fs), centred axis, its low-pass cut, eq. 22 interpolation; exact to ~1e-11); frames over the resampled sound with Praat's frame times (bit-exact); even window starting at floor(position) − n/2 + 1, Gaussian scaled by (mid + 1) | F1 0.45 → median 1e-5 Hz, p99 0.0011 Hz, max 0.66 Hz; formant-count mismatches 0 of 129,012 frames |
 | spectrogram | plain STFT grid | not implemented: unchanged under compat. Findings so far (grid fits 9/9 settings, values within ~2 %) in docs/compat-findings.md | — |
-| decoding | `gapless` true | `gapless` false | |
+| decoding | `gapless` true | `gapless` `"praat"`: Praat's MP3 start and end (frames counted in the file, header frame as silence, first 625 samples and frames without 8 bytes after them dropped) | MP3 length and samples equal Praat's on 246 test channels (9 rates, 4 encoders); not on MPEG-2 intensity stereo, where Praat departs from ffmpeg and lame |
 
 ## In the hosts
 
@@ -65,7 +65,7 @@ The setting applies to whichever engine runs; on a GPL engine it is a no-op.
   `pf_harmonicity` wins. Only `"praat"` is sent, and only to `"open"` and
   `"wasm"`, and only in a request with an analysis it changes. For the
   others (spectral moments, band energy, spectrogram, sound) its one effect,
-  on an MP3, is sent as `gapless: false`.
+  on an MP3, is sent as `gapless: "praat"`.
 - Python: `compat=` on every analysis method of `praatfan.Sound` wins, then
   `praatfan.set_compat()` / `set_backend(name, compat="praat")`, then
   `PRAATFAN_COMPAT`, then `compat = "praat"` in `praatfan.toml` or
@@ -76,8 +76,9 @@ The setting applies to whichever engine runs; on a GPL engine it is a no-op.
   with a `CompatIgnoredWarning`.
   Decoding happens when the file is loaded, so it follows the session
   setting at that moment (or `Sound(path, gapless=...)`), not a method's
-  `compat=`: with the session at `"praat"` the open backends keep an MP3's
-  encoder delay. Keeping it needs praatfan_rust 0.1.18+ or the wasm bundle.
+  `compat=`: with the session at `"praat"` the open backends decode an MP3
+  with `gapless="praat"`. That (and `gapless=False`) needs praatfan_rust
+  0.1.18+ or the wasm bundle.
 - Rust: `sound_to_pitch_internal_compat`, `sound_to_harmonicity_compat`,
   `sound_to_intensity_compat` and `sound_to_formant_burg_compat` take a
   `compat: bool`; the older entry points are unchanged.

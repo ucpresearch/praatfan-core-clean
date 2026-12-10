@@ -529,6 +529,61 @@ not used by any analysis.
   matters (eq. 22 instead of Hann moves the output by 6e-6); the cut and
   the ends were the gap.
 
+## MP3 start and end (2026-12-10)
+
+**Question.** Where does Praat's decoded MP3 start and end? Neither our
+trimmed decode (`gapless: true`) nor our kept one (`false`) has Praat's
+length, and the GPL engine's doesn't either (39695 Praat samples on the R
+test MP3 against 39168 trimmed and 40320 kept).
+
+**Method.** `scripts/compat/mp3_window.py` encodes one fixture with four
+encoders (lame CBR and VBR, ffmpeg's libmp3lame, libshine), each with and
+without a LAME/Xing header, at 8, 11.025, 12, 16, 22.05, 24, 32, 44.1 and
+48 kHz, at three lengths (189 files). It locates Praat's first sample in
+our kept stream by cross-correlation. Then edge cases: bytes appended after
+the last frame (zeros, random bytes, an ID3v1 `TAG`), a cut-off file, lame
+ID3v2 + ID3v1 tags, stereo, and a block of random bytes inserted mid-stream.
+
+**Findings.**
+- **Samples.** Praat's samples equal ours to within f32 rounding
+  (≤ 1.4e-6). Only the window differs.
+- **Start.** Praat counts every frame of the file, the LAME/Xing header
+  frame included (it decodes to exact zeros), and drops the first 625
+  samples of that stream. It ignores the header's delay and padding fields.
+  Against our kept stream that is 49 samples late on a tagged MPEG-2 file
+  (header frame 576), 527 samples early, as zeros, on a tagged MPEG-1 file
+  (1152), and 625 late on an untagged file.
+- **End.** Praat outputs a complete frame only when at least 8 more bytes
+  of the file follow it: 0–7 bytes of anything after the last frame drop
+  it, 8 or more of anything keep it. A file that ends exactly at a frame,
+  as encoders write it without an ID3v1 tag, therefore loses its last
+  frame; a cut-off frame is never output and costs the frame before it too
+  if fewer than 8 bytes of it are present.
+- **Rule.** length = (complete frames with ≥ 8 bytes after them) ×
+  samples per frame − 625, from the file's first frame. It predicts every
+  file above (Praat errors on none of them).
+- **libshine** files carry a header frame and one more frame that our
+  decoder skips; Praat decodes both to zeros. Counting frames in the file,
+  rather than decoded frames, covers it.
+
+**Not matched (by decision).**
+- **Intensity stereo in MPEG-2 files.** On real-world 22.05 kHz stereo
+  files that use intensity stereo (mode extension 1 or 3), Praat's samples
+  differ in those frames (up to 0.1). ffmpeg's decoder agrees with ours to
+  1e-6 and lame's to 2e-2 (its mpglib), so Praat is the outlier; we keep
+  the standard decode. Lengths still match. Mono files cannot use intensity
+  stereo.
+- **Damaged streams.** After junk inserted mid-stream, Praat's decoder
+  skips one more frame than ours while resynchronising, so the rest of the
+  file is offset by a frame. Not pursued.
+
+**Implementation.** `gapless: "praat"` (pipe, Python, R), the default under
+`compat: "praat"`: `Mp3Window::Praat` in `rust/src/sound.rs` counts frames
+by walking the frame headers (`mp3_frames`) and cuts our kept decode to the
+rule, lined up from the end. On the edge-case files and the 189-file sweep
+the result equals Praat's (246 channels checked; only the damaged file
+differs).
+
 ## Spectrogram (not implemented)
 
 **The grid.** 9 settings (16 / 22.05 / 44.1 kHz × 5 / 25 / 50 ms) all fit:
@@ -565,3 +620,4 @@ named in each script (`ROOT`).
 | `fmt_tie_index.py`, `fmt_t1_forms.py` | frame index at exact ties; bit-exact frame times |
 | `frame_times.py` | bit-exact frame times for pitch, HNR and intensity |
 | `synthetic_truth.py` | sinc vs parabola against a known F0 |
+| `mp3_window.py` | where Praat's MP3 decode starts and ends |
