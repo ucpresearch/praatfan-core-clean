@@ -885,9 +885,15 @@ def sound_to_formant_burg(
 
     # Window: actual length is 2× the parameter value
     physical_window_duration = 2.0 * window_length
-    window_samples = rhalf(physical_window_duration * sample_rate)
-    if window_samples % 2 == 0 and not compat:
-        window_samples += 1
+    if compat:
+        # The whole samples that fit, floor (black-box against Praat
+        # 6.1.38, 2026-12-10: F1 median 1e-5 Hz at ten window/ceiling pairs;
+        # a rounded length gave 0.3 Hz whenever it was one sample longer).
+        window_samples = int(np.floor(physical_window_duration * sample_rate))
+    else:
+        window_samples = rhalf(physical_window_duration * sample_rate)
+        if window_samples % 2 == 0:
+            window_samples += 1
     half_window = window_samples // 2
 
     # Time step: default is 25% of window length

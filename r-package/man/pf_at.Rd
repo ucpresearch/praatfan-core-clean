@@ -37,7 +37,9 @@ frame, a missing formant), so values never bridge a gap.  With
 not double (\code{voiced}, \code{n_formants}) always take the nearest
 frame's value.  Times before the first frame or after the last get that
 frame's value if they are within half a frame step of it, else
-\code{NA}.
+\code{NA}.  The same holds at a hole in the track (frames of two clips
+of one file): a time inside the hole is \code{NA} unless it is within
+half a frame step of a frame.
 
 Harmonicity's \code{-200} marker is a number to this function: pass
 \code{undefined = NA} to \code{\link{pf_harmonicity}} first.

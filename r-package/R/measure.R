@@ -13,7 +13,9 @@
 #' not double (\code{voiced}, \code{n_formants}) always take the nearest
 #' frame's value.  Times before the first frame or after the last get that
 #' frame's value if they are within half a frame step of it, else
-#' \code{NA}.
+#' \code{NA}.  The same holds at a hole in the track (frames of two clips
+#' of one file): a time inside the hole is \code{NA} unless it is within
+#' half a frame step of a frame.
 #'
 #' Harmonicity's \code{-200} marker is a number to this function: pass
 #' \code{undefined = NA} to \code{\link{pf_harmonicity}} first.
@@ -92,23 +94,33 @@ pf_at <- function(track, times, method = c("linear", "nearest")) {
 
 # For each time x on the sorted frame times tt: the frames before (i) and
 # after (j), the weight of j (w), and the nearest frame; NA indices where x
-# is NA or more than half a frame step outside the frames.
+# is NA or more than half a frame step from the frames.  The frame step is
+# the median spacing.  A spacing over 1.5 steps is a hole (two clips of one
+# file): inside it a time takes the frame within half a step, else NA.
 .pf_frame_pos <- function(tt, x) {
   n <- length(tt)
-  half <- if (n > 1) (tt[n] - tt[1]) / (n - 1) / 2 else 0
+  step <- if (n > 1) sort(diff(tt))[n %/% 2] else 0
+  half <- step / 2
   i <- findInterval(x, tt)
   i[which(i < 1)] <- 1
   j <- pmin(i + 1L, n)
   span <- tt[j] - tt[i]
   w <- ifelse(span > 0, (x - tt[i]) / span, 0)
   w <- pmin(pmax(w, 0), 1)
+  tol <- half + 1e-12
+  hole <- which(span > 1.5 * step & w > 0 & w < 1)
+  near_i <- x[hole] - tt[i[hole]] <= tol
+  near_j <- tt[j[hole]] - x[hole] <= tol
+  w[hole] <- ifelse(near_i, 0, ifelse(near_j, 1, NA))
+  in_hole <- rep(FALSE, length(x))
+  in_hole[hole[is.na(w[hole])]] <- TRUE
   # weight 0 or 1 must not touch the other frame: NA * 0 is NA
   z <- which(w == 0)
   j[z] <- i[z]
   o <- which(w == 1)
   i[o] <- j[o]
   nearest <- ifelse(w > 0.5, j, i)
-  bad <- is.na(x) | x < tt[1] - half - 1e-12 | x > tt[n] + half + 1e-12
+  bad <- is.na(x) | in_hole | x < tt[1] - tol | x > tt[n] + tol
   i[bad] <- NA
   j[bad] <- NA
   nearest[bad] <- NA
@@ -178,7 +190,7 @@ pf_summarize <- function(track, intervals, fun = mean, na.rm = TRUE) {
   for (k in seq_len(nrow(intervals))) {
     rows <- by_file[[keys[k]]]
     t <- track$time[rows]
-    sel <- rows[t >= intervals$start[k] & t <= intervals$end[k]]
+    sel <- rows[which(t >= intervals$start[k] & t <= intervals$end[k])]
     out$n_frames[k] <- length(sel)
     for (m in measures) {
       v <- as.numeric(track[[m]][sel])

@@ -16,6 +16,11 @@ REQUEST:
       "gapless": true,                  // optional; false keeps an MP3's encoder delay and
                                         //   padding, "praat" cuts it to Praat's start and
                                         //   end (no other format changes)
+      "compat": "default",              // optional; "praat" follows Praat's own
+                                        //   conventions in every analysis except
+                                        //   spectrogram, and makes "gapless" default
+                                        //   to "praat". An explicit "gapless" and
+                                        //   explicit parameters still apply.
       "analyses": [ { "type": "...", ...params }, ... ] }
 
     All analyses run against the one file; results come back in request order.
@@ -76,7 +81,8 @@ ANALYSES (defaults shown):
 
 RESPONSE:
     { "ok": true, "version": "...", "duration": ..., "sample_rate": ..., "results": [...],
-      "warnings": [...] }               // only when there are any; also printed to stderr
+      "warnings": [...],                // only when there are any; also printed to stderr
+      "compat": "..." }                 // only when the request gave "compat"
     { "ok": false, "version": "...", "error": "..." } on any failure.
     Non-finite values (absent formants, undefined moments, undefined HNR) are JSON null.
 

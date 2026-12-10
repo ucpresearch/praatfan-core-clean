@@ -191,3 +191,71 @@ def test_praat_mp3_window_matches_parselmouth():
     got = np.asarray(Sound(MP3, gapless="praat").values, float).ravel()
     assert got.shape == want.shape
     assert np.max(np.abs(got - want)) < 5e-6
+
+
+F16 = "tests/fixtures/one_two_three_four_five_16k.wav"
+
+
+def _median_diff(ours, praat):
+    ours, praat = np.asarray(ours, float), np.asarray(praat, float)
+    assert ours.shape == praat.shape
+    ok = np.isfinite(ours) & np.isfinite(praat)
+    return float(np.median(np.abs(ours[ok] - praat[ok])))
+
+
+@pytest.mark.parametrize("backend", OPEN)
+def test_compat_windows_that_are_not_whole_samples(backend):
+    """Settings whose window is a fraction of a sample long, against Praat:
+    formant floor(n), pitch AC 2 floor(n / 2), intensity the exact duration.
+    A rounded window gave 0.3 Hz, 6e-3 Hz and 5e-4 dB here."""
+    parselmouth = pytest.importorskip("parselmouth")
+    from parselmouth.praat import call
+    set_backend(backend)
+    snd, ref = Sound(F16), parselmouth.Sound(F16)
+
+    # 2 x 0.02 s at 8888 Hz = 355.52 samples
+    f = call(ref, "To Formant (burg)", 0, 5, 4444, 0.02, 50)
+    want = [call(f, "Get value at time", 1, call(f, "Get time from frame number", i),
+                 "Hertz", "Linear") for i in range(1, call(f, "Get number of frames") + 1)]
+    got = snd.to_formant_burg(0.0, 5, 4444.0, 0.02, 50.0, compat="praat").formant_values(1)
+    assert _median_diff(got, want) < 1e-3
+
+    # 3 / 77 s at 16 kHz = 623.38 samples
+    want = call(ref, "To Pitch (ac)", 0, 77, 15, "no", 0.03, 0.45, 0.01, 0.35, 0.14,
+                600).selected_array["frequency"]
+    want = np.where(want == 0, np.nan, want)
+    got = snd.to_pitch_ac(0.0, 77.0, 600.0, compat="praat").values()
+    assert _median_diff(got, want) < 1e-3
+
+    # 6.4 / 75 s at 16 kHz = 1365.33 samples
+    want = call(ref, "To Intensity", 75, 0, "yes").values[0]
+    got = snd.to_intensity(75.0, 0.0, compat="praat").values()
+    assert _median_diff(got, want) < 1e-6
+
+
+@pytest.mark.parametrize("backend", OPEN)
+def test_harmonicity_cc_with_a_floor_above_the_ceiling(backend):
+    """A min_pitch above the 600 Hz CC ceiling leaves no lag to search:
+    every frame is undefined, not a crash (the Rust engine used to panic)."""
+    set_backend(backend)
+    values = np.asarray(Sound(F16).to_harmonicity_cc(0.01, 700.0, 0.1, 1.0).values(), float)
+    assert len(values) > 0
+    assert np.all(values[np.isfinite(values)] == -200.0)
+
+
+def test_user_config_supplies_keys_the_local_one_lacks(tmp_path, monkeypatch):
+    from praatfan.selector import _read_config_file
+    home = tmp_path / "home"
+    (home / ".praatfan").mkdir(parents=True)
+    (home / ".praatfan" / "config.toml").write_text('compat = "praat"\nbackend = "praatfan"\n')
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.setattr("pathlib.Path.home", lambda: home)
+    monkeypatch.chdir(work)
+    assert _read_config_file("compat") == "praat"
+    (work / "praatfan.toml").write_text('backend = "praatfan_rust"\n')
+    assert _read_config_file("compat") == "praat"
+    assert _read_config_file("backend") == "praatfan_rust"
+    (work / "praatfan.toml").write_text('compat = "default"\n')
+    assert _read_config_file("compat") == "default"
+    assert _read_config_file("backend") == "praatfan"

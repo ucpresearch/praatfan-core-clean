@@ -113,7 +113,8 @@ pf_engine <- function(engine = NULL, compat = NULL) {
 #' get as close to Praat's own output as they can: pitch, harmonicity,
 #' intensity and formants follow Praat's rules as measured black-box (see
 #' \code{docs/pipe-compat.md} in the source repository for what changes and
-#' by how much), and MP3s keep the encoder delay.  \code{"default"} keeps
+#' by how much), and MP3s start and end where Praat's do (as
+#' \code{gapless = "praat"}).  \code{"default"} keeps
 #' the open engines' own values, which never change between releases.  The
 #' GPL engines are Praat-compatible already; there the setting changes
 #' nothing.

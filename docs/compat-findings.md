@@ -170,7 +170,9 @@ the standalone frame matched Praat to about 7e-6 Hz. Instrumenting one frame
 showed a different r: the pipeline used 641 samples where the standalone
 used 640. Our default rounds the window to an odd length. Praat's is
 round(3/floor·sr), even here, starting at round(t·sr) − n/2, with the
-Hanning denominator n − 1.
+Hanning denominator n − 1. (Later, 2026-12-10: when 3/floor·sr is not
+whole the length is 2·floor of half of it, not the rounded value; see
+"Window lengths that are not whole samples".)
 
 With the even window, compat pitch AC on the dev set:
 - F0 median 0.00001 Hz, p99 0.018 Hz;
@@ -600,6 +602,39 @@ differs).
 the band mean of |FFT|² divided by Σw². The ratio is constant to 0.1 % at
 50 ms but varies by 1.8 % at 5 ms, so a short-window detail is still missing.
 
+## Window lengths that are not whole samples (2026-12-10)
+
+The dev set is 16 kHz at Praat's default settings, where every analysis
+window is a whole number of samples (640 for pitch AC, 550 for formants at
+11 kHz, 1024 for intensity). A code review asked what happens elsewhere,
+and the answer was that compat fell back to default-mode accuracy: we
+rounded the length to the nearest sample, and Praat does not.
+
+`window_lengths.py` runs the pipe binary in compat mode against Praat on
+three files (16, 24, 48 kHz), 15 pitch floors and ten formant settings.
+Each candidate rule was tried through a temporary switch in the engine.
+
+- **Formant.** n = floor(2·window_length·sr) with sr twice the ceiling.
+  At 355.52 samples (ceiling 4444 Hz, window 0.02 s) a rounded length gave
+  F1 median 0.35 Hz, floor gives 1.9e-5 Hz; the same at every pair tried,
+  including 2·0.0249·10000, which is 498 on paper and 497.99… in doubles:
+  Praat takes 497.
+- **Pitch AC, harmonicity AC.** n = 2·floor(x/2), x = duration·sr. A
+  rounded length was wrong whenever it differed (F0 median 2e-3 to 7e-3 Hz
+  against 4e-5 to 1e-4), and so was plain floor when it came out odd.
+- **Pitch CC, harmonicity CC.** n = 2·round(x/2) fits best: equal or better
+  than a rounded length at all 45 settings, better by 2× or more at 10.
+  2·floor(x/2) is worse here at several (289.59 → 288: F0 median 1.6e-2 Hz
+  against 7e-4 with 290). CC stays the least exact analysis; settings with a
+  whole-sample window show the same 1e-3 to 1e-2 Hz medians.
+- **Intensity.** No whole-sample length works. Praat keeps the window's
+  exact duration: the half width is H = 3.2/min_pitch·sr samples with its
+  fraction, the samples are the offsets −floor(H) … floor(H) from the centre
+  sample, and the Kaiser shape is taken at offset/H. Median 7e-10 dB at all
+  45 settings (it was 1e-4 to 5e-4 dB, p99 0.02 dB, wherever H was not
+  whole). Placing the window on the frame's exact time instead of the
+  centre sample is worse (1e-3 dB).
+
 ## Scripts
 
 All in `scripts/compat/`. They read the dev set from the scratch directory
@@ -621,3 +656,4 @@ named in each script (`ROOT`).
 | `frame_times.py` | bit-exact frame times for pitch, HNR and intensity |
 | `synthetic_truth.py` | sinc vs parabola against a known F0 |
 | `mp3_window.py` | where Praat's MP3 decode starts and ends |
+| `window_lengths.py` | compat against Praat at settings whose windows are not whole samples |
