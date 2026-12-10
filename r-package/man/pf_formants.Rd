@@ -29,7 +29,7 @@ from).}
 \item{max_num_formants}{Maximum formants per frame (default 5).  Like
 Praat, any multiple of 0.5: the LPC order is twice it (5.5 = 11
 poles), and a frame reports at most \code{floor(max_num_formants)}
-formants.  Half values need engine version 0.1.19 or later.}
+formants.  Half values need engine version 0.1.18-rc3 or later.}
 
 \item{max_formant_hz}{Formant ceiling in Hz (default 5500; use ~5000
 for a typical male speaker).}

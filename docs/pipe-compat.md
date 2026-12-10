@@ -1,4 +1,4 @@
-# Pipe key `compat` (implemented, not yet released)
+# Pipe key `compat` (in 0.1.18-rc3, a pre-release)
 
 Open engine only (praatfan-open-pipe and the `"wasm"` bundle). The GPL
 engines (`"gpl"`, `"gpl_wasm"`) are always Praat-compatible: hosts never
