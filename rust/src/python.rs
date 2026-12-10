@@ -115,17 +115,25 @@ impl PySound {
     ///     Either a path to a WAV file, or a numpy array of samples
     /// sampling_frequency : float, optional
     ///     Sample rate in Hz (required if providing samples array)
+    /// gapless : bool, optional
+    ///     MP3 only: False keeps the encoder delay and padding, as Praat
+    ///     does; True or None (default) trims them.
     #[new]
-    #[pyo3(signature = (path_or_samples, sampling_frequency=None))]
+    #[pyo3(signature = (path_or_samples, sampling_frequency=None, gapless=None))]
     fn new(
         py: Python<'_>,
         path_or_samples: PyObject,
         sampling_frequency: Option<f64>,
+        gapless: Option<bool>,
     ) -> PyResult<Self> {
         // Try to interpret as a path string first
         if let Ok(path_str) = path_or_samples.extract::<String>(py) {
             let path = PathBuf::from(&path_str);
-            let sound = RustSound::from_file(&path).map_err(|e| {
+            let loaded = match gapless {
+                Some(false) => RustSound::from_file_gapless(&path, None, false),
+                _ => RustSound::from_file(&path),
+            };
+            let sound = loaded.map_err(|e| {
                 PyValueError::new_err(format!("Failed to load audio file: {}", e))
             })?;
             return Ok(PySound { inner: sound });
@@ -158,9 +166,16 @@ impl PySound {
     /// Returns
     /// -------
     /// Sound
+    /// gapless : bool, optional
+    ///     As for the constructor.
     #[staticmethod]
-    fn from_file_channel(path: &str, channel: usize) -> PyResult<Self> {
-        let sound = RustSound::from_file_channel(path, channel).map_err(|e| {
+    #[pyo3(signature = (path, channel, gapless=None))]
+    fn from_file_channel(path: &str, channel: usize, gapless: Option<bool>) -> PyResult<Self> {
+        let loaded = match gapless {
+            Some(false) => RustSound::from_file_gapless(path, Some(channel), false),
+            _ => RustSound::from_file_channel(path, channel),
+        };
+        let sound = loaded.map_err(|e| {
             PyValueError::new_err(format!("Failed to load audio file: {}", e))
         })?;
         Ok(PySound { inner: sound })

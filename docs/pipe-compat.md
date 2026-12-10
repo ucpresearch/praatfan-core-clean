@@ -1,4 +1,4 @@
-# Pipe key `compat` (in 0.1.18-rc3, a pre-release)
+# Pipe key `compat` (since 0.1.18)
 
 Open engine only (praatfan-open-pipe and the `"wasm"` bundle). The GPL
 engines (`"gpl"`, `"gpl_wasm"`) are always Praat-compatible: hosts never
@@ -63,13 +63,21 @@ The setting applies to whichever engine runs; on a GPL engine it is a no-op.
   (stored in `options(praatfan.compat)`), then `PRAATFAN_COMPAT`; `compat =`
   on `pf_analyze`, `pf_pitch`, `pf_formants`, `pf_intensity` and
   `pf_harmonicity` wins. Only `"praat"` is sent, and only to `"open"` and
-  `"wasm"`.
+  `"wasm"`, and only in a request with an analysis it changes. For the
+  others (spectral moments, band energy, spectrogram, sound) its one effect,
+  on an MP3, is sent as `gapless: false`.
 - Python: `compat=` on every analysis method of `praatfan.Sound` wins, then
   `praatfan.set_compat()` / `set_backend(name, compat="praat")`, then
   `PRAATFAN_COMPAT`, then `compat = "praat"` in `praatfan.toml` or
   `~/.praatfan/config.toml`. `call()` follows the session setting.
   praatfan, praatfan_rust (`compat=True` on its methods) and praatfan_wasm
-  apply it; parselmouth and praatfan_gpl ignore it.
+  apply it; parselmouth and praatfan_gpl ignore it. The `*_referenced`
+  methods replace Praat's amplitude reference by design: there it is ignored
+  with a `CompatIgnoredWarning`.
+  Decoding happens when the file is loaded, so it follows the session
+  setting at that moment (or `Sound(path, gapless=...)`), not a method's
+  `compat=`: with the session at `"praat"` the open backends keep an MP3's
+  encoder delay. Keeping it needs praatfan_rust 0.1.18+ or the wasm bundle.
 - Rust: `sound_to_pitch_internal_compat`, `sound_to_harmonicity_compat`,
   `sound_to_intensity_compat` and `sound_to_formant_burg_compat` take a
   `compat: bool`; the older entry points are unchanged.

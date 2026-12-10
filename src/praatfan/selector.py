@@ -834,12 +834,14 @@ def _parse_toml_backend(path: Path, key: str = "backend") -> Optional[str]:
 
 def _simple_toml_parse(path: Path, key: str = "backend") -> Optional[str]:
     """Simple TOML parser for one top-level string key (default: backend)."""
+    import re
+    pattern = re.compile(r"^" + re.escape(key) + r"\s*=")
     try:
         with open(path) as f:
             for line in f:
                 line = line.strip()
-                if line.startswith(key):
-                    # backend = "value" or backend = 'value'
+                if pattern.match(line):
+                    # key = "value" or key = 'value' (not a longer key)
                     if "=" in line:
                         value = line.split("=", 1)[1].strip()
                         # Remove quotes
@@ -925,6 +927,8 @@ def set_backend(name: str, compat: Optional[str] = None) -> None:
     """
     global _current_backend
 
+    if compat is not None:
+        _check_compat(compat)  # before anything changes
     available = get_available_backends()
     if name not in available:
         raise BackendNotAvailableError(
@@ -950,6 +954,10 @@ def set_backend(name: str, compat: Optional[str] = None) -> None:
 
 COMPAT_VALUES = ("default", "praat")
 _compat_setting: Optional[str] = None
+# The config file's compat, read once per session (like the backend), so the
+# mode does not follow the working directory mid-session.
+_UNREAD = object()
+_compat_config = _UNREAD
 
 
 def _check_compat(value) -> str:
@@ -972,10 +980,63 @@ def get_compat() -> str:
     env = os.environ.get("PRAATFAN_COMPAT")
     if env:
         return _check_compat(env)
-    conf = _read_config_file("compat")
+    global _compat_config
+    if _compat_config is _UNREAD:
+        _compat_config = _read_config_file("compat")
+    conf = _compat_config
     if conf:
         return _check_compat(conf)
     return "default"
+
+
+_OPEN_BACKENDS = ("praatfan", "praatfan_rust", "praatfan_wasm")
+
+
+def _is_mp3(path) -> bool:
+    try:
+        import soundfile as sf
+        return sf.info(str(path)).format == "MP3"
+    except Exception:                             # noqa: BLE001 - unreadable here
+        return str(path).lower().endswith(".mp3")
+
+
+def _decode_mp3(path, gapless: bool):
+    """Decode an MP3 as the open engine does -> (samples, sample_rate).
+    praatfan_rust first, then the wasm bundle; trimming also works with
+    soundfile (libsndfile trims the same way)."""
+    try:
+        import praatfan_rust
+        snd = praatfan_rust.Sound(str(path), gapless=gapless)
+        return np.asarray(snd.values(), dtype=np.float64), float(snd.sampling_frequency)
+    except (ImportError, TypeError):              # absent, or a wheel without gapless
+        pass
+    from . import _wasm
+    if _wasm.unavailable_reason() is None:
+        return _wasm.decode_file(path, gapless=gapless)
+    if gapless:
+        import soundfile as sf
+        data, sr = sf.read(str(path), dtype="float64")
+        if data.ndim != 1:
+            raise ValueError("praatfan supports mono audio only")
+        return data, float(sr)
+    raise NotImplementedError(
+        "keeping an MP3's encoder delay (gapless=False, or compat=\"praat\") needs "
+        "praatfan_rust 0.1.18 or later, or the wasm bundle (pip install \"praatfan[wasm]\")")
+
+
+class CompatIgnoredWarning(UserWarning):
+    """compat = "praat" was asked for where it does not apply."""
+
+
+def _referenced_ignores_compat(method: str, compat) -> None:
+    """The *_referenced methods swap Praat's amplitude reference for a
+    speech-scoped one by design; warn when compat = "praat" asks otherwise."""
+    if _want_compat(compat):
+        warnings.warn(
+            f"{method}: compat = \"praat\" does not apply (the referenced "
+            f"methods replace Praat's amplitude reference by design); "
+            f"running the referenced analysis without it.",
+            CompatIgnoredWarning, stacklevel=3)
 
 
 def _want_compat(compat) -> bool:
@@ -1004,7 +1065,7 @@ def _want_compat(compat) -> bool:
 
 def _formant_count_arg(n):
     """max_num_formants for a pipe request: an int when whole, else the
-    half value (a multiple of 0.5, engines from 0.1.18-rc3 on)."""
+    half value (a multiple of 0.5, 0.1.18+ engines)."""
     n = float(n)
     if not np.isfinite(n) or n < 1 or n > 500 or 2 * n != int(2 * n):
         raise ValueError(f"max_number_of_formants must be a multiple of 0.5 "
@@ -1023,7 +1084,7 @@ def _call_new_option(backend, option, fn, used=True):
     except TypeError as e:
         raise NotImplementedError(
             f"the {backend} backend installed here does not support {option}; "
-            f"update it (praatfan 0.1.18-rc3 or later) or use another backend") from e
+            f"update it (praatfan 0.1.18 or later) or use another backend") from e
 
 
 def _pitch_extra(max_candidates, very_accurate):
@@ -1860,10 +1921,12 @@ class PraatfanRustSound(BaseSound):
                               pre_emphasis_from=50.0, compat=False) -> List[UnifiedFormant]:
         ceilings = [float(hz) for hz in maximum_formants]
         kw = {"compat": True} if compat else {}
-        results = _call_new_option(self.BACKEND, "compat", lambda: self._inner.to_formant_burg_multi(
-            ceilings, time_step, max_number_of_formants,
+        n = _formant_count_arg(max_number_of_formants)
+        results = _call_new_option(self.BACKEND, "half values of max_number_of_formants / compat",
+                                   lambda: self._inner.to_formant_burg_multi(
+            ceilings, time_step, n,
             window_length, pre_emphasis_from, **kw,
-        ), compat)
+        ), compat or n != int(n))
         return [UnifiedFormant(r, self.BACKEND) for r in results]
 
     def to_intensity(self, minimum_pitch=100.0, time_step=0.0,
@@ -2091,10 +2154,12 @@ class PraatfanCoreSound(BaseSound):
         if hasattr(self._inner, "to_formant_burg_multi"):
             # praatfan_gpl signature: (time_step, max_num_formants,
             # max_formants_hz, window_length, pre_emphasis_from), all positional.
-            results = self._inner.to_formant_burg_multi(
-                time_step, max_number_of_formants, ceilings,
+            n = _formant_count_arg(max_number_of_formants)
+            results = _call_new_option(self.BACKEND, "half values of max_number_of_formants",
+                                       lambda: self._inner.to_formant_burg_multi(
+                time_step, n, ceilings,
                 window_length, pre_emphasis_from,
-            )
+            ), n != int(n))
             return [UnifiedFormant(r, self.BACKEND) for r in results]
         return [
             self.to_formant_burg(
@@ -2237,18 +2302,29 @@ class Sound:
     """
 
     def __init__(self, samples_or_path: Union[str, Path, np.ndarray],
-                 sampling_frequency: Optional[float] = None):
+                 sampling_frequency: Optional[float] = None,
+                 gapless: Optional[bool] = None):
         """
         Create a Sound from a file path or numpy array.
 
         Args:
             samples_or_path: Either a path to an audio file, or a numpy array of samples
             sampling_frequency: Sample rate in Hz (required if providing samples)
+            gapless: how to decode an MP3 file. True trims the encoder delay
+                and padding, so the samples line up with the original audio;
+                False keeps them, as Praat does (an ffmpeg/LAME MP3 then
+                starts 1105 samples late). None (default): the backend's own
+                way, except that the open backends (praatfan, praatfan_rust,
+                praatfan_wasm) keep them when the session's compat is
+                "praat" at load time. Pass True or False for the same samples
+                on every backend. Other formats decode the same either way.
+                Keeping the delay needs praatfan_rust 0.1.18+ or the wasm
+                bundle (praatfan[wasm]).
         """
         backend = _select_backend()
 
         if isinstance(samples_or_path, (str, Path)):
-            self._inner = self._load_from_file(backend, samples_or_path)
+            self._inner = self._load_from_file(backend, samples_or_path, gapless)
         else:
             if sampling_frequency is None:
                 raise ValueError("sampling_frequency is required when providing samples")
@@ -2256,8 +2332,17 @@ class Sound:
 
         self._backend = backend
 
-    @staticmethod
-    def _load_from_file(backend: str, path: Union[str, Path]) -> BaseSound:
+    @classmethod
+    def _load_from_file(cls, backend: str, path: Union[str, Path],
+                        gapless: Optional[bool] = None) -> BaseSound:
+        if gapless is None and backend in _OPEN_BACKENDS and get_compat() == "praat":
+            gapless = False
+        if gapless is not None and _is_mp3(path):
+            # The open backends trim natively; elsewhere (and to keep the
+            # delay) decode here so every backend gets the same samples.
+            if not (gapless and backend in _OPEN_BACKENDS):
+                samples, sr = _decode_mp3(path, gapless)
+                return cls._load_from_samples(backend, samples, sr)
         if backend == "parselmouth":
             return ParselmouthSound.from_file(path)
         elif backend == "praatfan":
@@ -2290,9 +2375,9 @@ class Sound:
             raise BackendNotAvailableError(f"Unknown backend: {backend}")
 
     @classmethod
-    def from_file(cls, path: Union[str, Path]) -> "Sound":
-        """Load audio from a file."""
-        return cls(path)
+    def from_file(cls, path: Union[str, Path], gapless: Optional[bool] = None) -> "Sound":
+        """Load audio from a file (``gapless``: see the constructor)."""
+        return cls(path, gapless=gapless)
 
     # Delegate all methods to the inner backend
 
@@ -2312,7 +2397,10 @@ class Sound:
         ``compat``: ``"praat"`` gets as close to Praat's own output as the
         backend can, ``"default"`` keeps praatfan's values; ``None`` (default)
         follows :func:`set_compat` / ``PRAATFAN_COMPAT`` / the config file.
-        The same argument exists on every analysis method.
+        The same argument exists on the pitch, harmonicity, intensity and
+        formant methods. Spectrum and spectrogram are not covered, and the
+        ``*_referenced`` methods replace Praat's amplitude reference by
+        design, so there it is ignored with a :class:`CompatIgnoredWarning`.
         """
         return self._inner.to_pitch_ac(
             time_step, pitch_floor, pitch_ceiling,
@@ -2339,19 +2427,21 @@ class Sound:
     def to_pitch(self, time_step=0.0, pitch_floor=75.0, pitch_ceiling=600.0,
                  voicing_threshold=0.45, silence_threshold=0.03,
                  octave_cost=0.01, octave_jump_cost=0.35,
-                 voiced_unvoiced_cost=0.14, compat=None):
+                 voiced_unvoiced_cost=0.14, max_candidates=None, very_accurate=False,
+                 compat=None):
         """Compute pitch (alias for to_pitch_ac)."""
         return self.to_pitch_ac(
             time_step, pitch_floor, pitch_ceiling,
             voicing_threshold, silence_threshold,
-            octave_cost, octave_jump_cost, voiced_unvoiced_cost, compat=compat,
+            octave_cost, octave_jump_cost, voiced_unvoiced_cost,
+            max_candidates=max_candidates, very_accurate=very_accurate, compat=compat,
         )
 
     def to_pitch_ac_referenced(self, time_step=0.0, pitch_floor=75.0, pitch_ceiling=600.0,
                                voicing_threshold=0.45, silence_threshold=0.03,
                                octave_cost=0.01, octave_jump_cost=0.35,
                                voiced_unvoiced_cost=0.14,
-                               reference_peak=None):
+                               reference_peak=None, compat=None):
         """Compute pitch (AC) against a speech-scoped amplitude reference.
 
         Like :meth:`to_pitch_ac`, but the whole-file amplitude statistic
@@ -2367,6 +2457,7 @@ class Sound:
         :class:`ReferencePeakIgnoredWarning` on every call and run the
         legacy path.
         """
+        _referenced_ignores_compat("to_pitch_ac_referenced", compat)
         return self._inner.to_pitch_ac_referenced(
             time_step, pitch_floor, pitch_ceiling,
             voicing_threshold, silence_threshold,
@@ -2378,11 +2469,12 @@ class Sound:
                                voicing_threshold=0.45, silence_threshold=0.03,
                                octave_cost=0.01, octave_jump_cost=0.35,
                                voiced_unvoiced_cost=0.14,
-                               reference_peak=None):
+                               reference_peak=None, compat=None):
         """Compute pitch (CC) against a speech-scoped amplitude reference.
 
         See :meth:`to_pitch_ac_referenced` for semantics.
         """
+        _referenced_ignores_compat("to_pitch_cc_referenced", compat)
         return self._inner.to_pitch_cc_referenced(
             time_step, pitch_floor, pitch_ceiling,
             voicing_threshold, silence_threshold,
@@ -2435,11 +2527,12 @@ class Sound:
 
     def to_harmonicity_ac_referenced(self, time_step=0.01, minimum_pitch=75.0,
                                      silence_threshold=0.1, periods_per_window=4.5,
-                                     reference_peak=None):
+                                     reference_peak=None, compat=None):
         """Compute HNR (AC) against a speech-scoped amplitude reference.
 
         See :meth:`to_pitch_ac_referenced` for semantics.
         """
+        _referenced_ignores_compat("to_harmonicity_ac_referenced", compat)
         return self._inner.to_harmonicity_ac_referenced(
             time_step, minimum_pitch, silence_threshold,
             periods_per_window, reference_peak,
@@ -2447,11 +2540,12 @@ class Sound:
 
     def to_harmonicity_cc_referenced(self, time_step=0.01, minimum_pitch=75.0,
                                      silence_threshold=0.1, periods_per_window=1.0,
-                                     reference_peak=None):
+                                     reference_peak=None, compat=None):
         """Compute HNR (CC) against a speech-scoped amplitude reference.
 
         See :meth:`to_pitch_ac_referenced` for semantics.
         """
+        _referenced_ignores_compat("to_harmonicity_cc_referenced", compat)
         return self._inner.to_harmonicity_cc_referenced(
             time_step, minimum_pitch, silence_threshold,
             periods_per_window, reference_peak,

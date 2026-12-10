@@ -128,6 +128,24 @@ impl DecodeOptions {
     }
 }
 
+/// Decode with a `gapless` choice that is about MP3 only.
+///
+/// `gapless: false` keeps an MP3's encoder delay and padding, as Praat
+/// does. The decoder's own switch also leaves Ogg Vorbis padding in, so a
+/// lossy file that turns out not to be MP3 is decoded again with trimming;
+/// lossless files never are. `decode` runs the decoder with the options it
+/// is given (file or bytes).
+pub fn decode_mp3_gapless_with(
+    decode: impl Fn(&DecodeOptions) -> Result<DecodedAudio>,
+    gapless: bool,
+) -> Result<DecodedAudio> {
+    let d = decode(&DecodeOptions::default().gapless(gapless))?;
+    if !gapless && d.lossy && d.codec != "mp3" {
+        return decode(&DecodeOptions::default().gapless(true));
+    }
+    Ok(d)
+}
+
 impl DecodedAudio {
     fn into_tuple(self) -> (Vec<f64>, f64, usize) {
         (self.samples, self.sample_rate as f64, self.channels)
@@ -687,6 +705,27 @@ impl Sound {
         Ok(Self {
             samples: Array1::from_vec(samples),
             sample_rate,
+        })
+    }
+
+    /// [`Sound::from_file`] / [`Sound::from_file_channel`] with the MP3
+    /// `gapless` choice of [`decode_mp3_gapless_with`] (`true` decodes
+    /// exactly as `from_file` does; `false` keeps an MP3's encoder delay and
+    /// padding, as Praat does). `channel` `None` requires a mono file.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn from_file_gapless<P: AsRef<Path>>(
+        path: P,
+        channel: Option<usize>,
+        gapless: bool,
+    ) -> Result<Self> {
+        let path = path.as_ref();
+        let d = decode_mp3_gapless_with(|o| decode_file_with(path, channel, o), gapless)?;
+        if channel.is_none() && d.channels != 1 {
+            return Err(Error::NotMono(d.channels as u16));
+        }
+        Ok(Self {
+            samples: Array1::from_vec(d.samples),
+            sample_rate: d.sample_rate as f64,
         })
     }
 

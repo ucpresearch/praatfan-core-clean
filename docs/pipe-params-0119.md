@@ -1,4 +1,4 @@
-# Pipe spec: Praat settings added in 0.1.18-rc3 (planned as 0.1.19)
+# Pipe spec: Praat settings added in 0.1.18 (planned as 0.1.19)
 
 Status: implemented in `praatfan-open-pipe` (MIT) on 2026-12-08; agreed
 with `praatfan-gpl-pipe` (GPL) the same day. Both engines implement this text

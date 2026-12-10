@@ -403,21 +403,14 @@ fn respond(input: &str, audio: Audio) -> String {
     }
 }
 
-/// Decode with the request's `gapless` choice and make the mono `Sound`.
-///
-/// `gapless: false` is about MP3 only (keep the encoder delay and padding,
-/// as Praat does). The decoder's own switch also leaves Ogg Vorbis padding
-/// in, so a lossy file that turns out not to be MP3 is decoded again with
-/// trimming; lossless files never are.
+/// Decode with the request's `gapless` choice (MP3 only, see
+/// [`crate::sound::decode_mp3_gapless_with`]) and make the mono `Sound`.
 fn decode_to_sound(
     decode: impl Fn(&DecodeOptions) -> crate::Result<DecodedAudio>,
     gapless: bool,
     channel: Option<usize>,
 ) -> crate::Result<Sound> {
-    let mut d = decode(&DecodeOptions::default().gapless(gapless))?;
-    if !gapless && d.lossy && d.codec != "mp3" {
-        d = decode(&DecodeOptions::default().gapless(true))?;
-    }
+    let d = crate::sound::decode_mp3_gapless_with(decode, gapless)?;
     if channel.is_none() && d.channels != 1 {
         return Err(crate::Error::NotMono(d.channels as u16));
     }

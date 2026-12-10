@@ -285,6 +285,18 @@ ceiling matched Praat *worse* for CC, so the default kept 600 Hz. Under
 Praat's candidate rules the result reverses: on 32 TIMIT files, p99 fell from
 7.5 to 1.2 dB and state disagreements from 117 to 40.
 
+### AC eq. 22 past the end of r (review, 2026-12-09)
+
+With a high floor (window 3/floor, max lag 1/floor), eq. 22's 70 taps run
+past the last lag of r. The implementation repeats r[last], which on AC is
+exactly 0: the window ends at zero, so its own autocorrelation, and with it
+the normalised r, is 0 at the last lag (13,023 such refinements checked on a
+fixture at a 500 Hz floor). Against Praat (12 TIMIT files,
+`scripts/compat/ac_tail_lags.py`): repeating r[last] and zero padding are
+identical (8 kHz, floor 250: 55 voicing mismatches of 13,390, |dF| median
+0.015 Hz; 16 kHz, floor 150: 28 of 8,019, median 4.7e-5 Hz). Cutting r at
+half the window is worse (8 kHz: 67 mismatches, median 0.25 Hz).
+
 ## Intensity
 
 Baseline: median 0.0033 dB, p99 0.097 dB, max 1.83 dB.
