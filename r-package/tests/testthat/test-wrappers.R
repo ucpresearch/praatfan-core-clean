@@ -154,7 +154,7 @@ test_that("a GPL engine is never installed as a side effect", {
   expect_error(pf_pitch(f, engine = "gpl"), "pf_setup\\(engine = \"gpl\"\\)")
 })
 
-test_that("Praat settings added in 0.1.19 reach the engine", {
+test_that("Praat settings added in 0.1.18-rc3 reach the engine", {
   skip_no_wasm()
   f <- fx("one_two_three_four_five_16k.wav")
   fm <- pf_formants(f, max_num_formants = 5.5, engine = "wasm")

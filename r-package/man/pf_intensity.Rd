@@ -45,7 +45,7 @@ it).}
 \item{subtract_mean}{Praat's "Subtract mean": remove each frame's mean
 pressure (a DC offset) before measuring.  \code{NULL} (default) = the
 engine default, which is \code{TRUE}; \code{FALSE} needs engine
-version 0.1.19 or later.}
+version 0.1.18-rc3 or later.}
 
 \item{compat}{\code{"praat"} for Praat's own values on the open
 engines, \code{"default"} for theirs; \code{NULL} = the session setting
