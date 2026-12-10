@@ -49,6 +49,10 @@ same samples every other analysis in the request sees.
   `wav_path` and `channel`.
 - `null` means absent; any other value but `"praat"` is an error. An engine
   that predates `"praat"` refuses it as a non-boolean.
+- `"praat"` needs the file's frames to be countable. If the stream
+  changes MPEG version or sample rate, or uses the free-format bitrate, it
+  falls back to `false`. Frames that are counted but fail to decode come
+  out as zeros.
 - None of the values matches Praat on MPEG-2 stereo files that use
   intensity stereo: Praat decodes those frames differently from ffmpeg and
   lame, and we keep the standard decode (lengths still match).

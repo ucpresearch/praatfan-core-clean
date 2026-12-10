@@ -151,8 +151,12 @@ pub enum Mp3Window {
     /// Praat's window, found black-box (docs/compat-findings.md): every
     /// complete frame of the file followed by at least 8 more bytes, a
     /// LAME/Xing header frame included (it decodes to silence), less the
-    /// first 625 samples (see [`Mp3Frames`]). Starts within 2 ms of
-    /// [`Mp3Window::Keep`] on a LAME-tagged file, 26 ms on an untagged one.
+    /// first 625 samples (see [`Mp3Frames`]). Against
+    /// [`Mp3Window::Keep`] it starts 49 samples later on a LAME-tagged
+    /// MPEG-2 file, 527 samples earlier (as zeros) on a tagged MPEG-1 file
+    /// and 625 samples later on an untagged one. When the frames cannot be
+    /// counted (a stream that changes version or sample rate, or the
+    /// free-format bitrate) it falls back to [`Mp3Window::Keep`].
     Praat,
 }
 
@@ -268,11 +272,13 @@ fn praat_mp3_window(kept: &[f64], channels: usize, f: Mp3Frames) -> Vec<f64> {
     if end <= start {
         return Vec::new();
     }
-    let lead = (-start).max(0) as usize;
+    // Zeros for the part before our stream (all of it when our decode is
+    // shorter than the frames counted, e.g. frames that failed to decode).
+    let lead = ((-start).max(0)).min(end - start) as usize;
     let mut out = vec![0.0; lead * channels];
-    let from = start.max(0) as usize;
-    if (end as usize) > from {
-        out.extend_from_slice(&kept[from * channels..end as usize * channels]);
+    let from = start.max(0);
+    if end > from {
+        out.extend_from_slice(&kept[from as usize * channels..end as usize * channels]);
     }
     out
 }
