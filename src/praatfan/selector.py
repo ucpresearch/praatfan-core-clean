@@ -2344,7 +2344,8 @@ class Sound:
     def _load_from_file(cls, backend: str, path: Union[str, Path],
                         gapless: Union[bool, str, None] = None) -> BaseSound:
         gapless = _check_gapless(gapless)
-        if gapless is None and backend in _OPEN_BACKENDS and get_compat() == "praat":
+        if (gapless is None and backend in _OPEN_BACKENDS and _is_mp3(path)
+                and get_compat() == "praat"):
             gapless = "praat"
         if gapless is not None and _is_mp3(path):
             # The open backends trim natively; elsewhere (and to keep the

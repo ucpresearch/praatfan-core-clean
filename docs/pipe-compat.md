@@ -53,7 +53,7 @@ wasm, praatfan_rust) and the Python engine score the same
 | intensity | Kaiser β = 20; silence = -inf (JSON null) | Kaiser β = 20.2392090 (measured from unit-impulse responses); Praat's frame-centre arithmetic; -300 dB | 0.0033 → under 0.0005 dB on every frame |
 | formant | resample to floor(n·to/fs) samples, axis at (k + 0.5)/to; frames over the original duration; odd Gaussian window | Praat's resampler (length round(n·to/fs), centred axis, its low-pass cut, eq. 22 interpolation; exact to ~1e-11); frames over the resampled sound with Praat's frame times (bit-exact); even window starting at floor(position) − n/2 + 1, Gaussian scaled by (mid + 1) | F1 0.45 → median 1e-5 Hz, p99 0.0011 Hz, max 0.66 Hz; formant-count mismatches 0 of 129,012 frames |
 | spectrogram | plain STFT grid | not implemented: unchanged under compat. Findings so far (grid fits 9/9 settings, values within ~2 %) in docs/compat-findings.md | — |
-| decoding | `gapless` true | `gapless` `"praat"`: Praat's MP3 start and end (frames counted in the file, header frame as silence, first 625 samples and frames without 8 bytes after them dropped) | MP3 length and samples equal Praat's on 246 test channels (9 rates, 4 encoders); not on MPEG-2 intensity stereo, where Praat departs from ffmpeg and lame |
+| decoding | `gapless` true | `gapless` `"praat"`: Praat's MP3 start and end (frames counted in the file, header frame as silence, first 625 samples and frames without 8 bytes after them dropped) | MP3 length and samples equal Praat's on 244 of 246 test channels (9 rates, 4 encoders; the other 2 are a file damaged mid-stream); not on MPEG-2 intensity stereo, where Praat departs from ffmpeg and lame |
 
 ## In the hosts
 

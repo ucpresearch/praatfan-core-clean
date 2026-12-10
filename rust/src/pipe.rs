@@ -71,30 +71,23 @@ pub struct PipeRequest {
     /// other format decodes the same either way (Ogg Vorbis is always
     /// trimmed). See docs/pipe-sound.md.
     #[serde(default)]
-    pub gapless: Option<GaplessValue>,
+    pub gapless: Option<serde_json::Value>,
     /// `"default"` or `"praat"`; see the module docs.
     #[serde(default)]
     pub compat: Option<String>,
     pub analyses: Vec<serde_json::Value>,
 }
 
-/// A request's `gapless`: a boolean or the name `"praat"`.
-#[derive(Deserialize, Clone)]
-#[serde(untagged)]
-pub enum GaplessValue {
-    Bool(bool),
-    Name(String),
-}
-
 /// The request's MP3 window: `gapless` when given, else from `compat`.
 fn mp3_window_of(req: &PipeRequest) -> Result<Mp3Window, String> {
+    use serde_json::Value;
     match &req.gapless {
-        Some(GaplessValue::Bool(true)) => Ok(Mp3Window::Trim),
-        Some(GaplessValue::Bool(false)) => Ok(Mp3Window::Keep),
-        Some(GaplessValue::Name(n)) if n == "praat" => Ok(Mp3Window::Praat),
-        Some(GaplessValue::Name(n)) => Err(format!(
-            "unknown gapless {:?} (expected true, false or \"praat\")",
-            n
+        Some(Value::Bool(true)) => Ok(Mp3Window::Trim),
+        Some(Value::Bool(false)) => Ok(Mp3Window::Keep),
+        Some(Value::String(n)) if n == "praat" => Ok(Mp3Window::Praat),
+        Some(other) => Err(format!(
+            "unknown gapless {} (expected true, false or \"praat\")",
+            other
         )),
         None if compat_of(req)? => Ok(Mp3Window::Praat),
         None => Ok(Mp3Window::Trim),
@@ -1435,10 +1428,12 @@ mod tests {
         let resp: serde_json::Value = serde_json::from_str(&handle_request(&input)).unwrap();
         assert_eq!(resp["results"][0]["samples_b64"], sound_of(FIXTURE, None).1["results"][0]["samples_b64"]);
 
-        let input = format!(r#"{{"wav_path": {:?}, "gapless": "parselmouth", "analyses": []}}"#, mp3);
-        let resp: serde_json::Value = serde_json::from_str(&handle_request(&input)).unwrap();
-        assert_eq!(resp["ok"], false);
-        assert!(resp["error"].as_str().unwrap().contains("gapless"), "{}", resp);
+        for bad in [r#""parselmouth""#, "1", "[]"] {
+            let input = format!(r#"{{"wav_path": {:?}, "gapless": {}, "analyses": []}}"#, mp3, bad);
+            let resp: serde_json::Value = serde_json::from_str(&handle_request(&input)).unwrap();
+            assert_eq!(resp["ok"], false);
+            assert!(resp["error"].as_str().unwrap().contains("unknown gapless"), "{}", resp);
+        }
     }
 
     /// The Praat window leads with zeros where Praat starts before our
@@ -1458,6 +1453,11 @@ mod tests {
         let w = super::super::sound::praat_mp3_window_for_test(&st, 2, 71, 576);
         assert_eq!(w.len(), 2 * (71 * 576 - 625 - 576));
         assert_eq!(w[0], (2 * 49) as f64);
+        // Frames counted but not decoded (all failed): zeros, no panic.
+        let w = super::super::sound::praat_mp3_window_for_test(&[], 1, 3, 1152);
+        assert_eq!(w, vec![0.0; 2 * 1152 - 625]);
+        let w = super::super::sound::praat_mp3_window_for_test(&[0.5; 2 * 100], 2, 3, 1152);
+        assert_eq!(w.len(), 2 * (2 * 1152 - 625));
     }
 
     #[test]
