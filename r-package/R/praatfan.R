@@ -60,22 +60,23 @@
 #'   comparisons.
 #' @param gapless  How to decode MP3 files: \code{TRUE} trims the encoder
 #'   delay and padding, so the samples line up with the original audio;
-#'   \code{FALSE} keeps them, as Praat does (an ffmpeg/LAME MP3 then starts
-#'   1105 samples late and is 1152 samples longer).  \code{NULL} (default)
-#'   uses the engine's default: trim on the open engines (\code{"open"},
-#'   \code{"wasm"}), keep on the GPL engines.  Pass \code{TRUE} or
-#'   \code{FALSE} to get the same samples on every engine.  Other formats
-#'   (WAV, FLAC, Ogg, SPHERE) decode the same either way.
+#'   \code{FALSE} keeps every decoded sample (an ffmpeg/LAME MP3 then starts
+#'   1105 samples late and is 1152 samples longer); \code{"praat"} (open
+#'   engines, 0.1.18 or later) cuts the sound where Praat starts and ends
+#'   it.  \code{NULL} (default) uses the engine's default: trim on the open
+#'   engines (\code{"open"}, \code{"wasm"}), keep on the GPL engines.  Pass
+#'   \code{TRUE} or \code{FALSE} to get the same samples on every engine.
+#'   Other formats (WAV, FLAC, Ogg, SPHERE) decode the same either way.
 #' @param compat   \code{"praat"} asks the open engines (\code{"open"},
 #'   \code{"wasm"}) to get as close to Praat's own output as they can
-#'   (pitch, harmonicity, intensity, formants; MP3s then keep the encoder
-#'   delay, as with \code{gapless = FALSE}); \code{"default"} keeps their own
+#'   (pitch, harmonicity, intensity, formants; MP3s are then cut as Praat
+#'   cuts them, as with \code{gapless = "praat"}); \code{"default"} keeps their own
 #'   values, which never change between releases.  The GPL engines are
 #'   Praat-compatible already, so there it changes nothing.  \code{NULL}
 #'   (default) = the session setting (see \code{\link{pf_compat}}).
 #'   Explicit parameters still win.  The setting is sent only with an
 #'   analysis it changes; for the others (spectral moments, band energy,
-#'   spectrogram, sound) it only keeps an MP3's encoder delay.
+#'   spectrogram, sound) it only sets \code{gapless = "praat"} on MP3s.
 #' @return The parsed response: a list with \code{duration},
 #'   \code{sample_rate}, \code{version}, and \code{results} — one entry per
 #'   analysis, in request order, each a list of parallel vectors.
@@ -93,7 +94,10 @@ pf_analyze <- function(wav, analyses, channel = NULL, engine = NULL,
   )
   if (!is.null(channel)) req$channel <- channel
   if (!is.null(gapless)) {
-    stopifnot(is.logical(gapless), length(gapless) == 1, !is.na(gapless))
+    if (!(identical(gapless, TRUE) || identical(gapless, FALSE) ||
+          identical(gapless, "praat"))) {
+      stop("gapless must be TRUE, FALSE, \"praat\" or NULL", call. = FALSE)
+    }
     req$gapless <- gapless
   }
   compat <- .pf_compat_of(compat)
@@ -101,20 +105,27 @@ pf_analyze <- function(wav, analyses, channel = NULL, engine = NULL,
   # predates the key refuses it, and the GPL engines need no switch.
   # The key goes only with an analysis it changes, so a session setting
   # does not make an older engine refuse, say, spectral moments.  For the
-  # others its one effect is on MP3 decoding, sent as gapless = FALSE.
+  # others its one effect is on MP3 decoding, sent as gapless = "praat".
   if (identical(compat, "praat") && eng$name %in% c("open", "wasm")) {
     types <- vapply(analyses, function(a) as.character(a$type)[1], "")
     if (any(types %in% .pf_compat_types)) {
       req$compat <- compat
     } else if (is.null(gapless) && grepl("\\.mp3$", inp$path, ignore.case = TRUE)) {
-      req$gapless <- FALSE
+      req$gapless <- "praat"
     }
   }
   tryCatch(
     .pf_pipe_call(req, eng$name),
     error = function(e) {
       msg <- conditionMessage(e)
-      if (!is.null(gapless) && grepl("unknown field `gapless`", msg, fixed = TRUE)) {
+      if (identical(req$gapless, "praat") &&
+          grepl("expected a boolean", msg, fixed = TRUE)) {
+        msg <- paste0(msg, "\nThis engine predates gapless = \"praat\"",
+                      if (eng$name %in% c("open", "wasm"))
+                        paste0("; update it with pf_setup(engine = \"",
+                               eng$name, "\", force = TRUE)") else
+                        " (open engines only)", ".")
+      } else if (!is.null(gapless) && grepl("unknown field `gapless`", msg, fixed = TRUE)) {
         msg <- paste0(msg, "\nThis engine's installed version predates the ",
                       "gapless option; update it with pf_setup(engine = \"",
                       eng$name, "\", force = TRUE), or leave gapless = NULL.")

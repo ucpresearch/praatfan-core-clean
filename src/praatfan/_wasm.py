@@ -367,11 +367,13 @@ def engine():
 def decode_file(path, gapless=True, channel=None):
     """Decode an audio file in the engine (as ``praatfan-open-pipe`` does)
     -> ``(samples, sample_rate)``. ``gapless`` False keeps an MP3's encoder
-    delay and padding, as Praat does; ``channel`` picks one channel of a
-    multi-channel file (None requires mono)."""
+    delay and padding, "praat" cuts it where Praat starts and ends it;
+    ``channel`` picks one channel of a multi-channel file (None requires
+    mono)."""
     with open(path, "rb") as fh:
         data = fh.read()
-    request = {"wav_path": os.path.basename(os.fspath(path)), "gapless": bool(gapless),
+    g = "praat" if gapless == "praat" else bool(gapless)
+    request = {"wav_path": os.path.basename(os.fspath(path)), "gapless": g,
                "analyses": [{"type": "sound"}]}
     if channel is not None:
         request["channel"] = int(channel)

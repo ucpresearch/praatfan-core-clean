@@ -149,25 +149,45 @@ def _decoders():
 
 @pytest.mark.skipif(not _decoders(), reason="no decoder that keeps the MP3 delay")
 @pytest.mark.parametrize("backend", OPEN)
-def test_gapless_and_compat_keep_the_mp3_delay(backend):
+def test_gapless_and_compat_mp3_windows(backend):
     set_backend(backend)
     trimmed = Sound(MP3).values
     kept = Sound(MP3, gapless=False).values
-    assert len(kept) > len(trimmed)
+    praat = Sound(MP3, gapless="praat").values
+    assert len(kept) == len(trimmed) + 1152
+    # Praat's window for this LAME-tagged file: from 49 to one frame early
+    assert _same(praat, kept[49:-576])
     assert _same(Sound(MP3, gapless=True).values, trimmed)
     set_compat("praat")
-    assert _same(Sound(MP3).values, kept)
+    assert _same(Sound(MP3).values, praat)
     assert _same(Sound(MP3, gapless=True).values, trimmed)
+    assert _same(Sound(MP3, gapless=False).values, kept)
     # WAV is unaffected
-    assert _same(Sound(FIXTURE).values, Sound(FIXTURE, gapless=False).values)
+    assert _same(Sound(FIXTURE).values, Sound(FIXTURE, gapless="praat").values)
+
+
+def test_gapless_value_is_checked():
+    with pytest.raises(ValueError, match="gapless"):
+        Sound(MP3, gapless="parselmouth")
 
 
 @pytest.mark.skipif(not _decoders() or len(OPEN) < 2, reason="needs two open backends")
-def test_kept_mp3_samples_agree_across_backends():
+@pytest.mark.parametrize("gapless", [False, "praat"])
+def test_mp3_samples_agree_across_backends(gapless):
     got = []
     for b in OPEN:
         set_backend(b)
-        got.append(np.asarray(Sound(MP3, gapless=False).values, float))
+        got.append(np.asarray(Sound(MP3, gapless=gapless).values, float))
     for g in got[1:]:
         assert g.shape == got[0].shape
         assert np.max(np.abs(g - got[0])) < 1e-6
+
+
+@pytest.mark.skipif(not _decoders(), reason="no decoder that keeps the MP3 delay")
+def test_praat_mp3_window_matches_parselmouth():
+    parselmouth = pytest.importorskip("parselmouth")
+    want = parselmouth.Sound(MP3).values[0]
+    set_backend(OPEN[0])
+    got = np.asarray(Sound(MP3, gapless="praat").values, float).ravel()
+    assert got.shape == want.shape
+    assert np.max(np.abs(got - want)) < 5e-6

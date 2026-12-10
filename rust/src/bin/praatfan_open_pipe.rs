@@ -14,7 +14,8 @@ REQUEST:
     { "wav_path": "audio.wav",          // any format the library reads (WAV/FLAC/MP3/OGG/SPHERE...)
       "channel": 0,                     // optional, 0-based; required for multi-channel files
       "gapless": true,                  // optional; false keeps an MP3's encoder delay and
-                                        //   padding, as Praat does (no other format changes)
+                                        //   padding, "praat" cuts it to Praat's start and
+                                        //   end (no other format changes)
       "analyses": [ { "type": "...", ...params }, ... ] }
 
     All analyses run against the one file; results come back in request order.

@@ -37,21 +37,22 @@
 //! - `handle_request_samples` — decoded mono samples and their rate are handed
 //!   in. `wav_path`, `channel` and `gapless` describe a file and are refused.
 //!
-//! `gapless` (top level, default `true`): `false` keeps an MP3's encoder delay
-//! and padding, as Praat does. No other format changes.
+//! `gapless` (top level, default `true`): `false` keeps every decoded sample of
+//! an MP3 (encoder delay and padding included); `"praat"` cuts it to Praat's
+//! start and end (see [`crate::Mp3Window::Praat`]). No other format changes.
 //!
 //! `compat` (top level; draft spec `docs/pipe-compat.md`): absent or
 //! `"default"` keeps this engine's own defaults, which never change between
 //! releases; `"praat"` gets as close to Praat's output as the engine can
 //! (pitch, harmonicity, intensity, formant; `gapless` then defaults to
-//! `false`). Explicit parameters still win. The response echoes the value.
+//! `"praat"`). Explicit parameters still win. The response echoes the value.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
 use crate::pitch::{FrameTiming, PitchMethod};
-use crate::sound::{DecodeOptions, DecodedAudio, Sound};
+use crate::sound::{DecodeOptions, DecodedAudio, Mp3Window, Sound};
 use crate::spectrum::Spectrum;
 
 // ── Request ──────────────────────────────────────────────────────────
@@ -65,15 +66,39 @@ pub struct PipeRequest {
     /// Channel to read from a multi-channel file (0-based). Omit for mono.
     #[serde(default)]
     pub channel: Option<usize>,
-    /// MP3 encoder delay and padding: `true` (default) trims them, `false`
-    /// keeps them, as Praat does. Every other format decodes the same either
-    /// way (Ogg Vorbis is always trimmed). See docs/pipe-sound.md.
+    /// MP3 start and end: `true` (default) trims the encoder delay and
+    /// padding, `false` keeps them, `"praat"` gives Praat's window. Every
+    /// other format decodes the same either way (Ogg Vorbis is always
+    /// trimmed). See docs/pipe-sound.md.
     #[serde(default)]
-    pub gapless: Option<bool>,
+    pub gapless: Option<GaplessValue>,
     /// `"default"` or `"praat"`; see the module docs.
     #[serde(default)]
     pub compat: Option<String>,
     pub analyses: Vec<serde_json::Value>,
+}
+
+/// A request's `gapless`: a boolean or the name `"praat"`.
+#[derive(Deserialize, Clone)]
+#[serde(untagged)]
+pub enum GaplessValue {
+    Bool(bool),
+    Name(String),
+}
+
+/// The request's MP3 window: `gapless` when given, else from `compat`.
+fn mp3_window_of(req: &PipeRequest) -> Result<Mp3Window, String> {
+    match &req.gapless {
+        Some(GaplessValue::Bool(true)) => Ok(Mp3Window::Trim),
+        Some(GaplessValue::Bool(false)) => Ok(Mp3Window::Keep),
+        Some(GaplessValue::Name(n)) if n == "praat" => Ok(Mp3Window::Praat),
+        Some(GaplessValue::Name(n)) => Err(format!(
+            "unknown gapless {:?} (expected true, false or \"praat\")",
+            n
+        )),
+        None if compat_of(req)? => Ok(Mp3Window::Praat),
+        None => Ok(Mp3Window::Trim),
+    }
 }
 
 /// The request's `compat` value as a switch (`Err` for an unknown value).
@@ -403,14 +428,14 @@ fn respond(input: &str, audio: Audio) -> String {
     }
 }
 
-/// Decode with the request's `gapless` choice (MP3 only, see
-/// [`crate::sound::decode_mp3_gapless_with`]) and make the mono `Sound`.
+/// Decode with the request's MP3 window (MP3 only, see
+/// [`crate::sound::decode_mp3_with`]) and make the mono `Sound`.
 fn decode_to_sound(
     decode: impl Fn(&DecodeOptions) -> crate::Result<DecodedAudio>,
-    gapless: bool,
+    window: Mp3Window,
     channel: Option<usize>,
 ) -> crate::Result<Sound> {
-    let d = crate::sound::decode_mp3_gapless_with(decode, gapless)?;
+    let d = crate::sound::decode_mp3_with(decode, window)?;
     if channel.is_none() && d.channels != 1 {
         return Err(crate::Error::NotMono(d.channels as u16));
     }
@@ -418,13 +443,12 @@ fn decode_to_sound(
 }
 
 fn load_sound(req: &PipeRequest, audio: Audio) -> Result<Sound, String> {
-    // compat "praat": keep an MP3's encoder delay, as Praat does
-    let gapless = req.gapless.unwrap_or(!compat_of(req)?);
+    let window = mp3_window_of(req)?;
     match audio {
         #[cfg(not(target_arch = "wasm32"))]
         Audio::File => {
             let path = req.wav_path.as_deref().ok_or("wav_path required")?;
-            decode_to_sound(|o| crate::decode_file_with(path, req.channel, o), gapless, req.channel)
+            decode_to_sound(|o| crate::decode_file_with(path, req.channel, o), window, req.channel)
                 .map_err(|e| format!("failed to load {}: {}", path, e))
         }
         #[cfg(target_arch = "wasm32")]
@@ -439,7 +463,7 @@ fn load_sound(req: &PipeRequest, audio: Audio) -> Result<Sound, String> {
             let bytes: std::sync::Arc<[u8]> = bytes.into();
             decode_to_sound(
                 |o| crate::decode_bytes_with(bytes.clone(), ext, req.channel, o),
-                gapless,
+                window,
                 req.channel,
             )
             .map_err(|e| format!("failed to load {}: {}", name, e))
@@ -1338,8 +1362,8 @@ mod tests {
         (b.chunks(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect(), resp)
     }
 
-    /// `gapless: false` keeps an MP3's encoder delay and padding (as Praat
-    /// does) and changes nothing else: Ogg Vorbis stays trimmed, WAV is
+    /// `gapless: false` keeps an MP3's encoder delay and padding and
+    /// changes nothing else: Ogg Vorbis stays trimmed, WAV is
     /// untouched, and both transports agree.
     #[test]
     fn gapless_false_keeps_the_mp3_delay_only() {
@@ -1371,6 +1395,69 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(by_bytes["results"][0]["samples_b64"], kresp["results"][0]["samples_b64"]);
+    }
+
+    /// `gapless: "praat"` (and compat "praat" without a `gapless`) gives
+    /// Praat's MP3 window: for this LAME-tagged 24 kHz file (70 audio frames
+    /// of 576 after a header frame), the kept samples from 49 up to the
+    /// last frame, 39695 samples as parselmouth 0.4.7 gives. Other formats
+    /// are untouched.
+    #[test]
+    fn gapless_praat_is_praats_mp3_window() {
+        let data = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/");
+        let mp3 = format!("{data}one_two_three_four_five.mp3");
+        let f = crate::mp3_frames(&std::fs::read(&mp3).unwrap()).unwrap();
+        assert_eq!((f.complete, f.praat, f.samples_per_frame), (71, 70, 576));
+        let (kept, _) = sound_of(&mp3, Some(false));
+        let raw = |g: &str| {
+            let input = format!(r#"{{"wav_path": {:?}, {} "analyses": [{{"type": "sound"}}]}}"#, mp3, g);
+            let resp: serde_json::Value = serde_json::from_str(&handle_request(&input)).unwrap();
+            assert_eq!(resp["ok"], true, "{}", resp);
+            let b = b64_decode(resp["results"][0]["samples_b64"].as_str().unwrap());
+            b.chunks(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect::<Vec<f64>>()
+        };
+        let praat = raw(r#""gapless": "praat","#);
+        assert_eq!(praat.len(), 39695);
+        assert_eq!(&praat[..], &kept[49..kept.len() - 576]);
+        assert_eq!(raw(r#""compat": "praat","#), praat);
+        assert_eq!(raw(r#""compat": "praat", "gapless": false,"#), kept);
+
+        let bytes = std::fs::read(&mp3).unwrap();
+        let by_bytes: serde_json::Value = serde_json::from_str(&handle_request_bytes(
+            bytes,
+            &format!(r#"{{"wav_path": {:?}, "gapless": "praat", "analyses": [{{"type": "sound"}}]}}"#, mp3),
+        ))
+        .unwrap();
+        let b = b64_decode(by_bytes["results"][0]["samples_b64"].as_str().unwrap());
+        assert_eq!(b.len(), 8 * praat.len());
+
+        let input = format!(r#"{{"wav_path": {:?}, "gapless": "praat", "analyses": [{{"type": "sound"}}]}}"#, FIXTURE);
+        let resp: serde_json::Value = serde_json::from_str(&handle_request(&input)).unwrap();
+        assert_eq!(resp["results"][0]["samples_b64"], sound_of(FIXTURE, None).1["results"][0]["samples_b64"]);
+
+        let input = format!(r#"{{"wav_path": {:?}, "gapless": "parselmouth", "analyses": []}}"#, mp3);
+        let resp: serde_json::Value = serde_json::from_str(&handle_request(&input)).unwrap();
+        assert_eq!(resp["ok"], false);
+        assert!(resp["error"].as_str().unwrap().contains("gapless"), "{}", resp);
+    }
+
+    /// The Praat window leads with zeros where Praat starts before our
+    /// stream (a header frame longer than 625 samples), and ends one frame
+    /// before ours.
+    #[test]
+    fn praat_window_shape() {
+        let kept: Vec<f64> = (1..=5 * 1152).map(|i| i as f64).collect();
+        // 6 frames in the file (one a header we do not output), 1152 each.
+        let w = super::super::sound::praat_mp3_window_for_test(&kept, 1, 6, 1152);
+        assert_eq!(w.len(), 6 * 1152 - 625 - 1152);
+        assert!(w[..527].iter().all(|&x| x == 0.0));
+        assert_eq!(w[527], 1.0);
+        assert_eq!(*w.last().unwrap(), (4 * 1152) as f64);
+        // Stereo, interleaved: the same window per channel.
+        let st: Vec<f64> = (0..2 * 70 * 576).map(|i| i as f64).collect();
+        let w = super::super::sound::praat_mp3_window_for_test(&st, 2, 71, 576);
+        assert_eq!(w.len(), 2 * (71 * 576 - 625 - 576));
+        assert_eq!(w[0], (2 * 49) as f64);
     }
 
     #[test]

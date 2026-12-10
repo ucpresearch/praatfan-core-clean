@@ -112,11 +112,15 @@ pub struct DecodeOptions {
     /// original audio as libsndfile returns them. Default: true. Has no
     /// effect on PCM, FLAC or SPHERE.
     pub gapless: bool,
+    /// Give an MP3 the start and end Praat gives it (see
+    /// [`Mp3Window::Praat`]). Implies no trimming; no effect on other
+    /// formats. Default: false.
+    pub praat_mp3: bool,
 }
 
 impl Default for DecodeOptions {
     fn default() -> Self {
-        Self { gapless: true }
+        Self { gapless: true, praat_mp3: false }
     }
 }
 
@@ -126,24 +130,174 @@ impl DecodeOptions {
         self.gapless = on;
         self
     }
+
+    /// Set [`DecodeOptions::praat_mp3`].
+    pub fn praat_mp3(mut self, on: bool) -> Self {
+        self.praat_mp3 = on;
+        self
+    }
 }
 
-/// Decode with a `gapless` choice that is about MP3 only.
+/// Which samples of an MP3 to return. Every window holds the same decoded
+/// samples; they differ only in where the sound starts and ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mp3Window {
+    /// Trim the encoder delay and padding a LAME/Xing header states, so the
+    /// samples line up with the original audio (the default; libsndfile
+    /// returns the same). A file without that header is not trimmed.
+    Trim,
+    /// Keep every decoded sample of every audio frame.
+    Keep,
+    /// Praat's window, found black-box (docs/compat-findings.md): every
+    /// complete frame of the file followed by at least 8 more bytes, a
+    /// LAME/Xing header frame included (it decodes to silence), less the
+    /// first 625 samples (see [`Mp3Frames`]). Starts within 2 ms of
+    /// [`Mp3Window::Keep`] on a LAME-tagged file, 26 ms on an untagged one.
+    Praat,
+}
+
+/// Decode with an [`Mp3Window`] choice that is about MP3 only.
 ///
-/// `gapless: false` keeps an MP3's encoder delay and padding, as Praat
-/// does. The decoder's own switch also leaves Ogg Vorbis padding in, so a
-/// lossy file that turns out not to be MP3 is decoded again with trimming;
-/// lossless files never are. `decode` runs the decoder with the options it
-/// is given (file or bytes).
-pub fn decode_mp3_gapless_with(
+/// The decoder's gapless switch also leaves Ogg Vorbis padding in, so with
+/// [`Mp3Window::Keep`] or [`Mp3Window::Praat`] a lossy file that turns out
+/// not to be MP3 is decoded again with trimming; lossless files never are.
+/// `decode` runs the decoder with the options it is given (file or bytes).
+pub fn decode_mp3_with(
     decode: impl Fn(&DecodeOptions) -> Result<DecodedAudio>,
-    gapless: bool,
+    window: Mp3Window,
 ) -> Result<DecodedAudio> {
-    let d = decode(&DecodeOptions::default().gapless(gapless))?;
-    if !gapless && d.lossy && d.codec != "mp3" {
-        return decode(&DecodeOptions::default().gapless(true));
+    let opts = match window {
+        Mp3Window::Trim => DecodeOptions::default(),
+        Mp3Window::Keep => DecodeOptions::default().gapless(false),
+        Mp3Window::Praat => DecodeOptions::default().gapless(false).praat_mp3(true),
+    };
+    let d = decode(&opts)?;
+    if window != Mp3Window::Trim && d.lossy && d.codec != "mp3" {
+        return decode(&DecodeOptions::default());
     }
     Ok(d)
+}
+
+/// The frames of an MP3 file, as [`mp3_frames`] counts them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Mp3Frames {
+    /// Complete frames in the file (a LAME/Xing header frame included).
+    pub complete: usize,
+    /// Of those, the ones Praat decodes: each followed by at least 8 more
+    /// bytes of the file (found black-box; a file that ends exactly at a
+    /// frame loses that frame in Praat).
+    pub praat: usize,
+    /// Samples per frame: 1152 (MPEG-1) or 576 (MPEG-2 and 2.5).
+    pub samples_per_frame: usize,
+}
+
+/// Count the MPEG audio layer III frames in `bytes` by walking their
+/// headers (ISO/IEC 11172-3 and 13818-3 frame lengths; an ID3v2 tag at the
+/// start is skipped, and the walk resynchronises past junk). `None` when no
+/// frame is found or the stream changes version or sample rate, or uses the
+/// free-format bitrate.
+pub fn mp3_frames(bytes: &[u8]) -> Option<Mp3Frames> {
+    const BR1: [u32; 15] = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+    const BR2: [u32; 15] = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+    const SR: [[u32; 3]; 4] = [[11025, 12000, 8000], [0, 0, 0], [22050, 24000, 16000], [44100, 48000, 32000]];
+    // (frame length, version, sample-rate index) of a header at i.
+    let header = |i: usize| -> Option<(usize, u32, u32)> {
+        let h = u32::from_be_bytes(bytes.get(i..i + 4)?.try_into().ok()?);
+        let ver = (h >> 19) & 3;
+        let layer = (h >> 17) & 3;
+        let br = ((h >> 12) & 15) as usize;
+        let sri = ((h >> 10) & 3) as usize;
+        if (h >> 21) & 0x7FF != 0x7FF || layer != 1 || ver == 1 || br == 0 || br == 15 || sri == 3 {
+            return None;
+        }
+        let mpeg1 = ver == 3;
+        let sr = SR[ver as usize][sri];
+        let kbps = if mpeg1 { BR1[br] } else { BR2[br] };
+        let len = (if mpeg1 { 144 } else { 72 }) * kbps * 1000 / sr + ((h >> 9) & 1);
+        Some((len as usize, ver, sri as u32))
+    };
+    let mut i = 0usize;
+    if bytes.len() >= 10 && &bytes[..3] == b"ID3" {
+        let size = bytes[6..10].iter().fold(0usize, |a, &b| (a << 7) | (b & 0x7F) as usize);
+        let footer = if bytes[5] & 0x10 != 0 { 10 } else { 0 };
+        i = 10 + size + footer;
+    }
+    let (mut complete, mut praat) = (0usize, 0usize);
+    let mut next = usize::MAX; // where the frame after the last one starts
+    let mut kind: Option<(u32, u32)> = None;
+    while i + 4 <= bytes.len() {
+        match header(i) {
+            // A header right after a frame counts; one found by searching
+            // (the first, or after junk) only when the next header follows.
+            Some((len, ver, sri)) if i == next || header(i + len).is_some() => {
+                if i + len > bytes.len() {
+                    break; // a cut-off last frame
+                }
+                match kind {
+                    None => kind = Some((ver, sri)),
+                    Some(k) if k != (ver, sri) => return None,
+                    _ => {}
+                }
+                complete += 1;
+                if i + len + 8 <= bytes.len() {
+                    praat += 1;
+                }
+                i += len;
+                next = i;
+            }
+            _ => i += 1,
+        }
+    }
+    let (ver, _) = kind?;
+    Some(Mp3Frames { complete, praat, samples_per_frame: if ver == 3 { 1152 } else { 576 } })
+}
+
+/// Cut kept MP3 samples (every decoded frame, `channels` interleaved) to
+/// Praat's window: the first `f.praat` frames of the file, less their first
+/// 625 samples. Our decode is lined up with the file's frames from the end
+/// (frames we do not output, such as a LAME/Xing header frame, come first;
+/// Praat decodes those to zeros).
+fn praat_mp3_window(kept: &[f64], channels: usize, f: Mp3Frames) -> Vec<f64> {
+    let channels = channels.max(1);
+    let have = (kept.len() / channels) as i64;
+    let spf = f.samples_per_frame as i64;
+    // Where the file's first frame starts, in our samples (<= 0 normally).
+    let origin = have - f.complete as i64 * spf;
+    let start = origin + 625;
+    let end = (origin + f.praat as i64 * spf).min(have);
+    if end <= start {
+        return Vec::new();
+    }
+    let lead = (-start).max(0) as usize;
+    let mut out = vec![0.0; lead * channels];
+    let from = start.max(0) as usize;
+    if (end as usize) > from {
+        out.extend_from_slice(&kept[from * channels..end as usize * channels]);
+    }
+    out
+}
+
+#[cfg(test)]
+pub(crate) fn praat_mp3_window_for_test(kept: &[f64], channels: usize, frames: usize, spf: usize) -> Vec<f64> {
+    // A file that ends exactly at its last frame.
+    praat_mp3_window(kept, channels, Mp3Frames { complete: frames, praat: frames - 1, samples_per_frame: spf })
+}
+
+/// Apply [`DecodeOptions::praat_mp3`] to a decode of `bytes` (`channel` as
+/// the decode was given it: `None` means interleaved channels).
+fn apply_praat_mp3(
+    mut d: DecodedAudio,
+    bytes: &[u8],
+    channel: Option<usize>,
+    opts: &DecodeOptions,
+) -> DecodedAudio {
+    if opts.praat_mp3 && d.codec == "mp3" {
+        if let Some(f) = mp3_frames(bytes) {
+            let per = if channel.is_some() { 1 } else { d.channels.max(1) };
+            d.samples = praat_mp3_window(&d.samples, per, f);
+        }
+    }
+    d
 }
 
 impl DecodedAudio {
@@ -189,7 +343,7 @@ pub fn decode_bytes_with(
         Default::default(),
     );
     match decode_audio_source(mss, hint, channel, opts) {
-        Ok(result) => Ok(result),
+        Ok(result) => Ok(apply_praat_mp3(result, &bytes, channel, opts)),
         Err(primary_err) => decode_via_desphere(&bytes, channel, opts).unwrap_or(Err(primary_err)),
     }
 }
@@ -219,6 +373,12 @@ pub fn decode_file_with<P: AsRef<Path>>(
     })?;
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
     match decode_audio_source(mss, hint, channel, opts) {
+        Ok(result) if opts.praat_mp3 && result.codec == "mp3" => {
+            let bytes = std::fs::read(path).map_err(|e| {
+                Error::AudioDecodeError(format!("Failed to read file: {}", e))
+            })?;
+            Ok(apply_praat_mp3(result, &bytes, channel, opts))
+        }
         Ok(result) => Ok(result),
         Err(primary_err) => match std::fs::read(path) {
             Ok(bytes) => decode_via_desphere(&bytes, channel, opts).unwrap_or(Err(primary_err)),
@@ -295,7 +455,7 @@ fn decode_audio_source(
 ) -> Result<DecodedAudio> {
     // Probe the file to detect format
     let format_opts = FormatOptions {
-        enable_gapless: opts.gapless,
+        enable_gapless: opts.gapless && !opts.praat_mp3,
         ..Default::default()
     };
     let metadata_opts = MetadataOptions::default();
@@ -708,18 +868,18 @@ impl Sound {
         })
     }
 
-    /// [`Sound::from_file`] / [`Sound::from_file_channel`] with the MP3
-    /// `gapless` choice of [`decode_mp3_gapless_with`] (`true` decodes
-    /// exactly as `from_file` does; `false` keeps an MP3's encoder delay and
-    /// padding, as Praat does). `channel` `None` requires a mono file.
+    /// [`Sound::from_file`] / [`Sound::from_file_channel`] with an
+    /// [`Mp3Window`] choice (see [`decode_mp3_with`]; [`Mp3Window::Trim`]
+    /// decodes exactly as `from_file` does). `channel` `None` requires a
+    /// mono file.
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn from_file_gapless<P: AsRef<Path>>(
+    pub fn from_file_mp3<P: AsRef<Path>>(
         path: P,
         channel: Option<usize>,
-        gapless: bool,
+        window: Mp3Window,
     ) -> Result<Self> {
         let path = path.as_ref();
-        let d = decode_mp3_gapless_with(|o| decode_file_with(path, channel, o), gapless)?;
+        let d = decode_mp3_with(|o| decode_file_with(path, channel, o), window)?;
         if channel.is_none() && d.channels != 1 {
             return Err(Error::NotMono(d.channels as u16));
         }

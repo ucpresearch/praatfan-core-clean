@@ -72,6 +72,17 @@ test_that("gapless = FALSE keeps the MP3 encoder delay; NULL is the engine defau
   p_off <- pf_pitch(f, gapless = FALSE)
   expect_false(identical(nrow(p_on), nrow(p_off)) && identical(p_on$f0, p_off$f0))
   expect_error(pf_read_sound(f, engine = "wasm", gapless = NA))
+  expect_error(pf_read_sound(f, engine = "wasm", gapless = "parselmouth"))
+})
+
+test_that("gapless = \"praat\" gives Praat's MP3 start and end", {
+  skip_if(!is.null(praatfan:::.pf_wasm_unavailable()), "no WASM engine")
+  f <- test_path("one_two_three_four_five.mp3")
+  off <- pf_read_sound(f, engine = "wasm", gapless = FALSE)
+  pr <- pf_read_sound(f, engine = "wasm", gapless = "praat")
+  # this LAME-tagged file: from sample 50 of the kept ones to a frame early
+  expect_length(pr$samples, 39695)
+  expect_identical(pr$samples, off$samples[50:(length(off$samples) - 576)])
 })
 
 test_that("pf_write_sound round-trips through the engine in every format", {

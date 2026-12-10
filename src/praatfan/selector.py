@@ -1000,28 +1000,35 @@ def _is_mp3(path) -> bool:
         return str(path).lower().endswith(".mp3")
 
 
-def _decode_mp3(path, gapless: bool):
+def _check_gapless(gapless):
+    if gapless is None or isinstance(gapless, bool) or gapless == "praat":
+        return gapless
+    raise ValueError(f'gapless must be None, True, False or "praat", not {gapless!r}')
+
+
+def _decode_mp3(path, gapless):
     """Decode an MP3 as the open engine does -> (samples, sample_rate).
-    praatfan_rust first, then the wasm bundle; trimming also works with
-    soundfile (libsndfile trims the same way)."""
+    ``gapless``: True, False or "praat". praatfan_rust first, then the wasm
+    bundle; trimming also works with soundfile (libsndfile trims the same
+    way)."""
     try:
         import praatfan_rust
         snd = praatfan_rust.Sound(str(path), gapless=gapless)
         return np.asarray(snd.values(), dtype=np.float64), float(snd.sampling_frequency)
-    except (ImportError, TypeError):              # absent, or a wheel without gapless
+    except (ImportError, TypeError):              # absent, or a wheel without this gapless
         pass
     from . import _wasm
     if _wasm.unavailable_reason() is None:
         return _wasm.decode_file(path, gapless=gapless)
-    if gapless:
+    if gapless is True:
         import soundfile as sf
         data, sr = sf.read(str(path), dtype="float64")
         if data.ndim != 1:
             raise ValueError("praatfan supports mono audio only")
         return data, float(sr)
     raise NotImplementedError(
-        "keeping an MP3's encoder delay (gapless=False, or compat=\"praat\") needs "
-        "praatfan_rust 0.1.18 or later, or the wasm bundle (pip install \"praatfan[wasm]\")")
+        "keeping an MP3's encoder delay (gapless=False or \"praat\", or compat=\"praat\") "
+        "needs praatfan_rust 0.1.18 or later, or the wasm bundle (pip install \"praatfan[wasm]\")")
 
 
 class CompatIgnoredWarning(UserWarning):
@@ -2303,7 +2310,7 @@ class Sound:
 
     def __init__(self, samples_or_path: Union[str, Path, np.ndarray],
                  sampling_frequency: Optional[float] = None,
-                 gapless: Optional[bool] = None):
+                 gapless: Union[bool, str, None] = None):
         """
         Create a Sound from a file path or numpy array.
 
@@ -2312,14 +2319,15 @@ class Sound:
             sampling_frequency: Sample rate in Hz (required if providing samples)
             gapless: how to decode an MP3 file. True trims the encoder delay
                 and padding, so the samples line up with the original audio;
-                False keeps them, as Praat does (an ffmpeg/LAME MP3 then
-                starts 1105 samples late). None (default): the backend's own
-                way, except that the open backends (praatfan, praatfan_rust,
-                praatfan_wasm) keep them when the session's compat is
-                "praat" at load time. Pass True or False for the same samples
-                on every backend. Other formats decode the same either way.
-                Keeping the delay needs praatfan_rust 0.1.18+ or the wasm
-                bundle (praatfan[wasm]).
+                False keeps every decoded sample (an ffmpeg/LAME MP3 then
+                starts 1105 samples late); "praat" cuts the sound where Praat
+                starts and ends it (docs/pipe-sound.md). None (default): the
+                backend's own way, except that the open backends (praatfan,
+                praatfan_rust, praatfan_wasm) use "praat" when the session's
+                compat is "praat" at load time. Pass a value for the same
+                samples on every backend. Other formats decode the same
+                either way. False and "praat" need praatfan_rust 0.1.18+ or
+                the wasm bundle (praatfan[wasm]).
         """
         backend = _select_backend()
 
@@ -2334,13 +2342,14 @@ class Sound:
 
     @classmethod
     def _load_from_file(cls, backend: str, path: Union[str, Path],
-                        gapless: Optional[bool] = None) -> BaseSound:
+                        gapless: Union[bool, str, None] = None) -> BaseSound:
+        gapless = _check_gapless(gapless)
         if gapless is None and backend in _OPEN_BACKENDS and get_compat() == "praat":
-            gapless = False
+            gapless = "praat"
         if gapless is not None and _is_mp3(path):
             # The open backends trim natively; elsewhere (and to keep the
             # delay) decode here so every backend gets the same samples.
-            if not (gapless and backend in _OPEN_BACKENDS):
+            if not (gapless is True and backend in _OPEN_BACKENDS):
                 samples, sr = _decode_mp3(path, gapless)
                 return cls._load_from_samples(backend, samples, sr)
         if backend == "parselmouth":
@@ -2375,7 +2384,7 @@ class Sound:
             raise BackendNotAvailableError(f"Unknown backend: {backend}")
 
     @classmethod
-    def from_file(cls, path: Union[str, Path], gapless: Optional[bool] = None) -> "Sound":
+    def from_file(cls, path: Union[str, Path], gapless: Union[bool, str, None] = None) -> "Sound":
         """Load audio from a file (``gapless``: see the constructor)."""
         return cls(path, gapless=gapless)
 

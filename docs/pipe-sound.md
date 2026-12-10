@@ -35,8 +35,9 @@ same samples every other analysis in the request sees.
 | value | meaning |
 |---|---|
 | `true` | trim the MP3 encoder delay and padding (LAME/Xing header): the samples line up with the original audio, as libsndfile returns them |
-| `false` | keep them, as Praat does: an ffmpeg/LAME MP3 comes out 1105 samples late and 1152 samples longer than with `true` |
-| absent | the engine's default: `true` on the open engine, `false` on the GPL engine (each engine's pre-existing behaviour, so no existing result changes) |
+| `false` | keep every decoded sample: an ffmpeg/LAME MP3 comes out 1105 samples late and 1152 samples longer than with `true` |
+| `"praat"` | (open engine, 0.1.18 or later) Praat's start and end: every complete frame of the file followed by at least 8 more bytes, a LAME/Xing header frame included as silence, less the first 625 samples (found black-box, `docs/compat-findings.md`). On a LAME-tagged MP3 this starts 49 samples (MPEG-2) after `false`, or 527 samples of silence before it (MPEG-1); on an untagged one 625 samples after |
+| absent | the engine's default: `true` on the open engine (`"praat"` under `compat: "praat"`), `false` on the GPL engine (each engine's pre-existing behaviour, so no existing result changes) |
 
 - It concerns MP3 only. Every other format decodes to the same samples
   either way: Ogg Vorbis is always trimmed by its granule positions; WAV,
@@ -46,7 +47,11 @@ same samples every other analysis in the request sees.
   analysis object it is an unknown key (an error).
 - The samples transport (already-decoded samples) refuses it, as it refuses
   `wav_path` and `channel`.
-- `null` means absent; any other non-boolean is an error.
+- `null` means absent; any other value but `"praat"` is an error. An engine
+  that predates `"praat"` refuses it as a non-boolean.
+- None of the values matches Praat on MPEG-2 stereo files that use
+  intensity stereo: Praat decodes those frames differently from ffmpeg and
+  lame, and we keep the standard decode (lengths still match).
 
 ## 2. Result
 
