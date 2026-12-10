@@ -923,7 +923,18 @@ def sound_to_pitch(
 
     # Number of samples in window
     window_samples = rhalf(window_duration * sample_rate)
-    if window_samples % 2 == 0 and not compat:
+    if compat:
+        # An even length, as Praat's behaves (black-box against Praat
+        # 6.1.38, 2026-12-10, 15 floors x 3 sample rates): 2 floor(x / 2)
+        # for the windowed methods (AC and both harmonicity windows; F0
+        # median ~1e-4 Hz at every floor, where a rounded length gave
+        # ~5e-3 Hz whenever it differed), 2 round(x / 2) for CC.
+        half = window_duration * sample_rate / 2.0
+        if method == "cc":
+            window_samples = 2 * rhalf(half)
+        else:
+            window_samples = 2 * int(np.floor(half))
+    elif window_samples % 2 == 0:
         window_samples += 1
     half_window_samples = window_samples // 2
 

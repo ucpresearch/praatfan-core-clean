@@ -262,6 +262,13 @@ fn bessel_i0(x: f64) -> f64 {
 /// `w[i] = I0(beta * sqrt(1 - x^2)) / I0(beta)`, x from -1 to 1.
 /// Praat's manual names the intensity window "Kaiser-20" (beta = 20).
 fn kaiser_window(n: usize, beta: f64) -> Vec<f64> {
+    kaiser_window_over(n, (n.max(1) - 1) as f64 / 2.0, beta)
+}
+
+/// A Kaiser window of `n` samples around the middle one, with x = offset /
+/// `half_width`: `half_width` may be a fraction of a sample longer than the
+/// outermost offset (compat intensity).
+fn kaiser_window_over(n: usize, half_width: f64, beta: f64) -> Vec<f64> {
     if n <= 1 {
         return vec![1.0];
     }
@@ -269,7 +276,7 @@ fn kaiser_window(n: usize, beta: f64) -> Vec<f64> {
     let norm = bessel_i0(beta);
     (0..n)
         .map(|i| {
-            let x = (i as f64 - mid) / mid;
+            let x = (i as f64 - mid) / half_width;
             let arg = (1.0 - x * x).max(0.0).sqrt();
             bessel_i0(beta * arg) / norm
         })
@@ -380,9 +387,23 @@ pub fn sound_to_intensity_compat(
         window_samples += 1;
     }
 
+    // compat: the window keeps its exact duration. Its half width is
+    // 3.2 / min_pitch in samples, fraction included; the samples are the
+    // whole offsets inside it, and the Kaiser shape is taken at offset /
+    // half width (black-box against Praat 6.1.38, 2026-12-10: median 6e-10
+    // dB at 14 settings; a whole-sample width gave 2e-4 dB, 0.02 dB at p99,
+    // unless the width was whole already).
+    let half_width = 3.2 / min_pitch * sample_rate;
+    if compat && half_width >= 1.0 {
+        window_samples = 2 * half_width.floor() as usize + 1;
+    }
     let half_window_samples = window_samples / 2;
 
-    let window = kaiser_window(window_samples, if compat { PRAAT_INTENSITY_BETA } else { 20.0 });
+    let window = if compat && half_width >= 1.0 {
+        kaiser_window_over(window_samples, half_width, PRAAT_INTENSITY_BETA)
+    } else {
+        kaiser_window(window_samples, if compat { PRAAT_INTENSITY_BETA } else { 20.0 })
+    };
 
     // Frame timing (black-box, 2026-11-02): frames are centred in the sound,
     // their count set by a span of 6.4 / min_pitch. The duration is taken as

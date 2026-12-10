@@ -585,6 +585,11 @@ fn find_cc_peaks(
     // Compute max raw cross-correlation over entire lag range, directly from the buffer.
     // Bypasses candidate selection for parameter independence.
     // Clamp to [0, 1].
+    // A floor so high that the lag range is empty (min_lag comes from the
+    // ceiling, r's length from the floor): no candidates, as in Python.
+    if r.is_empty() || min_lag > max_lag.min(r.len() - 1) {
+        return (Vec::new(), 0.0);
+    }
     let max_raw = r[min_lag..=max_lag.min(r.len() - 1)]
         .iter()
         .copied()
@@ -742,20 +747,12 @@ fn find_autocorrelation_peaks(
 // maximization, Press et al.), plus black-box findings against Praat 6.1.38
 // (2026-12-08, scripts/compat/): candidates are recruited from lag 2 up,
 // kept only above VoicingThreshold / 2, ranked with the octave bonus, and
-// those above the ceiling never reach the path finder. Same arithmetic as
-// the Python `_sinc_eq22`, `_brent_max` and `_praat_candidates`.
+// those above the ceiling never reach the path finder. Same rules as the
+// Python `_sinc_eq22`, `_brent_max` and `_praat_candidates`; the eq. 22 sum
+// is evaluated faster here (`eq22_sum`), equal to ~1e-14.
 
 /// Depth of the eq. 22 interpolation of the correlation in compat mode.
 pub const PRAAT_SINC_DEPTH: usize = 70;
-
-fn sinc_pi(x: f64) -> f64 {
-    if x == 0.0 {
-        1.0
-    } else {
-        let px = std::f64::consts::PI * x;
-        libm::sin(px) / px
-    }
-}
 
 /// r at fractional lag `x` by Boersma (1993) eq. 22: a sinc over `depth`
 /// points on each side, Hanning-tapered with phi_l + N (left) and
@@ -770,17 +767,51 @@ fn sinc_eq22(r: &[f64], x: f64, depth: usize, mirror: bool) -> f64 {
     }
     let phl = x - i0 as f64;
     let last = r.len() as isize - 1;
+    // Past the end: r[last]. On AC r is the full window's normalised
+    // correlation and r[last] is exactly 0 (the window ends at zero), so
+    // this is zero padding (black-box 2026-12-09: same as zeros vs Praat;
+    // cutting at half the window is worse).
+    eq22_sum(|i| r[i.abs().min(last) as usize], i0, phl, depth)
+}
+
+/// The eq. 22 sum at x = i0 + phl over taps i0-depth+1 ..= i0+depth:
+/// at(i) * sinc(x - i) * (0.5 + 0.5 cos(pi |x - i| / den)), den = phl + depth
+/// at or left of x and (1 - phl) + depth to the right.
+///
+/// Six libm calls per sum instead of two per tap: sin(pi (x - i)) is
+/// sin(pi phl) with alternating sign, and each side's cosine advances by a
+/// constant angle (angle-addition recurrence; the rounding it accumulates
+/// over `depth` steps is ~1e-14, far below the 1e-10 the peak search
+/// resolves).
+pub(crate) fn eq22_sum<F: Fn(isize) -> f64>(at: F, i0: isize, phl: f64, depth: isize) -> f64 {
+    let pi = std::f64::consts::PI;
+    if phl == 0.0 {
+        // every other tap's sinc is zero
+        return at(i0);
+    }
+    let s0 = libm::sin(pi * phl) / pi;
     let mut sum = 0.0;
-    for i in (i0 - depth + 1)..=(i0 + depth) {
-        // Past the end: r[last]. On AC r is the full window's normalised
-        // correlation and r[last] is exactly 0 (the window ends at zero), so
-        // this is zero padding (black-box 2026-12-09: same as zeros vs Praat;
-        // cutting at half the window is worse).
-        let v = r[i.abs().min(last) as usize];
-        let phi = x - i as f64;
-        let den = if i <= i0 { phl + depth as f64 } else { (1.0 - phl) + depth as f64 };
-        sum += v * sinc_pi(phi)
-            * (0.5 + 0.5 * libm::cos(std::f64::consts::PI * phi.abs() / den));
+    // Left of x: tap i0 - k, x - i = phl + k.
+    let den = phl + depth as f64;
+    let (ds, dc) = (libm::sin(pi / den), libm::cos(pi / den));
+    let (mut s, mut c) = (libm::sin(pi * phl / den), libm::cos(pi * phl / den));
+    let mut sign = 1.0;
+    for k in 0..depth {
+        sum += at(i0 - k) * (sign * s0 / (phl + k as f64)) * (0.5 + 0.5 * c);
+        (s, c) = (s * dc + c * ds, c * dc - s * ds);
+        sign = -sign;
+    }
+    // Right of x: tap i0 + 1 + k, i - x = (1 - phl) + k.
+    let phr = 1.0 - phl;
+    let den = phr + depth as f64;
+    let (ds, dc) = (libm::sin(pi / den), libm::cos(pi / den));
+    let (mut s, mut c) = (libm::sin(pi * phr / den), libm::cos(pi * phr / den));
+    let mut sign = 1.0;
+    for k in 0..depth {
+        // sin(pi (x - i)) / (pi (x - i)) = sin(pi phl) (-1)^k / (pi (phr + k))
+        sum += at(i0 + 1 + k) * (sign * s0 / (phr + k as f64)) * (0.5 + 0.5 * c);
+        (s, c) = (s * dc + c * ds, c * dc - s * ds);
+        sign = -sign;
     }
     sum
 }
@@ -1362,7 +1393,18 @@ pub fn sound_to_pitch_internal_compat(
 
     // Number of samples in window
     let mut window_samples = (window_duration * sample_rate).round() as usize;
-    if window_samples % 2 == 0 && !compat {
+    if compat {
+        // An even length, as Praat's behaves (black-box against Praat
+        // 6.1.38, 2026-12-10, 15 floors x 3 sample rates): 2 floor(x / 2)
+        // for the windowed methods (AC and both harmonicity windows; F0
+        // median ~1e-4 Hz at every floor, where a rounded length gave
+        // ~5e-3 Hz whenever it differed), 2 round(x / 2) for CC.
+        let half = window_duration * sample_rate / 2.0;
+        window_samples = match method {
+            PitchMethod::Cc => 2 * half.round() as usize,
+            _ => 2 * half.floor() as usize,
+        };
+    } else if window_samples % 2 == 0 {
         window_samples += 1;  // Ensure odd for symmetric window
     }
     let half_window_samples = window_samples / 2;

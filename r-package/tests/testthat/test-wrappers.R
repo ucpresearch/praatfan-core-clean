@@ -130,6 +130,13 @@ test_that("pf_at interpolates within frames and never across a gap", {
   expect_identical(names(pf_at(two, q)), c("label", "file", "time", "f0", "voiced"))
   expect_error(pf_at(two, data.frame(file = "z.wav", time = 0.1)), "no frames for file z.wav")
   expect_identical(nrow(pf_at(tr, numeric(0))), 0L)
+
+  # two clips of one file: a hole in the frame times is not interpolated
+  clips <- data.frame(file = "x.wav", time = c(0.1, 0.2, 0.3, 1.0, 1.1, 1.2),
+                      db = c(10, 20, 30, 40, 50, 60), stringsAsFactors = FALSE)
+  h <- pf_at(clips, c(0.25, 0.34, 0.36, 0.65, 0.94, 0.96, 1.05, 1.26))
+  expect_equal(h$db, c(25, 30, NA, NA, NA, 40, 45, NA))
+  expect_equal(pf_at(clips, c(0.34, 0.65, 0.96), method = "nearest")$db, c(30, NA, 40))
 })
 
 test_that("pf_summarize applies fun per interval and keeps the interval columns", {
@@ -145,6 +152,9 @@ test_that("pf_summarize applies fun per interval and keeps the interval columns"
   expect_equal(s$voiced, c(1, 0.5, NA))
   expect_equal(pf_summarise(tr, iv, max)$f0, c(200, 400, NA))
   expect_equal(pf_summarize(tr, iv, na.rm = FALSE)$f0, c(150, NA, NA))
+  na <- pf_summarize(tr, data.frame(start = c(0.1, NA, 0.3), end = c(0.2, 0.3, NA)))
+  expect_identical(na$n_frames, c(2L, 0L, 0L))
+  expect_equal(na$f0, c(150, NA, NA))
 })
 
 test_that("pf_summarize and pf_at match files by name, factors included", {

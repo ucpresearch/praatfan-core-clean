@@ -781,19 +781,18 @@ def _read_config_file(key: str = "backend") -> Optional[str]:
     Config file format:
         backend = "parselmouth"
 
+    A key the local file does not set is read from the user file.
+
     Returns:
-        Backend name from config, or None if no config file found.
+        The value from config, or None if no config file sets the key.
     """
-    # Try local config first (project-specific settings)
-    local_config = Path("praatfan.toml")
-    if local_config.exists():
-        return _parse_toml_backend(local_config, key)
-
-    # Try user config (global user preferences)
-    user_config = Path.home() / ".praatfan" / "config.toml"
-    if user_config.exists():
-        return _parse_toml_backend(user_config, key)
-
+    # The local config wins, key by key: a key it does not set is taken
+    # from the user config.
+    for config in (Path("praatfan.toml"), Path.home() / ".praatfan" / "config.toml"):
+        if config.exists():
+            value = _parse_toml_backend(config, key)
+            if value is not None:
+                return value
     return None
 
 

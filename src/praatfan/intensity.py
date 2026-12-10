@@ -168,20 +168,25 @@ def _bessel_i0(x: float) -> float:
         k += 1.0
 
 
-def _kaiser_window(n: int, beta: float = 20.0) -> np.ndarray:
+def _kaiser_window(n: int, beta: float = 20.0, half_width: float = None) -> np.ndarray:
     """
     Kaiser window: w[i] = I0(beta * sqrt(1 - x^2)) / I0(beta), x in [-1, 1].
 
     Praat's manual names the intensity window "Kaiser-20" (beta = 20).
+    x is the offset from the middle sample over half_width, by default the
+    outermost offset; compat intensity passes a half width a fraction of a
+    sample longer.
     """
     if n <= 1:
         return np.array([1.0])
 
     mid = (n - 1) / 2.0
+    if half_width is None:
+        half_width = mid
     norm = _bessel_i0(beta)
     window = np.zeros(n)
     for i in range(n):
-        x = (i - mid) / mid
+        x = (i - mid) / half_width
         arg = np.sqrt(max(0.0, 1.0 - x * x))
         window[i] = _bessel_i0(beta * arg) / norm
     return window
@@ -283,9 +288,22 @@ def sound_to_intensity(
     if window_samples % 2 == 0:
         window_samples += 1  # Ensure odd for symmetric window
 
+    # compat: the window keeps its exact duration. Its half width is
+    # 3.2 / min_pitch in samples, fraction included; the samples are the
+    # whole offsets inside it, and the Kaiser shape is taken at offset /
+    # half width (black-box against Praat 6.1.38, 2026-12-10: median 6e-10
+    # dB at 14 settings; a whole-sample width gave 2e-4 dB, 0.02 dB at p99,
+    # unless the width was whole already).
+    half_width = 3.2 / min_pitch * sample_rate
+    if compat and half_width >= 1.0:
+        window_samples = 2 * int(np.floor(half_width)) + 1
     half_window_samples = window_samples // 2
 
-    window = _kaiser_window(window_samples, beta=PRAAT_INTENSITY_BETA if compat else 20.0)
+    if compat and half_width >= 1.0:
+        window = _kaiser_window(window_samples, beta=PRAAT_INTENSITY_BETA,
+                                half_width=half_width)
+    else:
+        window = _kaiser_window(window_samples, beta=PRAAT_INTENSITY_BETA if compat else 20.0)
 
     # Frame timing (black-box, 2026-11-02): frames are centred in the sound,
     # and their count is set by a span of 6.4 / min_pitch (not the 7.2 /

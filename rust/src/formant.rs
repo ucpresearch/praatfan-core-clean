@@ -1339,8 +1339,8 @@ fn interpolate(
 /// d = x - i, den = phl + N for taps at or left of x and (1 - phl) + N to
 /// the right. Near the ends the depth shrinks so that no tap falls outside
 /// the signal: depth 2 is a Catmull-Rom cubic, 1 linear, 0 the end sample
-/// (black-box, scripts/compat/resample_blackbox.py, E1 and E5). Same
-/// arithmetic as the Python `_interpolate_eq22`.
+/// (black-box, scripts/compat/resample_blackbox.py, E1 and E5). Same rule
+/// as the Python `_interpolate_eq22`, summed by `pitch::eq22_sum`.
 #[allow(clippy::too_many_arguments)]
 fn interpolate_eq22(
     src: &[f64],
@@ -1352,7 +1352,6 @@ fn interpolate_eq22(
     depth: usize,
     x0: f64,
 ) -> Vec<f64> {
-    let pi = std::f64::consts::PI;
     let off = src_off as isize;
     let at = |i: isize| src[(i - off) as usize];
     let sample_at = |m: usize| -> f64 {
@@ -1376,14 +1375,7 @@ fn interpolate_eq22(
                     + at(i0 + 1) * (-3.0 * t3 + 4.0 * t2 + t)
                     + at(i0 + 2) * (t3 - t2));
         }
-        let mut acc = 0.0;
-        for k in (i0 - d_eff + 1)..=(i0 + d_eff) {
-            let d = x - k as f64;
-            let den = if d >= 0.0 { phl + d_eff as f64 } else { (1.0 - phl) + d_eff as f64 };
-            let s = if d == 0.0 { 1.0 } else { libm::sin(pi * d) / (pi * d) };
-            acc += at(k) * s * (0.5 + 0.5 * libm::cos(pi * d.abs() / den));
-        }
-        acc
+        crate::pitch::eq22_sum(at, i0, phl, d_eff)
     };
     const CHUNK: usize = 16384;
     let n_chunks = (m1 - m0).div_ceil(CHUNK);
@@ -1558,8 +1550,15 @@ pub fn sound_to_formant_burg_compat(
     // This means if window_length = 0.025s, the actual window is 0.050s
     let physical_window_duration = 2.0 * window_length;
 
-    // Convert to samples, ensuring odd number for symmetric window
-    let mut window_samples = (physical_window_duration * sample_rate).round() as usize;
+    // Convert to samples, ensuring odd number for symmetric window.
+    // compat: the whole samples that fit, floor (black-box against Praat
+    // 6.1.38, 2026-12-10: F1 median 1e-5 Hz at ten window/ceiling pairs; a
+    // rounded length gave 0.3 Hz whenever it was one sample longer).
+    let mut window_samples = if compat {
+        (physical_window_duration * sample_rate).floor() as usize
+    } else {
+        (physical_window_duration * sample_rate).round() as usize
+    };
     if window_samples % 2 == 0 && !compat {
         window_samples += 1;
     }
