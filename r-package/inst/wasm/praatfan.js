@@ -572,16 +572,23 @@ let wasm_bindgen = (function(exports) {
          * * `max_formant_hz` - Maximum formant frequency (5000 for a male speaker, 5500 for a female speaker)
          * * `window_length` - Window length in seconds (typically 0.025)
          * * `pre_emphasis_from` - Pre-emphasis frequency in Hz (typically 50)
+         * * `compat` - Optional: `"praat"` or `"default"`
          * @param {number} time_step
          * @param {number} max_num_formants
          * @param {number} max_formant_hz
          * @param {number} window_length
          * @param {number} pre_emphasis_from
+         * @param {string | null} [compat]
          * @returns {Formant}
          */
-        to_formant_burg(time_step, max_num_formants, max_formant_hz, window_length, pre_emphasis_from) {
-            const ret = wasm.sound_to_formant_burg(this.__wbg_ptr, time_step, max_num_formants, max_formant_hz, window_length, pre_emphasis_from);
-            return Formant.__wrap(ret);
+        to_formant_burg(time_step, max_num_formants, max_formant_hz, window_length, pre_emphasis_from, compat) {
+            var ptr0 = isLikeNone(compat) ? 0 : passStringToWasm0(compat, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            var len0 = WASM_VECTOR_LEN;
+            const ret = wasm.sound_to_formant_burg(this.__wbg_ptr, time_step, max_num_formants, max_formant_hz, window_length, pre_emphasis_from, ptr0, len0);
+            if (ret[2]) {
+                throw takeFromExternrefTable0(ret[1]);
+            }
+            return Formant.__wrap(ret[0]);
         }
         /**
          * Compute harmonicity (HNR) using autocorrelation method.
@@ -592,27 +599,42 @@ let wasm_bindgen = (function(exports) {
          * * `min_pitch` - Minimum pitch in Hz
          * * `silence_threshold` - Silence threshold (0-1)
          * * `periods_per_window` - Number of periods per window (typically 4.5)
+         * * `compat` - Optional: `"praat"` or `"default"`
          * @param {number} time_step
          * @param {number} min_pitch
          * @param {number} silence_threshold
          * @param {number} periods_per_window
+         * @param {string | null} [compat]
          * @returns {Harmonicity}
          */
-        to_harmonicity_ac(time_step, min_pitch, silence_threshold, periods_per_window) {
-            const ret = wasm.sound_to_harmonicity_ac(this.__wbg_ptr, time_step, min_pitch, silence_threshold, periods_per_window);
-            return Harmonicity.__wrap(ret);
+        to_harmonicity_ac(time_step, min_pitch, silence_threshold, periods_per_window, compat) {
+            var ptr0 = isLikeNone(compat) ? 0 : passStringToWasm0(compat, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            var len0 = WASM_VECTOR_LEN;
+            const ret = wasm.sound_to_harmonicity_ac(this.__wbg_ptr, time_step, min_pitch, silence_threshold, periods_per_window, ptr0, len0);
+            if (ret[2]) {
+                throw takeFromExternrefTable0(ret[1]);
+            }
+            return Harmonicity.__wrap(ret[0]);
         }
         /**
          * Compute harmonicity (HNR) using cross-correlation method.
+         *
+         * Arguments as for `to_harmonicity_ac`.
          * @param {number} time_step
          * @param {number} min_pitch
          * @param {number} silence_threshold
          * @param {number} periods_per_window
+         * @param {string | null} [compat]
          * @returns {Harmonicity}
          */
-        to_harmonicity_cc(time_step, min_pitch, silence_threshold, periods_per_window) {
-            const ret = wasm.sound_to_harmonicity_cc(this.__wbg_ptr, time_step, min_pitch, silence_threshold, periods_per_window);
-            return Harmonicity.__wrap(ret);
+        to_harmonicity_cc(time_step, min_pitch, silence_threshold, periods_per_window, compat) {
+            var ptr0 = isLikeNone(compat) ? 0 : passStringToWasm0(compat, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            var len0 = WASM_VECTOR_LEN;
+            const ret = wasm.sound_to_harmonicity_cc(this.__wbg_ptr, time_step, min_pitch, silence_threshold, periods_per_window, ptr0, len0);
+            if (ret[2]) {
+                throw takeFromExternrefTable0(ret[1]);
+            }
+            return Harmonicity.__wrap(ret[0]);
         }
         /**
          * Compute intensity contour.
@@ -621,13 +643,20 @@ let wasm_bindgen = (function(exports) {
          *
          * * `min_pitch` - Minimum pitch in Hz (determines window size)
          * * `time_step` - Time step in seconds (0 = auto)
+         * * `compat` - Optional: `"praat"` or `"default"`
          * @param {number} min_pitch
          * @param {number} time_step
+         * @param {string | null} [compat]
          * @returns {Intensity}
          */
-        to_intensity(min_pitch, time_step) {
-            const ret = wasm.sound_to_intensity(this.__wbg_ptr, min_pitch, time_step);
-            return Intensity.__wrap(ret);
+        to_intensity(min_pitch, time_step, compat) {
+            var ptr0 = isLikeNone(compat) ? 0 : passStringToWasm0(compat, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            var len0 = WASM_VECTOR_LEN;
+            const ret = wasm.sound_to_intensity(this.__wbg_ptr, min_pitch, time_step, ptr0, len0);
+            if (ret[2]) {
+                throw takeFromExternrefTable0(ret[1]);
+            }
+            return Intensity.__wrap(ret[0]);
         }
         /**
          * Compute pitch (F0) contour using autocorrelation method.
@@ -637,25 +666,40 @@ let wasm_bindgen = (function(exports) {
          * * `time_step` - Time step in seconds (0 = auto)
          * * `pitch_floor` - Minimum pitch in Hz (e.g., 75)
          * * `pitch_ceiling` - Maximum pitch in Hz (e.g., 600)
+         * * `compat` - Optional: `"praat"` or `"default"`
          * @param {number} time_step
          * @param {number} pitch_floor
          * @param {number} pitch_ceiling
+         * @param {string | null} [compat]
          * @returns {Pitch}
          */
-        to_pitch_ac(time_step, pitch_floor, pitch_ceiling) {
-            const ret = wasm.sound_to_pitch_ac(this.__wbg_ptr, time_step, pitch_floor, pitch_ceiling);
-            return Pitch.__wrap(ret);
+        to_pitch_ac(time_step, pitch_floor, pitch_ceiling, compat) {
+            var ptr0 = isLikeNone(compat) ? 0 : passStringToWasm0(compat, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            var len0 = WASM_VECTOR_LEN;
+            const ret = wasm.sound_to_pitch_ac(this.__wbg_ptr, time_step, pitch_floor, pitch_ceiling, ptr0, len0);
+            if (ret[2]) {
+                throw takeFromExternrefTable0(ret[1]);
+            }
+            return Pitch.__wrap(ret[0]);
         }
         /**
          * Compute pitch (F0) contour using cross-correlation method.
+         *
+         * Arguments as for `to_pitch_ac`.
          * @param {number} time_step
          * @param {number} pitch_floor
          * @param {number} pitch_ceiling
+         * @param {string | null} [compat]
          * @returns {Pitch}
          */
-        to_pitch_cc(time_step, pitch_floor, pitch_ceiling) {
-            const ret = wasm.sound_to_pitch_cc(this.__wbg_ptr, time_step, pitch_floor, pitch_ceiling);
-            return Pitch.__wrap(ret);
+        to_pitch_cc(time_step, pitch_floor, pitch_ceiling, compat) {
+            var ptr0 = isLikeNone(compat) ? 0 : passStringToWasm0(compat, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            var len0 = WASM_VECTOR_LEN;
+            const ret = wasm.sound_to_pitch_cc(this.__wbg_ptr, time_step, pitch_floor, pitch_ceiling, ptr0, len0);
+            if (ret[2]) {
+                throw takeFromExternrefTable0(ret[1]);
+            }
+            return Pitch.__wrap(ret[0]);
         }
         /**
          * Compute spectrogram (time-frequency representation).
@@ -1149,6 +1193,10 @@ let wasm_bindgen = (function(exports) {
             cachedUint8ArrayMemory0 = new Uint8Array(wasm.memory.buffer);
         }
         return cachedUint8ArrayMemory0;
+    }
+
+    function isLikeNone(x) {
+        return x === undefined || x === null;
     }
 
     function passArray8ToWasm0(arg, malloc) {
