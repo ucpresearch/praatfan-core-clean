@@ -40,7 +40,7 @@ use std::io::Cursor;
 use wasm_bindgen::prelude::*;
 
 use crate::sound::Sound as RustSound;
-use crate::pitch::Pitch as RustPitch;
+use crate::pitch::{FrameTiming, Pitch as RustPitch, PitchMethod};
 use crate::formant::Formant as RustFormant;
 use crate::intensity::Intensity as RustIntensity;
 use crate::harmonicity::Harmonicity as RustHarmonicity;
@@ -257,6 +257,15 @@ impl Sound {
     // Analysis methods - snake_case names to match Praat conventions
     // ========================================================================
 
+    //
+    // Every analysis below takes an optional trailing `compat` argument:
+    // omitted, `undefined`, `null` or `"default"` gives this engine's own
+    // values (unchanged from earlier versions); `"praat"` gets as close to
+    // Praat's output as this engine can (docs/pipe-compat.md). Any other
+    // string throws. It is the same switch as the pipe's top-level
+    // `"compat"` key, so a typed call and a pipe request with the same
+    // settings give the same numbers.
+
     /// Compute pitch (F0) contour using autocorrelation method.
     ///
     /// # Arguments
@@ -264,27 +273,38 @@ impl Sound {
     /// * `time_step` - Time step in seconds (0 = auto)
     /// * `pitch_floor` - Minimum pitch in Hz (e.g., 75)
     /// * `pitch_ceiling` - Maximum pitch in Hz (e.g., 600)
+    /// * `compat` - Optional: `"praat"` or `"default"`
     pub fn to_pitch_ac(
         &self,
         time_step: f64,
         pitch_floor: f64,
         pitch_ceiling: f64,
-    ) -> Pitch {
-        Pitch {
-            inner: self.inner.to_pitch_ac(time_step, pitch_floor, pitch_ceiling),
-        }
+        compat: Option<String>,
+    ) -> Result<Pitch, JsError> {
+        let inner = if compat_flag(compat)? {
+            pitch_compat(&self.inner, time_step, pitch_floor, pitch_ceiling, PitchMethod::Ac)
+        } else {
+            self.inner.to_pitch_ac(time_step, pitch_floor, pitch_ceiling)
+        };
+        Ok(Pitch { inner })
     }
 
     /// Compute pitch (F0) contour using cross-correlation method.
+    ///
+    /// Arguments as for `to_pitch_ac`.
     pub fn to_pitch_cc(
         &self,
         time_step: f64,
         pitch_floor: f64,
         pitch_ceiling: f64,
-    ) -> Pitch {
-        Pitch {
-            inner: self.inner.to_pitch_cc(time_step, pitch_floor, pitch_ceiling),
-        }
+        compat: Option<String>,
+    ) -> Result<Pitch, JsError> {
+        let inner = if compat_flag(compat)? {
+            pitch_compat(&self.inner, time_step, pitch_floor, pitch_ceiling, PitchMethod::Cc)
+        } else {
+            self.inner.to_pitch_cc(time_step, pitch_floor, pitch_ceiling)
+        };
+        Ok(Pitch { inner })
     }
 
     /// Compute formants using Burg's LPC method.
@@ -296,6 +316,7 @@ impl Sound {
     /// * `max_formant_hz` - Maximum formant frequency (5000 for a male speaker, 5500 for a female speaker)
     /// * `window_length` - Window length in seconds (typically 0.025)
     /// * `pre_emphasis_from` - Pre-emphasis frequency in Hz (typically 50)
+    /// * `compat` - Optional: `"praat"` or `"default"`
     pub fn to_formant_burg(
         &self,
         time_step: f64,
@@ -303,16 +324,28 @@ impl Sound {
         max_formant_hz: f64,
         window_length: f64,
         pre_emphasis_from: f64,
-    ) -> Formant {
-        Formant {
-            inner: self.inner.to_formant_burg(
+        compat: Option<String>,
+    ) -> Result<Formant, JsError> {
+        let inner = if compat_flag(compat)? {
+            crate::formant::sound_to_formant_burg_compat(
+                &self.inner,
+                time_step,
+                2 * max_num_formants,
+                max_formant_hz,
+                window_length,
+                pre_emphasis_from,
+                true,
+            )
+        } else {
+            self.inner.to_formant_burg(
                 time_step,
                 max_num_formants,
                 max_formant_hz,
                 window_length,
                 pre_emphasis_from,
-            ),
-        }
+            )
+        };
+        Ok(Formant { inner })
     }
 
     /// Compute intensity contour.
@@ -321,10 +354,21 @@ impl Sound {
     ///
     /// * `min_pitch` - Minimum pitch in Hz (determines window size)
     /// * `time_step` - Time step in seconds (0 = auto)
-    pub fn to_intensity(&self, min_pitch: f64, time_step: f64) -> Intensity {
-        Intensity {
-            inner: self.inner.to_intensity(min_pitch, time_step),
-        }
+    /// * `compat` - Optional: `"praat"` or `"default"`
+    pub fn to_intensity(
+        &self,
+        min_pitch: f64,
+        time_step: f64,
+        compat: Option<String>,
+    ) -> Result<Intensity, JsError> {
+        let inner = if compat_flag(compat)? {
+            crate::intensity::sound_to_intensity_compat(
+                &self.inner, min_pitch, time_step, true, true,
+            )
+        } else {
+            self.inner.to_intensity(min_pitch, time_step)
+        };
+        Ok(Intensity { inner })
     }
 
     /// Compute harmonicity (HNR) using autocorrelation method.
@@ -335,39 +379,56 @@ impl Sound {
     /// * `min_pitch` - Minimum pitch in Hz
     /// * `silence_threshold` - Silence threshold (0-1)
     /// * `periods_per_window` - Number of periods per window (typically 4.5)
+    /// * `compat` - Optional: `"praat"` or `"default"`
     pub fn to_harmonicity_ac(
         &self,
         time_step: f64,
         min_pitch: f64,
         silence_threshold: f64,
         periods_per_window: f64,
-    ) -> Harmonicity {
-        Harmonicity {
-            inner: self.inner.to_harmonicity_ac(
+        compat: Option<String>,
+    ) -> Result<Harmonicity, JsError> {
+        let inner = if compat_flag(compat)? {
+            crate::harmonicity::sound_to_harmonicity_compat(
+                &self.inner, PitchMethod::Ac, time_step, min_pitch,
+                silence_threshold, periods_per_window, None, true,
+            )
+        } else {
+            self.inner.to_harmonicity_ac(
                 time_step,
                 min_pitch,
                 silence_threshold,
                 periods_per_window,
-            ),
-        }
+            )
+        };
+        Ok(Harmonicity { inner })
     }
 
     /// Compute harmonicity (HNR) using cross-correlation method.
+    ///
+    /// Arguments as for `to_harmonicity_ac`.
     pub fn to_harmonicity_cc(
         &self,
         time_step: f64,
         min_pitch: f64,
         silence_threshold: f64,
         periods_per_window: f64,
-    ) -> Harmonicity {
-        Harmonicity {
-            inner: self.inner.to_harmonicity_cc(
+        compat: Option<String>,
+    ) -> Result<Harmonicity, JsError> {
+        let inner = if compat_flag(compat)? {
+            crate::harmonicity::sound_to_harmonicity_compat(
+                &self.inner, PitchMethod::Cc, time_step, min_pitch,
+                silence_threshold, periods_per_window, None, true,
+            )
+        } else {
+            self.inner.to_harmonicity_cc(
                 time_step,
                 min_pitch,
                 silence_threshold,
                 periods_per_window,
-            ),
-        }
+            )
+        };
+        Ok(Harmonicity { inner })
     }
 
     /// Return a new Sound resampled to `new_sample_rate` (Hz).
@@ -416,6 +477,40 @@ impl Sound {
         }
     }
 }
+
+/// The optional `compat` argument of the typed analysis methods as a switch.
+fn compat_flag(compat: Option<String>) -> Result<bool, JsError> {
+    match compat.as_deref() {
+        None | Some("default") => Ok(false),
+        Some("praat") => Ok(true),
+        Some(other) => Err(JsError::new(&format!(
+            "unknown compat {:?} (expected \"default\" or \"praat\")",
+            other
+        ))),
+    }
+}
+
+/// Pitch under `compat = "praat"`, with the settings the pipe uses when a
+/// request names none (Praat's defaults).
+fn pitch_compat(
+    sound: &RustSound,
+    time_step: f64,
+    pitch_floor: f64,
+    pitch_ceiling: f64,
+    method: PitchMethod,
+) -> RustPitch {
+    let periods_per_window = match method {
+        PitchMethod::Ac => 3.0,
+        PitchMethod::Cc => 2.0,
+    };
+    crate::pitch::sound_to_pitch_internal_compat(
+        sound, time_step, pitch_floor, pitch_ceiling, method,
+        0.45, 0.03, 0.01, 0.35, 0.14,
+        periods_per_window, FrameTiming::Centered, true, true,
+        None, None, false, true,
+    )
+}
+
 
 // ============================================================================
 // Pitch - Pitch analysis result

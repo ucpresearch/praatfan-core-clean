@@ -107,6 +107,13 @@ The setting applies to whichever engine runs; on a GPL engine it is a no-op.
   `compat=`: with the session at `"praat"` the open backends decode an MP3
   with `gapless="praat"`. That (and `gapless=False`) needs praatfan_rust
   0.1.18+ or the wasm bundle.
+- JavaScript (the typed classes of the WASM package): an optional last
+  argument on `Sound.to_pitch_ac`, `to_pitch_cc`, `to_formant_burg`,
+  `to_intensity`, `to_harmonicity_ac` and `to_harmonicity_cc`: `"praat"`,
+  or `"default"` / omitted. A typed call gives the same numbers as a pipe
+  request with the same settings (`rust/wasm-v8/smoke.mjs` checks this).
+  There is no session-wide switch. `Sound.from_wav` reads WAV and SPHERE
+  only, so the MP3 window does not arise there.
 - Rust: `sound_to_pitch_internal_compat`, `sound_to_harmonicity_compat`,
   `sound_to_intensity_compat` and `sound_to_formant_burg_compat` take a
   `compat: bool`; the older entry points are unchanged.
