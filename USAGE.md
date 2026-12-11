@@ -348,6 +348,18 @@ const pitch = sound.to_pitch_ac(
 const pitch = sound.to_pitch_cc(0.0, 75.0, 600.0);
 ```
 
+**Praat compatibility (0.1.18+).** `to_pitch_ac`, `to_pitch_cc`,
+`to_formant_burg`, `to_intensity`, `to_harmonicity_ac` and
+`to_harmonicity_cc` take an optional last argument `compat`. Leave it out
+(or pass `"default"`) for this engine's own values, which do not change.
+Pass `"praat"` to get as close to Praat's output as this engine can
+(`docs/pipe-compat.md`). Any other string throws.
+
+```javascript
+const pitch = sound.to_pitch_ac(0.0, 75.0, 600.0, "praat");
+const formant = sound.to_formant_burg(0.0, 5, 5500.0, 0.025, 50.0, "praat");
+```
+
 **Pitch methods:**
 
 ```javascript
