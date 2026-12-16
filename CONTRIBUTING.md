@@ -78,9 +78,6 @@ The safeguards are therefore procedural:
 - A review may come from people who have read the source. It may say where
   to look; it may not say what the answer is.
 
-You are responsible for every line you submit, whoever or whatever drafted
-it.
-
 ## Design notes from people who have read the source
 
 A classic clean room has two teams: one reads the original and writes a
