@@ -489,6 +489,10 @@ tried every FFT size N, zero padding a and first zeroed packed index p:
   exact to 1e-13 and the next best is 1e-3 off: N = the next power of two
   ≥ n + 2000, the signal after 1000 zeros, and p = N/2 − 2. The 2000 and
   1000 are measured here, not taken from anywhere.
+  `scripts/compat/resample_pad.py` checks the 1000 on its own (2026-12-16):
+  with the rest of the rule fixed, 50 noise sounds at five rate pairs all
+  match Praat to 3e-12 with 1000 zeros, and at most 7 of 50 do with any
+  other padding tried (999 and 1001 are 3e-3 off).
 - Across ratios (16 → 11 and 11.025 kHz, 48 → 10, 22.05 → 16) the rule is
   p = floor(up·N) − 2, with up = new rate / old rate; the interior then
   matches to 2e-13 to 9e-13 relative rms.
@@ -656,4 +660,5 @@ named in each script (`ROOT`).
 | `frame_times.py` | bit-exact frame times for pitch, HNR and intensity |
 | `synthetic_truth.py` | sinc vs parabola against a known F0 |
 | `mp3_window.py` | where Praat's MP3 decode starts and ends |
+| `resample_pad.py` | the number of zeros before the signal in the resampler's low-pass |
 | `window_lengths.py` | compat against Praat at settings whose windows are not whole samples |

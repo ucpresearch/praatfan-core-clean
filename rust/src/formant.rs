@@ -1010,8 +1010,8 @@ const STAGE1_CHUNK_CORE: usize = 1 << 20;
 const STAGE1_CHUNK_OVERLAP: usize = 1 << 16;
 
 /// Brick-wall lowpass of `samples` in one FFT of length `nfft`
-/// (≥ `samples.len() + 2·edge_padding`), with the signal placed after
-/// `edge_padding` zeros.
+/// (≥ `samples.len() + 2·pad`), with the signal placed after
+/// `pad` zeros.
 ///
 /// FFT backend: vendored smallft (Xiph/Vorbis FFTPACK port at f64,
 /// see `rust/src/smallft/`). Returns spectrum in packed-real layout:
@@ -1023,14 +1023,14 @@ const STAGE1_CHUNK_OVERLAP: usize = 1 << 16;
 fn lowpass_block(
     samples: &[f64],
     upfactor: f64,
-    edge_padding: usize,
+    pad: usize,
     nfft: usize,
     lookup: &mut crate::smallft::DrftLookup,
     compat: bool,
 ) -> Vec<f64> {
     let n = samples.len();
     let mut buf: Vec<f64> = vec![0.0; nfft];
-    buf[edge_padding..edge_padding + n].copy_from_slice(samples);
+    buf[pad..pad + n].copy_from_slice(samples);
 
     lookup.spx_drft_forward(&mut buf);
 
@@ -1046,7 +1046,7 @@ fn lowpass_block(
         }
         lookup.spx_drft_backward(&mut buf);
         let inv_n = 1.0 / (nfft as f64);
-        return (0..n).map(|i| buf[edge_padding + i] * inv_n).collect();
+        return (0..n).map(|i| buf[pad + i] * inv_n).collect();
     }
 
     let half = nfft / 2;
@@ -1071,7 +1071,7 @@ fn lowpass_block(
     let inv_n = 1.0 / (nfft as f64);
     let mut filt = vec![0.0f64; n];
     for i in 0..n {
-        filt[i] = buf[edge_padding + i] * inv_n;
+        filt[i] = buf[pad + i] * inv_n;
     }
     filt
 }
@@ -1145,7 +1145,7 @@ fn resample_two_stage_with(
     old_rate: f64,
     new_rate: f64,
     precision: usize,
-    edge_padding: usize,
+    pad: usize,
     max_whole_nfft: usize,
     core: usize,
     overlap: usize,
@@ -1202,11 +1202,11 @@ fn resample_two_stage_with(
     // Stage 1: FFT brick-wall lowpass at source rate (cutoff at the new
     // Nyquist). Mirrors the Python implementation's `np.fft.rfft / irfft`.
     let upfactor = new_rate / old_rate;
-    let whole_nfft = next_pow2(n + 2 * edge_padding);
+    let whole_nfft = next_pow2(n + 2 * pad);
     if whole_nfft <= max_whole_nfft {
         let mut lookup = crate::smallft::DrftLookup::new(whole_nfft);
         let filtered =
-            lowpass_block(samples, upfactor, edge_padding, whole_nfft, &mut lookup, compat);
+            lowpass_block(samples, upfactor, pad, whole_nfft, &mut lookup, compat);
         return interpolate(&filtered, 0, n, 0, n_out, table);
     }
 
@@ -1218,7 +1218,7 @@ fn resample_two_stage_with(
         (overlap as f64) > n_half + 1.0,
         "resample overlap must exceed the kernel half-width"
     );
-    let nfft = next_pow2(core + 2 * overlap + 2 * edge_padding);
+    let nfft = next_pow2(core + 2 * overlap + 2 * pad);
     let mut lookup = crate::smallft::DrftLookup::new(nfft);
     let mut out = Vec::with_capacity(n_out);
     let mut start = 0;
@@ -1238,7 +1238,7 @@ fn resample_two_stage_with(
         }
         if m1 > m0 {
             let block =
-                lowpass_block(&samples[a..b], upfactor, edge_padding, nfft, &mut lookup, compat);
+                lowpass_block(&samples[a..b], upfactor, pad, nfft, &mut lookup, compat);
             out.extend(interpolate(&block, a, n, m0, m1, table));
         }
         m0 = m1;

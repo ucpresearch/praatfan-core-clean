@@ -566,10 +566,10 @@ _STAGE1_CHUNK_CORE = 1 << 20
 _STAGE1_CHUNK_OVERLAP = 1 << 16
 
 
-def _lowpass_block(samples: np.ndarray, upfactor: float, edge_padding: int,
+def _lowpass_block(samples: np.ndarray, upfactor: float, pad: int,
                    nfft: int, compat: bool = False) -> np.ndarray:
     """Brick-wall lowpass in one FFT of length ``nfft``, signal after
-    ``edge_padding`` zeros.
+    ``pad`` zeros.
 
     compat (compat="praat"): the cut as Praat makes it (black-box,
     scripts/compat/resample_blackbox.py, E4): in the packed real-FFT layout
@@ -581,7 +581,7 @@ def _lowpass_block(samples: np.ndarray, upfactor: float, edge_padding: int,
     imaginary part there too was 2e-4..6e-4 off)."""
     n = len(samples)
     padded = np.zeros(nfft, dtype=np.float64)
-    padded[edge_padding:edge_padding + n] = samples
+    padded[pad:pad + n] = samples
     spectrum = np.fft.rfft(padded)
     if compat:
         # packed index: 0 = Re 0, 2k - 1 = Re k, 2k = Im k
@@ -592,10 +592,10 @@ def _lowpass_block(samples: np.ndarray, upfactor: float, edge_padding: int,
             spectrum[half_bin + 1:] = 0.0
         else:
             spectrum[(first_zero + 1) // 2:] = 0.0
-        return np.fft.irfft(spectrum, nfft)[edge_padding:edge_padding + n]
+        return np.fft.irfft(spectrum, nfft)[pad:pad + n]
     cutoff_bin = int(math.floor(upfactor * nfft / 2))
     spectrum[cutoff_bin:] = 0.0
-    return np.fft.irfft(spectrum, nfft)[edge_padding:edge_padding + n]
+    return np.fft.irfft(spectrum, nfft)[pad:pad + n]
 
 
 def _out_pos(m: int, ratio: float, x0: Optional[float]) -> float:
@@ -679,7 +679,7 @@ def _interpolate_eq22(src: np.ndarray, src_off: int, n_in: int, m0: int, m1: int
 
 
 def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
-              precision: int = 50, edge_padding: int = 1000,
+              precision: int = 50, pad: int = 1000,
               max_whole_nfft: int = _STAGE1_MAX_WHOLE_NFFT,
               core: int = _STAGE1_CHUNK_CORE,
               overlap: int = _STAGE1_CHUNK_OVERLAP,
@@ -739,9 +739,9 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
 
     # Stage 1: FFT brick-wall LPF at source rate, whole-signal when it fits.
     upfactor = new_rate / old_rate
-    whole_nfft = _next_pow2(n + 2 * edge_padding)
+    whole_nfft = _next_pow2(n + 2 * pad)
     if whole_nfft <= max_whole_nfft:
-        filtered = _lowpass_block(samples, upfactor, edge_padding, whole_nfft,
+        filtered = _lowpass_block(samples, upfactor, pad, whole_nfft,
                                   compat=compat)
         return _interpolate(filtered, 0, n, 0, n_out, ratio, n_half, x0)
 
@@ -751,7 +751,7 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
     # ``resample_two_stage_with`` in rust/src/formant.rs.
     if not overlap > n_half + 1.0:
         raise ValueError("resample overlap must exceed the kernel half-width")
-    nfft = _next_pow2(core + 2 * overlap + 2 * edge_padding)
+    nfft = _next_pow2(core + 2 * overlap + 2 * pad)
     out = np.empty(n_out, dtype=np.float64)
     start = 0
     m0 = 0
@@ -766,7 +766,7 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
             while m1 < n_out and _out_pos(m1, ratio, x0) < end:
                 m1 += 1
         if m1 > m0:
-            block = _lowpass_block(samples[a:b], upfactor, edge_padding, nfft,
+            block = _lowpass_block(samples[a:b], upfactor, pad, nfft,
                                    compat=compat)
             out[m0:m1] = _interpolate(block, a, n, m0, m1, ratio, n_half, x0)
         m0 = m1
