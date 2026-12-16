@@ -730,6 +730,37 @@ Each candidate rule was tried through a temporary switch in the engine.
   whole). Placing the window on the frame's exact time instead of the
   centre sample is worse (1e-3 dB).
 
+## Frame grids, read from Praat (2026-12-16)
+
+`frame_grid_forms.py` records the origin of the grid rules that both modes
+share, several of which had only a dated comment behind them. It assumes
+no constant: 160 noise sounds of random length, rate and setting per
+analysis, and Praat's frame count, period and first time are read.
+
+| Analysis | Step, as observed | Margin M bounded to | First frame | Default engine: same count and first time |
+|---|---|---|---|---|
+| pitch AC | 0.75/floor | (2.9925, 3.0000] / floor | centred 160/160 | 160/160 |
+| pitch CC | 0.25/floor | (1.9994, 2.0000] / floor | centred | 160/160 |
+| harmonicity AC, 4.5 periods | given | (8.997, 9.002] / floor | centred | 160/160 |
+| harmonicity AC, 3 periods | given | (5.983, 6.000] / floor | centred | 160/160 |
+| harmonicity CC, 1 period | given | (1.990, 2.007] / floor | centred | 160/160 |
+| harmonicity CC, 2 periods | given | (2.988, 3.000] / floor | centred | 160/160 |
+| intensity | 0.8/floor | (6.3949, 6.4000] / floor | centred | 160/160 |
+| formant, ceiling = Nyquist | window/4 | 2.0000 window lengths | centred | 160/160 |
+
+The margin is the M in nx = floor((duration − M)/dx) + 1: each sound bounds
+it from both sides and the bounds are intersected. So the frames leave 3
+periods free for pitch AC, 2 for CC, twice the periods per window for
+harmonicity AC, the periods per window plus one for harmonicity CC, and
+6.4 periods for intensity. "From the start" and "from the end" placements
+of the first frame score 0 or 1 of 160.
+
+At lengths where (duration − M)/dx is a whole number (54 to 90 sounds per
+analysis) Praat's count is reproduced by the plain floor with the duration
+written n·(1/sr): every sound for seven of the eight analyses, 88 of 90
+for harmonicity AC with 4.5 periods. Writing the duration n/sr, or adding
+1e-9 before the floor, is worse in every row but the formant one (equal).
+
 ## Scripts
 
 All in `scripts/compat/`. They read the dev set from the scratch directory
@@ -754,6 +785,7 @@ named in each script (`ROOT`).
 | `resample_pad.py` | the resampler's low-pass searched from nothing: FFT size, leading zeros, cut index |
 | `t1_forms.py` | first frame time: every arrangement of the formula, generated mechanically |
 | `center_index_forms.py` | where a pitch frame's window sits: generated rules scored on Praat's own choice per frame |
+| `frame_grid_forms.py` | time step, margin, first frame and tie handling of every analysis, read from Praat with no constant assumed |
 | `resample_axis_forms.py` | the resampled sound's axis bit for bit; the position arrangement |
 | `../cleanroom/resample_doubling/` | independent derivation of upsampling by two (see its NOTES.md) |
 | `../cleanroom/resample_lowpass/` | independent derivation of the resampler's low-pass (see its NOTES.md) |
