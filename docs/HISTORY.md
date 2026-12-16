@@ -17,7 +17,24 @@ praatfan is a clean-room implementation. Its sources are:
 - black-box tests: run Praat (through parselmouth) on a signal, compare its
   output with ours frame by frame, and keep the convention that matches.
 
-Praat's source code and code derived from it were not consulted.
+Praat's source code and code derived from it were not consulted by anyone
+writing this implementation. One other input must be named: in 2026-04 a
+sibling project, a GPL implementation whose authors had read Praat's source,
+passed on design notes. They contained no Praat code and described
+hypotheses to test; the two-stage form of the resampler came from them (see
+"Resampler" below). The notes were later removed from this repository, and
+everything that had rested on them was derived again from the manual and
+measurements, with the searches recorded in `docs/compat-findings.md`.
+
+Most of this implementation was written with AI assistance. An assistant's
+training data may include GPL code, so "the source was not consulted"
+describes what the authors and the assistant were given, not what a model
+may have absorbed. Before 0.1.19 the GPL sibling project reviewed this code
+for parts whose origin was not documented by a recorded experiment. The
+review named places to look and gave no solutions. Those parts were derived
+again from Praat's manual and output, and reimplemented in a clean-room
+setting from that derivation alone (`scripts/cleanroom/`,
+`docs/compat-findings.md`).
 
 Every algorithm was validated in the same order:
 1. frame count and frame times;
@@ -177,7 +194,8 @@ steps when downsampling: an anti-aliasing low-pass, then sinc interpolation
 - an FFT low-pass at the source rate,
 - followed by windowed-sinc interpolation at the output positions.
 
-The idea for this form first came from notes made outside the project. In
+The idea for this form first came from the sibling project's design notes
+(see the top of this document). In
 2026-12 it was derived again from the manual and impulse measurements alone,
 and each stage was confirmed separately; see "Resampler" in
 `docs/compat-findings.md`.
