@@ -761,6 +761,26 @@ written n·(1/sr): every sound for seven of the eight analyses, 88 of 90
 for harmonicity AC with 4.5 periods. Writing the duration n/sr, or adding
 1e-9 before the floor, is worse in every row but the formant one (equal).
 
+## Markers and references, read from Praat (2026-12-16)
+
+`markers_and_references.py` prints what Praat reports for constructed
+sounds; nothing is fitted.
+
+- Harmonicity of silence and of a constant: −200 dB in every frame, both
+  methods.
+- Intensity of silence: −300 dB (compat reports it; the default keeps −inf
+  by decision).
+- Intensity reference: sines of amplitude 1e-4, 1e-2 and 0.5 give a
+  reference mean square of 4.000000e-10 (the manual's 2·10⁻⁵ Pa, squared).
+- Formant analysis resamples upward: a sound sampled at 8 or 10 kHz,
+  analysed with a 5500 or 5000 Hz ceiling, gives the same values to the
+  last digit as Praat's own Resample to twice the ceiling followed by an
+  analysis at that rate (difference 0 in all 152 frames, three cases);
+  analysing at the sound's own rate differs by 21 to 65 Hz in F1.
+- The depth of that resampling: Resample at every depth from 1 to 100,
+  then the analysis. Depth 50 reproduces To Formant exactly (0 Hz); the
+  next best, 62, is 0.011 Hz off.
+
 ## Scripts
 
 All in `scripts/compat/`. They read the dev set from the scratch directory
@@ -786,6 +806,7 @@ named in each script (`ROOT`).
 | `t1_forms.py` | first frame time: every arrangement of the formula, generated mechanically |
 | `center_index_forms.py` | where a pitch frame's window sits: generated rules scored on Praat's own choice per frame |
 | `frame_grid_forms.py` | time step, margin, first frame and tie handling of every analysis, read from Praat with no constant assumed |
+| `markers_and_references.py` | −200 and −300 dB markers, the intensity reference, upward resampling and its depth for formants |
 | `resample_axis_forms.py` | the resampled sound's axis bit for bit; the position arrangement |
 | `../cleanroom/resample_doubling/` | independent derivation of upsampling by two (see its NOTES.md) |
 | `../cleanroom/resample_lowpass/` | independent derivation of the resampler's low-pass (see its NOTES.md) |

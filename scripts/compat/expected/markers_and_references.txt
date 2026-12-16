@@ -1,0 +1,18 @@
+1. harmonicity (dB): distinct values over all frames
+   ac silence      : 1 distinct: -200   (min -200, max -200)
+   ac constant 0.3 : 1 distinct: -200   (min -200, max -200)
+   ac 200 Hz tone  : 9 distinct: 119.517, 119.518, 119.519, 119.52 ...   (min 119.517, max 119.529)
+   cc silence      : 1 distinct: -200   (min -200, max -200)
+   cc constant 0.3 : 1 distinct: -200   (min -200, max -200)
+   cc 200 Hz tone  : 11 distinct: 105.628, 105.628, 105.628, 105.628 ...   (min 105.628, max 105.629)
+2. intensity of silence (dB): [-300.]
+3. intensity reference, from sines (middle frame):
+   amplitude 0.0001: 10.969100 dB -> reference mean square 4.000000e-10
+   amplitude 0.01: 50.969100 dB -> reference mean square 4.000000e-10
+   amplitude 0.5: 84.948501 dB -> reference mean square 4.000000e-10
+4. formants of a sound sampled below twice the ceiling (noise through three resonances)
+   8000 Hz sound, ceiling 5500: frames 152 vs 152 after Resample; max |difference| 0.00e+00 Hz; against analysing at its own rate 65.3 Hz
+   10000 Hz sound, ceiling 5500: frames 152 vs 152 after Resample; max |difference| 0.00e+00 Hz; against analysing at its own rate 20.9 Hz
+   8000 Hz sound, ceiling 5000: frames 152 vs 152 after Resample; max |difference| 0.00e+00 Hz; against analysing at its own rate 44.1 Hz
+5. depth of the resampling inside To Formant (16 kHz noise, ceiling 5500): max |F1..F3 difference|
+   best depths: 50 (0.0e+00 Hz), 62 (1.1e-02 Hz), 68 (1.1e-02 Hz), 67 (1.5e-02 Hz)

@@ -37,6 +37,7 @@ RUNS = [
     ("resample_lowpass_size_offset", "cleanroom/resample_lowpass/s14_NF_offset.py", [], False),
     ("resample_lowpass_cut", "cleanroom/resample_lowpass/s13_Jrule.py", [], False),
     ("frame_grid_forms", "compat/frame_grid_forms.py", [], False),
+    ("markers_and_references", "compat/markers_and_references.py", [], False),
     ("window_lengths", "compat/window_lengths.py", ["fmt", "ac", "cc", "hnr", "int"], False),
     ("cc_lag_limit", "compat/cc_lag_limit.py", [], False),
     ("int_impulse", "compat/int_impulse.py", [], False),
