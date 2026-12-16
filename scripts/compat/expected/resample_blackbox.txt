@@ -1,0 +1,48 @@
+E1: upsampling 11 kHz -> 16 kHz, impulse response vs eq. 22
+  precision   2: max |Praat - eq. 22| = 2.20e-02
+  precision   5: max |Praat - eq. 22| = 3.10e-13
+  precision  10: max |Praat - eq. 22| = 3.11e-13
+  precision  50: max |Praat - eq. 22| = 3.12e-13
+E2: 16 kHz -> 8 kHz, odd length: the low-pass impulse response
+  n=4001 j=200: max|h - ideal half-band sinc| 3.2e-04; tail rms beyond 200 samples 2.59e-04 (ideal 2.58e-04)
+     |H(f)|: 3600 Hz 0.994  3900 Hz 0.995  3990 Hz 0.847  4000 Hz 0.273  4010 Hz 0.118  4100 Hz 0.022  4400 Hz 0.006
+  n=4001 j=2000: max|h - ideal half-band sinc| 3.0e-04; tail rms beyond 200 samples 3.64e-04 (ideal 3.56e-04)
+     |H(f)|: 3600 Hz 1.000  3900 Hz 1.001  3990 Hz 0.961  4000 Hz 0.177  4010 Hz 0.026  4100 Hz 0.003  4400 Hz 0.001
+  n=6001 j=3000: max|h - ideal half-band sinc| 2.8e-04; tail rms beyond 200 samples 2.62e-04 (ideal 2.91e-04)
+     |H(f)|: 3600 Hz 1.001  3900 Hz 1.003  3990 Hz 1.043  4000 Hz 0.133  4010 Hz 0.001  4100 Hz 0.003  4400 Hz 0.001
+  independent of Precision: max|h5-h50| 6.7e-16, max|h200-h50| 1.1e-16
+E3: noise 16 kHz -> 11 kHz, Praat vs brick-wall low-pass + eq. 22
+  n=8000: relative rms difference 4.9e-03
+  n=9001: relative rms difference 6.4e-03
+  n=12345: relative rms difference 3.8e-03
+E4: the low-pass. Ratio 2, odd n (stage 2 is the identity there):
+  n=4001: best (rel rms, N, padding, p - N/2): (np.float64(1.3490913874034853e-13), 8192, 1000, -2); next 4.3e-03
+  n=5001: best (rel rms, N, padding, p - N/2): (np.float64(3.011920918896376e-13), 8192, 1000, -2); next 1.1e-03
+  across ratios (N = next power of 2 >= n + 2000, padding 1000), best p - up*N:
+  16000 -> 11000: p = floor(up*N) -2, interior rel rms 3.9e-13 (next 8.8e-03)
+  16000 -> 11025: p = floor(up*N) -2, interior rel rms 6.2e-13 (next 2.2e-03)
+  48000 -> 10000: p = floor(up*N) -2, interior rel rms 1.8e-13 (next 1.6e-02)
+  22050 -> 16000: p = floor(up*N) -2, interior rel rms 8.8e-13 (next 3.6e-03)
+E5: weights next to the ends (11 -> 16 kHz, precision 10, n = 400)
+  out   0 x=  -0.219 taps 0..0 weights [1.]  min(P, i0+1, n-1-i0) = 0
+  out   1 x=   0.469 taps 0..1 weights [0.53125 0.46875]  min(P, i0+1, n-1-i0) = 1
+  out   2 x=   1.156 taps 0..3 weights [-0.055618  0.944687  0.121231 -0.0103  ]  min(P, i0+1, n-1-i0) = 2
+  out   3 x=   1.844 taps 0..3 weights [-0.0103    0.121231  0.944687 -0.055618]  min(P, i0+1, n-1-i0) = 2
+  out   4 x=   2.531 taps 0..5 weights [ 0.023172 -0.12485   0.563602  0.645796] ...  min(P, i0+1, n-1-i0) = 3
+  out   5 x=   3.219 taps 0..7 weights [-0.008303  0.041804 -0.133849  0.917015] ...  min(P, i0+1, n-1-i0) = 4
+  out 576 x= 395.781 taps 392..399 weights [-0.00556   0.027087 -0.078777  0.241818] ...  min(P, i0+1, n-1-i0) = 4
+  out 577 x= 396.469 taps 394..399 weights [ 0.024563 -0.133533  0.645796  0.563602] ...  min(P, i0+1, n-1-i0) = 3
+  out 578 x= 397.156 taps 396..399 weights [-0.055618  0.944687  0.121231 -0.0103  ]  min(P, i0+1, n-1-i0) = 2
+  out 579 x= 397.844 taps 396..399 weights [-0.0103    0.121231  0.944687 -0.055618]  min(P, i0+1, n-1-i0) = 2
+  out 580 x= 398.531 taps 398..399 weights [0.46875 0.53125]  min(P, i0+1, n-1-i0) = 1
+  out 581 x= 399.219 taps 399..399 weights [1.]  min(P, i0+1, n-1-i0) = 0
+E6: full model vs Praat (max |difference|)
+  16000 -> 11000, n=7001, precision 50: 2.9e-12
+  22050 -> 16000, n=12345, precision 50: 7.1e-12
+  48000 -> 10000, n=20000, precision 50: 1.2e-12
+  44100 -> 11025, n=30000, precision 50: 2.8e-12
+  11000 -> 16000, n=3000, precision 50: 2.9e-12
+  16000 -> 11000, n=5000, precision 2: 2.4e-12
+  16000 -> 11000, n=5000, precision 5: 2.2e-12
+  16000 -> 44100, n=2000, precision 50: 1.3e-12
+  8000 -> 11000, n=1000, precision 1: 1.1e+00

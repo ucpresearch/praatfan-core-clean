@@ -1,0 +1,120 @@
+"""Re-run every discovery script and compare its output with the saved one.
+
+    python scripts/compat/run_all.py [--update] [--only NAME ...] [--list]
+
+Each entry below is one search (a script and its arguments). Its printed
+output is compared, line for line, with scripts/compat/expected/NAME.txt;
+--update rewrites that file instead. The saved outputs are the record the
+findings document quotes: a search whose winner changes shows up as a diff.
+
+Entries marked "dev set" read the compat dev set (devset.py; TIMIT and
+Buckeye copies, licensed, not in the repository) and are skipped when it
+is absent. The others need only parselmouth and run anywhere. Scores
+against the dev set also need the pipe binary (rust/target/release).
+
+Outputs were saved with Praat 6.1.38 (parselmouth 0.4.7) on x86_64 Linux;
+on another platform the last printed digit of an error may differ.
+"""
+import os
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+EXPECTED = os.path.join(HERE, "expected")
+DEVSET = os.path.expanduser("~/local/scr/praatfan-compat/dev")
+
+# name, script (relative to scripts/), arguments, needs the dev set
+RUNS = [
+    ("resample_blackbox", "compat/resample_blackbox.py", [], False),
+    ("resample_pad", "compat/resample_pad.py", ["A", "B", "C"], False),
+    ("resample_axis_forms", "compat/resample_axis_forms.py", [], False),
+    ("resample_doubling_verify", "cleanroom/resample_doubling/s19_verify.py", [], False),
+    ("resample_doubling_sweeps", "cleanroom/resample_doubling/s16_sweeps.py", ["5", "48", "49", "300", "2096", "2097"], False),
+    ("resample_doubling_tolerance", "cleanroom/resample_doubling/s18_tolerance.py", [], False),
+    ("resample_lowpass_verify", "cleanroom/resample_lowpass/s15_verify.py", [], False),
+    ("resample_lowpass_size_offset", "cleanroom/resample_lowpass/s14_NF_offset.py", [], False),
+    ("resample_lowpass_cut", "cleanroom/resample_lowpass/s13_Jrule.py", [], False),
+    ("window_lengths", "compat/window_lengths.py", ["fmt", "ac", "cc", "hnr", "int"], False),
+    ("cc_lag_limit", "compat/cc_lag_limit.py", [], False),
+    ("int_impulse", "compat/int_impulse.py", [], False),
+    ("synthetic_truth", "compat/synthetic_truth.py", [], False),
+    ("t1_forms", "compat/t1_forms.py", [], True),
+    ("fmt_t1_forms", "compat/fmt_t1_forms.py", [], True),
+    ("fmt_tie_index", "compat/fmt_tie_index.py", ["timit_FADG0_SI1279.wav"], True),
+    ("fmt_frame_search", "compat/fmt_frame_search.py", [], True),
+    ("frame_times", "compat/frame_times.py", [], True),
+    ("center_index_ac_75", "compat/center_index_forms.py", ["ac", "12", "75"], True),
+    ("center_index_ac_77", "compat/center_index_forms.py", ["ac", "12", "77"], True),
+    ("center_index_ac_110", "compat/center_index_forms.py", ["ac", "12", "110"], True),
+    ("center_index_cc_75", "compat/center_index_forms.py", ["cc", "12", "75"], True),
+    ("center_index_cc_110", "compat/center_index_forms.py", ["cc", "12", "110"], True),
+    ("ac_frame_search", "compat/ac_frame_search.py", [], True),
+    ("ac_tail_lags", "compat/ac_tail_lags.py", [], True),
+    ("ac_taper_depth_search", "compat/ac_taper_depth_search.py", [], True),
+    ("cc_frame_search", "compat/cc_frame_search.py", [], True),
+    ("cc_conv_search", "compat/cc_conv_search.py", [], True),
+    ("hnr_frame_search", "compat/hnr_frame_search.py", [], True),
+    ("int_frame_search", "compat/int_frame_search.py", [], True),
+    ("viterbi_ac", "compat/viterbi_praat_cands.py", ["ac"], True),
+    ("viterbi_cc", "compat/viterbi_praat_cands.py", ["cc"], True),
+    ("score_rust_compat", "compat/score.py", ["rust_compat"], True),
+    ("score_rust_default", "compat/score.py", ["rust_base"], True),
+]
+
+
+def main():
+    args = sys.argv[1:]
+    update = "--update" in args
+    only = args[args.index("--only") + 1:] if "--only" in args else None
+    if "--list" in args:
+        for name, script, a, dev in RUNS:
+            print(f"{name:30s} {script} {' '.join(a)}{'   [dev set]' if dev else ''}")
+        return 0
+    os.makedirs(EXPECTED, exist_ok=True)
+    have_dev = os.path.isdir(DEVSET)
+    bad = 0
+    for name, script, a, dev in RUNS:
+        if only is not None and name not in only:
+            continue
+        if dev and not have_dev:
+            print(f"skipped   {name} (no dev set)")
+            continue
+        path = os.path.join(REPO, "scripts", script)
+        t0 = time.time()
+        # compat scripts name fixtures relative to the repository root; the
+        # clean-room ones are self-contained in their own directory
+        cwd = REPO if script.startswith("compat/") else os.path.dirname(path)
+        run = subprocess.run([sys.executable, path] + a, cwd=cwd,
+                             capture_output=True, text=True)
+        took = time.time() - t0
+        out = run.stdout
+        saved = os.path.join(EXPECTED, name + ".txt")
+        if run.returncode != 0:
+            bad += 1
+            print(f"FAILED    {name} ({took:.0f} s): {run.stderr.strip().splitlines()[-1:]}")
+        elif update:
+            with open(saved, "w") as f:
+                f.write(out)
+            print(f"saved     {name} ({took:.0f} s, {len(out.splitlines())} lines)")
+        elif not os.path.exists(saved):
+            bad += 1
+            print(f"no saved output for {name}")
+        else:
+            want = open(saved).read().splitlines()
+            got = out.splitlines()
+            diff = [i for i, (x, y) in enumerate(zip(want, got)) if x != y]
+            if diff or len(want) != len(got):
+                bad += 1
+                print(f"DIFFERS   {name} ({took:.0f} s): {len(diff)} lines"
+                      f"{', length ' + str(len(got)) + ' vs ' + str(len(want)) if len(want) != len(got) else ''}")
+                for i in diff[:3]:
+                    print(f"    saved: {want[i]}\n    now:   {got[i]}")
+            else:
+                print(f"same      {name} ({took:.0f} s)")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

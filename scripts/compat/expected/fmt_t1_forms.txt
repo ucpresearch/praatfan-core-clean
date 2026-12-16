@@ -1,0 +1,12 @@
+x1+((n-1)/sr-(nf-1)dt)/2                 t1 43/70  all t 43/70
+x1+0.5*((n-1)*dx-(nf-1)dt)               t1 53/70  all t 53/70
+x1+((n-1)*dx-(nf-1)dt)/2                 t1 53/70  all t 53/70
+0.5*(x1+x1+(n-1)dx-(nf-1)dt)             t1 32/70  all t 32/70
+x1-0.5dx+0.5*(n*dx-(nf-1)dt)             t1  0/70  all t  0/70
+(x1-0.5dx)+0.5*(n*dx-(nf-1)dt)           t1  0/70  all t  0/70
+x1+0.5*(n*dx-dx-(nf-1)dt)                t1 70/70  all t 70/70
+0.5*(xmax-(nf-1)dt)                      t1 43/70  all t 43/70
+0.5*(xmax2-(nf-1)dt)                     t1 42/70  all t 42/70
+(xmax2-(nf-1)dt)/2                       t1 42/70  all t 42/70
+x1+0.5*((n-1)dx)-0.5*(nf-1)dt            t1 53/70  all t 53/70
+x1-0.5dx + 0.5*(n*dx - (nf-1)*dt)        t1  0/70  all t  0/70

@@ -1,0 +1,60 @@
+pitch_ac_t
+  70/70  mid=x1-dx/2+dur/2; m-(nf*dt)/2+dt/2
+  70/70  mid=dur/2; m-(nf*dt)/2+dt/2
+  53/70  mid=x1+(N-1)dx/2; m-(nf*dt)/2+dt/2
+   0/70  (dur-(nf-1)dt)/2
+   0/70  dur/2-((nf-1)dt)/2
+   0/70  mid=x1-dx/2+dur/2; m-0.5*((nf-1)*dt)
+   0/70  mid=x1-dx/2+dur/2; m-0.5*(nf*dt-dt)
+   0/70  mid=dur/2; m-0.5*((nf-1)*dt)
+   0/70  mid=dur/2; m-0.5*(nf*dt-dt)
+   0/70  mid=x1+(N-1)dx/2; m-0.5*((nf-1)*dt)
+   0/70  mid=x1+(N-1)dx/2; m-0.5*(nf*dt-dt)
+pitch_cc_t
+  70/70  mid=x1-dx/2+dur/2; m-(nf*dt)/2+dt/2
+  70/70  mid=dur/2; m-(nf*dt)/2+dt/2
+  53/70  mid=x1+(N-1)dx/2; m-(nf*dt)/2+dt/2
+   0/70  (dur-(nf-1)dt)/2
+   0/70  dur/2-((nf-1)dt)/2
+   0/70  mid=x1-dx/2+dur/2; m-0.5*((nf-1)*dt)
+   0/70  mid=x1-dx/2+dur/2; m-0.5*(nf*dt-dt)
+   0/70  mid=dur/2; m-0.5*((nf-1)*dt)
+   0/70  mid=dur/2; m-0.5*(nf*dt-dt)
+   0/70  mid=x1+(N-1)dx/2; m-0.5*((nf-1)*dt)
+   0/70  mid=x1+(N-1)dx/2; m-0.5*(nf*dt-dt)
+hnr_ac_t
+  70/70  mid=x1-dx/2+dur/2; m-(nf*dt)/2+dt/2
+  70/70  mid=dur/2; m-(nf*dt)/2+dt/2
+  53/70  mid=x1+(N-1)dx/2; m-(nf*dt)/2+dt/2
+   5/70  (dur-(nf-1)dt)/2
+   5/70  dur/2-((nf-1)dt)/2
+   5/70  mid=x1-dx/2+dur/2; m-0.5*((nf-1)*dt)
+   5/70  mid=x1-dx/2+dur/2; m-0.5*(nf*dt-dt)
+   5/70  mid=dur/2; m-0.5*((nf-1)*dt)
+   5/70  mid=dur/2; m-0.5*(nf*dt-dt)
+   4/70  mid=x1+(N-1)dx/2; m-0.5*((nf-1)*dt)
+   4/70  mid=x1+(N-1)dx/2; m-0.5*(nf*dt-dt)
+hnr_cc_t
+  70/70  mid=x1-dx/2+dur/2; m-(nf*dt)/2+dt/2
+  70/70  mid=dur/2; m-(nf*dt)/2+dt/2
+  53/70  mid=x1+(N-1)dx/2; m-(nf*dt)/2+dt/2
+   0/70  (dur-(nf-1)dt)/2
+   0/70  dur/2-((nf-1)dt)/2
+   0/70  mid=x1-dx/2+dur/2; m-0.5*((nf-1)*dt)
+   0/70  mid=x1-dx/2+dur/2; m-0.5*(nf*dt-dt)
+   0/70  mid=dur/2; m-0.5*((nf-1)*dt)
+   0/70  mid=dur/2; m-0.5*(nf*dt-dt)
+   0/70  mid=x1+(N-1)dx/2; m-0.5*((nf-1)*dt)
+   0/70  mid=x1+(N-1)dx/2; m-0.5*(nf*dt-dt)
+int_t
+  70/70  mid=x1-dx/2+dur/2; m-(nf*dt)/2+dt/2
+  70/70  mid=dur/2; m-(nf*dt)/2+dt/2
+  60/70  mid=x1-dx/2+dur/2; m-0.5*(nf*dt-dt)
+  60/70  mid=dur/2; m-0.5*(nf*dt-dt)
+  58/70  (dur-(nf-1)dt)/2
+  58/70  dur/2-((nf-1)dt)/2
+  58/70  mid=x1-dx/2+dur/2; m-0.5*((nf-1)*dt)
+  58/70  mid=dur/2; m-0.5*((nf-1)*dt)
+  53/70  mid=x1+(N-1)dx/2; m-(nf*dt)/2+dt/2
+  43/70  mid=x1+(N-1)dx/2; m-0.5*((nf-1)*dt)
+  43/70  mid=x1+(N-1)dx/2; m-0.5*(nf*dt-dt)

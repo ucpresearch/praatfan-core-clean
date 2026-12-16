@@ -346,11 +346,21 @@ sample k gives 10·log10(w_k / Σw / 4e-10), so sweeping k reads Praat's
 weights directly. At 16 kHz with a 100 Hz floor:
 - the weights have 1025 nonzero values, symmetric, peaking at sample 8000;
 - a Kaiser-20 window at those positions is off by 0.6 %;
-- a fitted Kaiser gives β = 20.2392090, with an rms log error of 3e-8.
+- a fitted Kaiser gives β = 20.2392091, with an rms log error of 2e-8.
 
-At 8 kHz with a 200 Hz floor the fit gives the same β (20.23920897, 257
-weights). The manual names the window "Kaiser-20 … sidelobes below −190 dB";
-the measured β is the constant. Its origin is not known.
+The fit is in `int_impulse.py` and starts from nothing: the centre (every
+whole and half sample near the largest weight), the half width (continuous)
+and the shape parameter are all free, for a Kaiser and for a Gaussian
+shape, from starting values 3, 10, 20, 40 and 60. At four settings (16 kHz
+/ 100 Hz, 8 kHz / 200 Hz, 16 kHz / 75 Hz, 22.05 kHz / 133 Hz) every start
+ends at β = 20.239209 and a half width of exactly 3.2/floor·sr samples
+(512.0000, 128.0000, 682.6667, 530.5263); the best Gaussian is at 0.6, and
+a centre half a sample off at 2e-2 or worse. The manual names the window
+"Kaiser-20 … sidelobes below −190 dB"; the measured β is the constant. It
+equals 2π² + 0.5 to the eight digits the fit resolves. `docs/RECIPE.md`
+(2026-01) already listed "β = 2π² + 0.5" among its untested options without
+a source; the value in the code is the one this fit returns, not that
+entry.
 
 **Exact ties.** At 8 kHz the frame at 0.5 s centres on sample 3999; at 16
 kHz on 8000. Both positions are x.5 ties. Praat's index arithmetic,

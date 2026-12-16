@@ -1,0 +1,7 @@
+probes 1613
+med 4.56e-03 p99 1.90e+00 max 5.98e+00 {'grid': 'odd', 'toff': 'half', 'mean': 'none', 'dd': 0.0}
+med 5.26e-03 p99 1.90e+00 max 5.98e+00 {'grid': 'odd', 'toff': 'half', 'mean': 'none', 'dd': 0.5}
+med 5.93e-03 p99 1.90e+00 max 5.98e+00 {'grid': 'odd', 'toff': 'half', 'mean': 'none', 'dd': 1.0}
+med 6.52e-03 p99 1.91e+00 max 5.98e+00 {'grid': 'even', 'toff': 'half', 'mean': 'none', 'dd': 0.0}
+med 6.54e-03 p99 1.90e+00 max 5.98e+00 {'grid': 'odd', 'toff': 'half', 'mean': 'none', 'dd': 1.5}
+med 7.03e-03 p99 1.91e+00 max 5.98e+00 {'grid': 'even', 'toff': 'half', 'mean': 'none', 'dd': 0.5}

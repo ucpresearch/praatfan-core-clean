@@ -224,6 +224,10 @@ impl Spectrogram {
 
 ### Interpolation
 
+The five methods are those of the manual page "vector value interpolation"
+(nearest, linear, cubic, sinc70, sinc700: a sinc sum of depth 70 or 700
+points on each side, multiplied by a Hanning window).
+
 ```rust
 pub enum Interpolation {
     Nearest,

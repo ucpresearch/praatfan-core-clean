@@ -26,3 +26,4 @@ CLAUDE.local.md
 
 # GPL-sibling documents: never tracked (removed 2026-12-08)
 docs/TRANSFERABLE_FINDINGS.md
+scripts/cleanroom/**/*.npy

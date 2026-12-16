@@ -1,0 +1,12 @@
+sr 16000, floor 100 Hz: frame at 0.500000 s = sample position 7999.5000; 1025 nonzero weights, samples 7488..8512, largest at 8000; 3.2/floor = 512.0000 samples
+  best Kaiser: shape parameter 20.2392091, half width 512.0000 samples, centre 8000.0; rms log error 2.3e-08; reached from starts [3.0, 10.0, 20.0, 40.0, 60.0]; best other centre 2.9e-02
+  best Gaussian: shape parameter 13.2302504, half width 512.0978 samples, centre 8000.0; rms log error 5.9e-01; reached from starts [3.0, 10.0, 20.0, 40.0, 60.0]; best other centre 6.0e-01
+sr 8000, floor 200 Hz: frame at 0.500000 s = sample position 3999.5000; 257 nonzero weights, samples 3871..4127, largest at 3999; 3.2/floor = 128.0000 samples
+  best Kaiser: shape parameter 20.2392090, half width 128.0000 samples, centre 3999.0; rms log error 2.4e-08; reached from starts [3.0, 10.0, 20.0, 40.0, 60.0]; best other centre 1.2e-01
+  best Gaussian: shape parameter 13.2095063, half width 128.0367 samples, centre 3999.0; rms log error 5.8e-01; reached from starts [3.0, 10.0, 20.0, 40.0, 60.0]; best other centre 6.4e-01
+sr 16000, floor 75 Hz: frame at 0.494667 s = sample position 7914.1667; 1365 nonzero weights, samples 7232..8596, largest at 7914; 3.2/floor = 682.6667 samples
+  best Kaiser: shape parameter 20.2392091, half width 682.6667 samples, centre 7914.0; rms log error 2.3e-08; reached from starts [3.0, 10.0, 20.0, 40.0, 60.0]; best other centre 2.0e-02
+  best Gaussian: shape parameter 13.1817375, half width 682.1274 samples, centre 7914.0; rms log error 5.8e-01; reached from starts [3.0, 10.0, 20.0, 40.0, 60.0]; best other centre 5.9e-01
+sr 22050, floor 133 Hz: frame at 0.500000 s = sample position 11024.5000; 1061 nonzero weights, samples 10494..11554, largest at 11024; 3.2/floor = 530.5263 samples
+  best Kaiser: shape parameter 20.2392091, half width 530.5263 samples, centre 11024.0; rms log error 2.3e-08; reached from starts [3.0, 10.0, 20.0, 40.0, 60.0]; best other centre 2.6e-02
+  best Gaussian: shape parameter 13.1806982, half width 530.1113 samples, centre 11024.0; rms log error 5.8e-01; reached from starts [3.0, 10.0, 20.0, 40.0, 60.0]; best other centre 5.9e-01

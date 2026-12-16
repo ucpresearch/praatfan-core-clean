@@ -1,0 +1,18 @@
+fmt      all      | grid_mismatch 10 | files 70 | frames 33092 | n_mismatch 1292 | dF1 med 0.44786 p99 72.1446 max 2907.995 | dF2 med 0.83213 p99 148.8073 max 2320.786 | dF3 med 1.17275 p99 249.1427 max 2450.173
+fmt      buckeye  | grid_mismatch 10 | files 10
+fmt      timit    | frames 33092 | n_mismatch 1292 | dF1 med 0.44786 p99 72.1446 max 2907.995 | dF2 med 0.83213 p99 148.8073 max 2320.786 | dF3 med 1.17275 p99 249.1427 max 2450.173 | files 60
+hnr_ac   all      | frames 80164 | state_disagree 3278 | ref_floor_arm_finite 3229 | ref_finite_arm_floor 38 | dH mean -0.3932 med|.| 0.1786 p99|.| 6.409 max 58.106 | files 70
+hnr_ac   buckeye  | frames 59890 | state_disagree 2844 | ref_floor_arm_finite 2818 | ref_finite_arm_floor 18 | dH mean -0.4371 med|.| 0.1711 p99|.| 7.881 max 58.106 | files 10
+hnr_ac   timit    | frames 20274 | state_disagree 434 | ref_floor_arm_finite 411 | ref_finite_arm_floor 20 | dH mean -0.3341 med|.| 0.1904 p99|.| 5.091 max 17.708 | files 60
+hnr_cc   all      | frames 80817 | state_disagree 3159 | ref_floor_arm_finite 2922 | ref_finite_arm_floor 175 | dH mean -0.7306 med|.| 0.1616 p99|.| 9.663 max 57.673 | files 70
+hnr_cc   buckeye  | frames 59980 | state_disagree 2731 | ref_floor_arm_finite 2626 | ref_finite_arm_floor 43 | dH mean -0.5017 med|.| 0.1112 p99|.| 10.733 max 57.673 | files 10
+hnr_cc   timit    | frames 20837 | state_disagree 428 | ref_floor_arm_finite 296 | ref_finite_arm_floor 132 | dH mean -1.0439 med|.| 0.2527 p99|.| 8.628 max 20.346 | files 60
+int      all      | frames 100692 | finite_mismatch 0 | dI mean +0.0050 med|.| 0.0033 p99|.| 0.097 max 1.831 | files 70
+int      buckeye  | frames 74930 | finite_mismatch 0 | dI mean +0.0032 med|.| 0.0032 p99|.| 0.070 max 0.294 | files 10
+int      timit    | frames 25762 | finite_mismatch 0 | dI mean +0.0103 med|.| 0.0036 p99|.| 0.152 max 1.831 | files 60
+pitch_ac all      | frames 80724 | ref_only 59 | arm_only 1695 | both 26765 | octave 76 | dF0 med 0.01449 p99 0.4921 max 53.464 | dS mean +0.0075 med|.| 0.0077 p99|.| 0.028 max 0.448 | files 70
+pitch_ac buckeye  | frames 59970 | ref_only 53 | arm_only 1404 | both 16445 | octave 61 | dF0 med 0.01376 p99 0.4220 max 53.464 | dS mean +0.0081 med|.| 0.0081 p99|.| 0.027 max 0.448 | files 10
+pitch_ac timit    | frames 20754 | ref_only 6 | arm_only 291 | both 10320 | octave 15 | dF0 med 0.01594 p99 0.6082 max 20.032 | dS mean +0.0064 med|.| 0.0071 p99|.| 0.028 max 0.361 | files 60
+pitch_cc all      | frames 242376 | ref_only 63 | arm_only 5331 | both 82208 | octave 395 | dF0 med 0.01608 p99 0.6873 max 53.938 | dS mean +0.0072 med|.| 0.0075 p99|.| 0.028 max 0.555 | files 70
+pitch_cc buckeye  | frames 179930 | ref_only 41 | arm_only 4577 | both 50286 | octave 321 | dF0 med 0.01537 p99 0.6276 max 53.938 | dS mean +0.0079 med|.| 0.0078 p99|.| 0.026 max 0.555 | files 10
+pitch_cc timit    | frames 62446 | ref_only 22 | arm_only 754 | both 31922 | octave 74 | dF0 med 0.01735 p99 0.7343 max 45.980 | dS mean +0.0061 med|.| 0.0071 p99|.| 0.032 max 0.554 | files 60

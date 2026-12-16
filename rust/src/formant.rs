@@ -1029,7 +1029,7 @@ fn lowpass_fft_size(count: usize) -> usize {
 /// imaginary part.
 fn lowpass_block(
     samples: &[f64],
-    upfactor: f64,
+    rate_ratio: f64,
     nfft: usize,
     fft: &mut crate::smallft::DrftLookup,
     compat: bool,
@@ -1042,10 +1042,10 @@ fn lowpass_block(
     fft.spx_drft_forward(&mut buffer);
 
     let first_removed_position = if compat {
-        let scaled = (upfactor * nfft as f64).floor() as i64 - 2;
+        let scaled = (rate_ratio * nfft as f64).floor() as i64 - 2;
         scaled.max(1) as usize
     } else {
-        let first_removed_bin = (upfactor * nfft as f64 / 2.0).floor() as usize;
+        let first_removed_bin = (rate_ratio * nfft as f64 / 2.0).floor() as usize;
         if first_removed_bin == 0 {
             0
         } else {
@@ -1250,12 +1250,12 @@ fn resample_two_stage_with(
 
     // Stage 1: FFT brick-wall lowpass at source rate (cutoff at the new
     // Nyquist). Mirrors the Python implementation's `np.fft.rfft / irfft`.
-    let upfactor = new_rate / old_rate;
+    let rate_ratio = new_rate / old_rate;
     let whole_nfft = lowpass_fft_size(n);
     if whole_nfft <= max_whole_nfft {
         let mut lookup = crate::smallft::DrftLookup::new(whole_nfft);
         let filtered =
-            lowpass_block(samples, upfactor, whole_nfft, &mut lookup, compat);
+            lowpass_block(samples, rate_ratio, whole_nfft, &mut lookup, compat);
         return interpolate(&filtered, 0, n, 0, n_out, table);
     }
 
@@ -1287,7 +1287,7 @@ fn resample_two_stage_with(
         }
         if m1 > m0 {
             let block =
-                lowpass_block(&samples[a..b], upfactor, nfft, &mut lookup, compat);
+                lowpass_block(&samples[a..b], rate_ratio, nfft, &mut lookup, compat);
             out.extend(interpolate(&block, a, n, m0, m1, table));
         }
         m0 = m1;

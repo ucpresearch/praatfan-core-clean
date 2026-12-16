@@ -1,0 +1,11 @@
+probes 1541
+F1 med 9.91e-06 p90 1.36e-04 | F2 med 1.63e-05 | F3 med 2.03e-05 | {'odd': False, 'c': 'floor', 'sh': 1, 'pre': 'frame', 'win': 1.0}
+F1 med 9.91e-06 p90 1.36e-04 | F2 med 1.63e-05 | F3 med 2.03e-05 | {'odd': False, 'c': 'floor', 'sh': 1, 'pre': 'frame0', 'win': 1.0}
+F1 med 9.91e-06 p90 1.36e-04 | F2 med 1.63e-05 | F3 med 2.03e-05 | {'odd': False, 'c': 'floor', 'sh': 1, 'pre': 'whole', 'win': 1.0}
+F1 med 1.62e-03 p90 1.44e+00 | F2 med 2.94e-03 | F3 med 2.51e-03 | {'odd': False, 'c': 'round', 'sh': 1, 'pre': 'frame', 'win': 1.0}
+F1 med 1.62e-03 p90 1.44e+00 | F2 med 2.94e-03 | F3 med 2.51e-03 | {'odd': False, 'c': 'round', 'sh': 1, 'pre': 'frame0', 'win': 1.0}
+F1 med 1.62e-03 p90 1.44e+00 | F2 med 2.94e-03 | F3 med 2.51e-03 | {'odd': False, 'c': 'round', 'sh': 1, 'pre': 'whole', 'win': 1.0}
+F1 med 5.85e-03 p90 1.46e+00 | F2 med 1.96e-02 | F3 med 1.90e-02 | {'odd': False, 'c': 'round', 'sh': 0, 'pre': 'frame', 'win': 1.0}
+F1 med 5.85e-03 p90 1.46e+00 | F2 med 1.96e-02 | F3 med 1.90e-02 | {'odd': False, 'c': 'round', 'sh': 0, 'pre': 'frame0', 'win': 1.0}
+F1 med 5.85e-03 p90 1.46e+00 | F2 med 1.96e-02 | F3 med 1.90e-02 | {'odd': False, 'c': 'round', 'sh': 0, 'pre': 'whole', 'win': 1.0}
+F1 med 2.89e-02 p90 2.87e-01 | F2 med 4.76e-02 | F3 med 5.86e-02 | {'odd': False, 'c': 'floor', 'sh': 1, 'pre': 'frame', 'win': 0.5}

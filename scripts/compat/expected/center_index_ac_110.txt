@@ -1,0 +1,8 @@
+ac, floor 110 Hz (half window 218.1818 samples): 12 files; 396 frames resolved, 5473 not
+2400 candidates, 83 distinct behaviours; right on:
+  392/396   24 forms (u = t, minus half the window in samples), e.g. floor((u - x1)/dx -1) +2; round((u - x1)/dx -0.5) +1
+  391/396   12 forms (u = t, minus half the window in samples), e.g. floor(u/dx - x1/dx -1) +2; round(u/dx - x1/dx -0.5) +1
+  383/396    8 forms (u = t, minus half the window in samples), e.g. ceil(u*sr - x1*sr -1) +1; rint(u*sr - x1*sr -0.5) +1
+  382/396    8 forms (u = t, minus half the window in samples), e.g. ceil((u - x1)/dx -1) +1; rint((u - x1)/dx -0.5) +1
+  381/396    8 forms (u = t, minus half the window in samples), e.g. ceil(u/dx - x1/dx -1) +1; rint(u/dx - x1/dx -0.5) +1
+  314/396   48 forms (u = t - wd/2; u = t, minus (wd/2)/dx; u = t, minus wd*sr/2), e.g. floor(u/dx - x1/dx -1) +2; round(u/dx - x1/dx -0.5) +1

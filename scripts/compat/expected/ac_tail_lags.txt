@@ -1,0 +1,9 @@
+sr=8000 floor=250 clamp     frames=13390 voicing_mis=55 |dF| median=1.46e-02 p99=1.370 max=56.94
+sr=8000 floor=250 zero_end  frames=13390 voicing_mis=55 |dF| median=1.46e-02 p99=1.370 max=56.94
+sr=8000 floor=250 zero_half frames=13390 voicing_mis=67 |dF| median=2.45e-01 p99=3.853 max=56.06
+sr=16000 floor=150 clamp     frames=8019 voicing_mis=28 |dF| median=4.65e-05 p99=0.011 max=50.99
+sr=16000 floor=150 zero_end  frames=8019 voicing_mis=28 |dF| median=4.65e-05 p99=0.011 max=50.99
+sr=16000 floor=150 zero_half frames=8019 voicing_mis=28 |dF| median=6.19e-05 p99=0.013 max=50.99
+sr=16000 floor=200 clamp     frames=10705 voicing_mis=13 |dF| median=5.61e-04 p99=0.058 max=22.87
+sr=16000 floor=200 zero_end  frames=10705 voicing_mis=13 |dF| median=5.61e-04 p99=0.058 max=22.87
+sr=16000 floor=200 zero_half frames=10705 voicing_mis=13 |dF| median=8.93e-03 p99=0.192 max=22.87

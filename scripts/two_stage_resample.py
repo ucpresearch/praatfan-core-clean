@@ -36,13 +36,13 @@ def resample_two_stage(signal, src_rate, dst_rate, precision=50,
 
     # Stage 1: FFT brick-wall LPF at source rate (only if downsampling)
     if dst_rate < src_rate:
-        upfactor = dst_rate / src_rate  # < 1 for downsample
+        rate_ratio = dst_rate / src_rate  # < 1 for downsample
         nfft = next_pow2(n + 2 * pad)
         padded = np.zeros(nfft)
         padded[pad:pad + n] = signal
         spectrum = np.fft.rfft(padded)
-        # Brick wall: zero out everything above (upfactor * nfft / 2)
-        cutoff_bin = int(np.floor(upfactor * nfft / 2))
+        # Brick wall: zero out everything above (rate_ratio * nfft / 2)
+        cutoff_bin = int(np.floor(rate_ratio * nfft / 2))
         spectrum[cutoff_bin:] = 0.0
         filtered = np.fft.irfft(spectrum, nfft)[pad:pad + n]
     else:

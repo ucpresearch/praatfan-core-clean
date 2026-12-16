@@ -576,7 +576,7 @@ def _lowpass_fft_size(count: int) -> int:
     return size
 
 
-def _lowpass_block(samples: np.ndarray, upfactor: float, nfft: int, compat: bool = False) -> np.ndarray:
+def _lowpass_block(samples: np.ndarray, rate_ratio: float, nfft: int, compat: bool = False) -> np.ndarray:
     """Remove the frequencies above the new Nyquist from one block of samples."""
     samples = np.asarray(samples, dtype=np.float64)
     count = samples.shape[0]
@@ -590,7 +590,7 @@ def _lowpass_block(samples: np.ndarray, upfactor: float, nfft: int, compat: bool
     if compat:
         # Positions in the real layout DC, Re 1, Im 1, Re 2, Im 2, ..., Re(nfft/2):
         # position 2k - 1 is Re k, position 2k is Im k.
-        first_removed = max(1, math.floor(upfactor * nfft) - 2)
+        first_removed = max(1, math.floor(rate_ratio * nfft) - 2)
         half = first_removed // 2
         if first_removed % 2 == 0:
             # Bin `half` keeps its real part only; everything above goes.
@@ -601,7 +601,7 @@ def _lowpass_block(samples: np.ndarray, upfactor: float, nfft: int, compat: bool
             # Bins 0..half stay whole.
             spectrum[half + 1:] = 0.0
     else:
-        first_removed_bin = math.floor(upfactor * nfft / 2)
+        first_removed_bin = math.floor(rate_ratio * nfft / 2)
         spectrum[first_removed_bin:] = 0.0
 
     filtered = np.fft.irfft(spectrum, nfft)
@@ -799,10 +799,10 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
         return _interpolate(samples, 0, n, 0, n_out, ratio, n_half, x0)
 
     # Stage 1: FFT brick-wall LPF at source rate, whole-signal when it fits.
-    upfactor = new_rate / old_rate
+    rate_ratio = new_rate / old_rate
     whole_nfft = _lowpass_fft_size(n)
     if whole_nfft <= max_whole_nfft:
-        filtered = _lowpass_block(samples, upfactor, whole_nfft,
+        filtered = _lowpass_block(samples, rate_ratio, whole_nfft,
                                   compat=compat)
         return _interpolate(filtered, 0, n, 0, n_out, ratio, n_half, x0)
 
@@ -827,7 +827,7 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
             while m1 < n_out and _out_pos(m1, ratio, x0) < end:
                 m1 += 1
         if m1 > m0:
-            block = _lowpass_block(samples[a:b], upfactor, nfft,
+            block = _lowpass_block(samples[a:b], rate_ratio, nfft,
                                    compat=compat)
             out[m0:m1] = _interpolate(block, a, n, m0, m1, ratio, n_half, x0)
         m0 = m1

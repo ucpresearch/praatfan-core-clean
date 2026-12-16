@@ -1,0 +1,8 @@
+cc, floor 75 Hz (half window 213.3333 samples): 12 files; 3939 frames resolved, 8062 not
+2400 candidates, 156 distinct behaviours; right on:
+  3939/3939    6 forms (u = t - wd/2), e.g. floor((u - x1)/dx -1) +2; round((u - x1)/dx -0.5) +1
+  3923/3939    6 forms (u = t - wd/2), e.g. floor((u - x1)*sr -1) +2; round((u - x1)*sr -0.5) +1
+  3902/3939   12 forms (u = t - wd/2), e.g. floor(u*sr - x1*sr -1) +2; round(u*sr - x1*sr -0.5) +1
+  3900/3939   24 forms (u = t, minus (wd/2)/dx; u = t, minus wd*sr/2), e.g. floor(u*sr - x1*sr -1) +2; round(u*sr - x1*sr -0.5) +1
+  3884/3939   12 forms (u = t - wd/2), e.g. floor(u/dx - x1/dx -1) +2; round(u/dx - x1/dx -0.5) +1
+  3869/3939   24 forms (u = t, minus (wd/2)/dx; u = t, minus wd*sr/2), e.g. floor(u/dx - x1/dx -1) +2; round(u/dx - x1/dx -0.5) +1

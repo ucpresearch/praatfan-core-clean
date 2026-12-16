@@ -1,0 +1,46 @@
+old | boundary on high side: last triggering new, (new/old-2), (new*dx-2), new-2old | same on the low side
+8000.0 
+   + last yes 16000.007999999998 first no 16000.008  r-2: yes 1.000000e-06 no 1.000000e-06 | new*dx-2: yes 1.000000e-06 no 1.000000e-06 
+   - last yes 15999.992 first no 15999.991999999998  r-2: yes -1.000000e-06 no -1.000000e-06 | new*dx-2: yes -1.000000e-06 no -1.000000e-06
+5500.0 
+   + last yes 11000.005499999999 first no 11000.005500000001  r-2: yes 1.000000e-06 no 1.000000e-06 | new*dx-2: yes 1.000000e-06 no 1.000000e-06 
+   - last yes 10999.994500000001 first no 10999.994499999999  r-2: yes -1.000000e-06 no -1.000000e-06 | new*dx-2: yes -1.000000e-06 no -1.000000e-06
+44100.0 
+   + last yes 88200.044099999985 first no 88200.044099999999  r-2: yes 1.000000e-06 no 1.000000e-06 | new*dx-2: yes 1.000000e-06 no 1.000000e-06 
+   - last yes 88199.955900000001 first no 88199.955899999986  r-2: yes -1.000000e-06 no -1.000000e-06 | new*dx-2: yes -1.000000e-06 no -1.000000e-06
+1.0 
+   + last yes 2.0000009999999997 first no 2.0000010000000001  r-2: yes 1.000000e-06 no 1.000000e-06 | new*dx-2: yes 1.000000e-06 no 1.000000e-06 
+   - last yes 1.9999990000000001 first no 1.9999989999999999  r-2: yes -1.000000e-06 no -1.000000e-06 | new*dx-2: yes -1.000000e-06 no -1.000000e-06
+0.01 
+   + last yes 0.020000009999999999 first no 0.020000010000000002  r-2: yes 1.000000e-06 no 1.000000e-06 | new*dx-2: yes 1.000000e-06 no 1.000000e-06 
+   - last yes 0.019999990000000002 first no 0.019999989999999999  r-2: yes -1.000000e-06 no -1.000000e-06 | new*dx-2: yes -1.000000e-06 no -1.000000e-06
+1000000.0 
+   + last yes 2000001 first no 2000001.0000000002  r-2: yes 1.000000e-06 no 1.000000e-06 | new*dx-2: yes 1.000000e-06 no 1.000000e-06 
+   - last yes 1999999.0000000002 first no 1999999  r-2: yes -1.000000e-06 no -1.000000e-06 | new*dx-2: yes -1.000000e-06 no -1.000000e-06
+12345.678 
+   + last yes 24691.368345677995 first no 24691.368345677998  r-2: yes 1.000000e-06 no 1.000000e-06 | new*dx-2: yes 1.000000e-06 no 1.000000e-06 
+   - last yes 24691.343654321998 first no 24691.343654321994  r-2: yes -1.000000e-06 no -1.000000e-06 | new*dx-2: yes -1.000000e-06 no -1.000000e-06
+3.0 
+   + last yes 6.0000029999999995 first no 6.0000030000000004  r-2: yes 1.000000e-06 no 1.000000e-06 | new*dx-2: yes 1.000000e-06 no 1.000000e-06 
+   - last yes 5.9999970000000005 first no 5.9999969999999996  r-2: yes -1.000000e-06 no -1.000000e-06 | new*dx-2: yes -1.000000e-06 no -1.000000e-06
+7919.0 
+   + last yes 15838.007918999998 first no 15838.007919  r-2: yes 1.000000e-06 no 1.000000e-06 | new*dx-2: yes 1.000000e-06 no 1.000000e-06 
+   - last yes 15837.992081 first no 15837.992080999999  r-2: yes -1.000000e-06 no -1.000000e-06 | new*dx-2: yes -1.000000e-06 no -1.000000e-06
+22050.0 
+   + last yes 44100.022049999992 first no 44100.02205  r-2: yes 1.000000e-06 no 1.000000e-06 | new*dx-2: yes 1.000000e-06 no 1.000000e-06 
+   - last yes 44099.97795 first no 44099.977949999993  r-2: yes -1.000000e-06 no -1.000000e-06 | new*dx-2: yes -1.000000e-06 no -1.000000e-06
+
+Inside the tolerance, is the output identical to exact doubling (values, length, x1, dx)?
+  new=16000.000001 len 2002 (exact: 2002) max|dy| 0.000e+00  x1*new=0.500000000031 dx*new=1.000000000062500  x1=3.125e-05 dx=6.25e-05 (exact x1=3.125e-05 dx=6.25e-05)
+  new=16000.001 len 2002 (exact: 2002) max|dy| 0.000e+00  x1*new=0.500000031250 dx*new=1.000000062500000  x1=3.125e-05 dx=6.25e-05 (exact x1=3.125e-05 dx=6.25e-05)
+  new=16000.01 len 2002 (exact: 2002) max|dy| 1.536e+00  x1*new=0.500625625000 dx*new=1.000000000000000  x1=3.12890820068e-05 dx=6.24999609375e-05 (exact x1=3.125e-05 dx=6.25e-05)
+  new=15999.99 len 2002 (exact: 2002) max|dy| 1.534e+00  x1*new=0.499374375000 dx*new=1.000000000000000  x1=3.12109179443e-05 dx=6.25000390625e-05 (exact x1=3.125e-05 dx=6.25e-05)
+  new=16000.015 len 2002 (exact: 2002) max|dy| 1.537e+00  x1*new=0.500938437500 dx*new=1.000000000000000  x1=3.13086229919e-05 dx=6.24999414063e-05 (exact x1=3.125e-05 dx=6.25e-05)
+
+Other ratios within the same relative distance 1e-7: triggers at ratio r*(1+1e-7)?
+  r=1.5: False False
+  r=2.5: False False
+  r=3: False False
+  r=4: False False
+  r=8: False False
+  r=1: False 

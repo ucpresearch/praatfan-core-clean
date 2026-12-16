@@ -1,0 +1,1 @@
+cc drop-above-ceiling: frames 242376 voicing differs 0 (ours-only 0, Praat-only 0); voiced, different candidate 0

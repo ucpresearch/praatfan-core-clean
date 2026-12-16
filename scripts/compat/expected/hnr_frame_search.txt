@@ -1,0 +1,9 @@
+probes 429
+|dr| med 1.21e-05 p90 1.87e-04 mean -6.92e-05 {'win': 'gauss2', 'odd': False, 'c': 'round'}
+|dr| med 2.09e-05 p90 3.66e-04 mean -8.80e-05 {'win': 'gauss2', 'odd': False, 'c': 'half'}
+|dr| med 7.09e-05 p90 4.03e-04 mean -8.01e-05 {'win': 'gauss2', 'odd': True, 'c': 'half'}
+|dr| med 7.26e-05 p90 4.06e-04 mean -6.14e-05 {'win': 'gauss2', 'odd': True, 'c': 'round'}
+|dr| med 1.39e-03 p90 5.32e-03 mean +9.93e-04 {'win': 'hann', 'odd': True, 'c': 'half'}
+|dr| med 1.43e-03 p90 5.31e-03 mean +1.01e-03 {'win': 'hann', 'odd': True, 'c': 'round'}
+|dr| med 1.45e-03 p90 5.48e-03 mean +1.02e-03 {'win': 'hann', 'odd': False, 'c': 'round'}
+|dr| med 1.45e-03 p90 5.52e-03 mean +1.01e-03 {'win': 'hann', 'odd': False, 'c': 'half'}
