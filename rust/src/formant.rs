@@ -985,14 +985,6 @@ fn roots_to_formants(
 /// # Returns
 ///
 /// Resampled audio samples at the new sample rate.
-/// Round up to next power of 2.
-fn next_pow2(n: usize) -> usize {
-    let mut p = 1usize;
-    while p < n {
-        p *= 2;
-    }
-    p
-}
 
 /// Largest FFT the stage-1 lowpass runs over a whole signal. Longer signals
 /// are resampled in overlapping chunks instead (see [`resample_two_stage_with`]).
@@ -1009,71 +1001,123 @@ const STAGE1_CHUNK_CORE: usize = 1 << 20;
 /// Context filtered on each side of a chunk's core and then discarded.
 const STAGE1_CHUNK_OVERLAP: usize = 1 << 16;
 
-/// Brick-wall lowpass of `samples` in one FFT of length `nfft`
-/// (≥ `samples.len() + 2·pad`), with the signal placed after
-/// `pad` zeros.
+// The low-pass stage below (lowpass_fft_size, lowpass_block) was written in
+// a clean-room setting from a behavioural specification alone; the rule it
+// implements was measured against Praat's output
+// (docs/compat-findings.md, "Resampler"; scripts/cleanroom/resample_lowpass/).
+// FFT backend: vendored smallft (see `rust/src/smallft/`).
+
+/// Zeros placed in front of the samples in the transform buffer.
+const LOWPASS_LEADING_ZEROS: usize = 1000;
+/// The transform must be at least this much longer than the input.
+const LOWPASS_MINIMUM_EXTRA: usize = 2 * LOWPASS_LEADING_ZEROS;
+
+/// Smallest power of two that is >= `count + 2000`.
+fn lowpass_fft_size(count: usize) -> usize {
+    let needed = count + LOWPASS_MINIMUM_EXTRA;
+    let mut size = 1usize;
+    while size < needed {
+        size *= 2;
+    }
+    size
+}
+
+/// Remove the frequencies above the new Nyquist from one block of samples.
 ///
-/// FFT backend: vendored smallft (Xiph/Vorbis FFTPACK port at f64,
-/// see `rust/src/smallft/`). Returns spectrum in packed-real layout:
-///   [DC, Re_1, Im_1, Re_2, Im_2, ..., Re_{N/2-1}, Im_{N/2-1}, Nyquist]
-/// Brick-wall LPF: for each bin k in [cutoff_bin .. N/2-1] zero
-/// packed[2k-1] (Re) and packed[2k] (Im); also zero packed[N-1]
-/// (Nyquist). Equivalent to `spectrum[cutoff_bin:] = 0` on the
-/// rfft-half spectrum.
+/// The spectrum is held in the order `DC, Re 1, Im 1, ..., Re(nfft/2)`:
+/// position `2k - 1` is the real part of bin `k`, position `2k` its
+/// imaginary part.
 fn lowpass_block(
     samples: &[f64],
     upfactor: f64,
-    pad: usize,
     nfft: usize,
-    lookup: &mut crate::smallft::DrftLookup,
+    fft: &mut crate::smallft::DrftLookup,
     compat: bool,
 ) -> Vec<f64> {
-    let n = samples.len();
-    let mut buf: Vec<f64> = vec![0.0; nfft];
-    buf[pad..pad + n].copy_from_slice(samples);
+    let count = samples.len();
 
-    lookup.spx_drft_forward(&mut buf);
+    let mut buffer = vec![0.0f64; nfft];
+    buffer[LOWPASS_LEADING_ZEROS..LOWPASS_LEADING_ZEROS + count].copy_from_slice(samples);
 
-    if compat {
-        // The cut as Praat makes it (black-box, scripts/compat/
-        // resample_blackbox.py, E4): in this packed layout every entry from
-        // index floor(upfactor * nfft) - 2 on is zeroed. That index is an
-        // imaginary slot (Im of bin k at 2k), so the last bin below the cut
-        // keeps its real part only.
-        let first_zero = ((upfactor * nfft as f64).floor() as usize).saturating_sub(2).max(1);
-        for v in buf[first_zero.min(nfft)..].iter_mut() {
-            *v = 0.0;
-        }
-        lookup.spx_drft_backward(&mut buf);
-        let inv_n = 1.0 / (nfft as f64);
-        return (0..n).map(|i| buf[pad + i] * inv_n).collect();
-    }
+    fft.spx_drft_forward(&mut buffer);
 
-    let half = nfft / 2;
-    let cutoff_bin = (upfactor * (nfft as f64) / 2.0).floor() as usize;
-    // Zero packed bins for k in [cutoff_bin, half-1].
-    for k in cutoff_bin..half {
-        // k=0 is DC at index 0; cutoff_bin >= 1 in practice (upfactor < 1).
-        if k == 0 {
-            buf[0] = 0.0;
+    let first_removed_position = if compat {
+        let scaled = (upfactor * nfft as f64).floor() as i64 - 2;
+        scaled.max(1) as usize
+    } else {
+        let first_removed_bin = (upfactor * nfft as f64 / 2.0).floor() as usize;
+        if first_removed_bin == 0 {
+            0
         } else {
-            buf[2 * k - 1] = 0.0;
-            buf[2 * k] = 0.0;
+            2 * first_removed_bin - 1
+        }
+    };
+    if first_removed_position < nfft {
+        for entry in &mut buffer[first_removed_position..] {
+            *entry = 0.0;
         }
     }
-    // Zero Nyquist bin (k = half) at packed index nfft - 1.
-    if cutoff_bin <= half {
-        buf[nfft - 1] = 0.0;
+
+    fft.spx_drft_backward(&mut buffer);
+
+    let scale = 1.0 / nfft as f64;
+    buffer[LOWPASS_LEADING_ZEROS..LOWPASS_LEADING_ZEROS + count]
+        .iter()
+        .map(|value| value * scale)
+        .collect()
+}
+
+/// Praat takes a separate path when the new rate is twice the old one, to
+/// within 1e-6 of the ratio (black-box: boundary located by bisection,
+/// scripts/cleanroom/resample_doubling/).
+fn is_doubling(old_rate: f64, new_rate: f64) -> bool {
+    (new_rate / old_rate - 2.0).abs() < 1e-6
+}
+
+/// compat: Praat's output when upsampling by two (2 n samples).
+///
+/// Measured from Praat's output alone (scripts/cleanroom/resample_doubling/;
+/// reproduces it to 3e-15): the sound goes into the same zero buffer as the
+/// low-pass stage; the top of its spectrum is tapered linearly to zero over
+/// ceil(nfft / 20) entries of the packed layout (DC, Re 1, Im 1, ...),
+/// ending two entries before the last; the spectrum is extended with zeros
+/// to twice the length and transformed back. The interpolation depth plays
+/// no part.
+fn double_compat(samples: &[f64], nfft: usize) -> Vec<f64> {
+    let count = samples.len();
+    let mut buffer = vec![0.0f64; 2 * nfft];
+    buffer[LOWPASS_LEADING_ZEROS..LOWPASS_LEADING_ZEROS + count].copy_from_slice(samples);
+    crate::smallft::DrftLookup::new(nfft).spx_drft_forward(&mut buffer[..nfft]);
+
+    let ramp_length = nfft.div_ceil(20);
+    let ramp_start = (nfft - 2).saturating_sub(ramp_length);
+    for position in ramp_start..nfft {
+        let remaining = nfft as f64 - 2.0 - position as f64;
+        buffer[position] *= (remaining / ramp_length as f64).clamp(0.0, 1.0);
     }
 
-    lookup.spx_drft_backward(&mut buf);
+    crate::smallft::DrftLookup::new(2 * nfft).spx_drft_backward(&mut buffer);
+    // 1 / (2 nfft) for the inverse, times 2 to keep the amplitude
+    let scale = 1.0 / nfft as f64;
+    let first = 2 * LOWPASS_LEADING_ZEROS;
+    buffer[first..first + 2 * count].iter().map(|value| value * scale).collect()
+}
 
-    let inv_n = 1.0 / (nfft as f64);
-    let mut filt = vec![0.0f64; n];
-    for i in 0..n {
-        filt[i] = buf[pad + i] * inv_n;
+/// The time axes of a compat resample: the output's first sample time and
+/// period, and the input's.
+#[derive(Clone, Copy)]
+struct CompatAxis {
+    x1: f64,
+    dx: f64,
+    x1_in: f64,
+    dx_in: f64,
+}
+
+impl CompatAxis {
+    /// Position of output sample `m`, in input samples.
+    fn position(&self, m: usize) -> f64 {
+        (self.x1 + m as f64 * self.dx - self.x1_in) / self.dx_in
     }
-    filt
 }
 
 /// Two-stage resampler matching Praat's `Sound: Resample` (precision=50).
@@ -1113,7 +1157,6 @@ pub(crate) fn resample_compat(samples: &[f64], old_rate: f64, new_rate: f64, com
         old_rate,
         new_rate,
         RESAMPLE_PRECISION,
-        1000,
         STAGE1_MAX_WHOLE_NFFT,
         STAGE1_CHUNK_CORE,
         STAGE1_CHUNK_OVERLAP,
@@ -1145,7 +1188,6 @@ fn resample_two_stage_with(
     old_rate: f64,
     new_rate: f64,
     precision: usize,
-    pad: usize,
     max_whole_nfft: usize,
     core: usize,
     overlap: usize,
@@ -1158,6 +1200,9 @@ fn resample_two_stage_with(
     if n == 0 {
         return Vec::new();
     }
+    if compat && is_doubling(old_rate, new_rate) && 2 * lowpass_fft_size(n) <= max_whole_nfft {
+        return double_compat(samples, lowpass_fft_size(n));
+    }
     let n_out = if compat {
         // Praat's length
         ((n as f64) * new_rate / old_rate).round() as usize
@@ -1166,21 +1211,25 @@ fn resample_two_stage_with(
     };
     let ratio = old_rate / new_rate;
     let n_half = (precision as f64) + 0.5;
-    // compat: input position of output 0 on Praat's centred axis
-    let x0 = if compat {
+    // compat: Praat's centred output axis (first sample time, period) and
+    // the input's (first sample time, period). Output m sits at input
+    // position (x1 + m * dx - x1_in) / dx_in; this arrangement, with these
+    // forms of x1 and dx, reproduces Praat's axis bit for bit and its samples
+    // to 2e-16 (scripts/compat/resample_axis_forms.py).
+    let axis = if compat {
         let x1 = (n as f64 / old_rate - (n_out as f64 - 1.0) / new_rate) / 2.0;
-        Some(x1 * old_rate - 0.5)
+        Some(CompatAxis { x1, dx: 1.0 / new_rate, x1_in: 0.5 / old_rate, dx_in: 1.0 / old_rate })
     } else {
         None
     };
-    let out_pos = |m: usize| match x0 {
+    let out_pos = |m: usize| match axis {
         None => (m as f64 + 0.5) * ratio - 0.5,
-        Some(x0) => x0 + m as f64 * ratio,
+        Some(a) => a.position(m),
     };
     let interpolate = |src: &[f64], src_off: usize, n_in: usize, m0: usize, m1: usize,
-                       table: &ResampleTable| match x0 {
+                       table: &ResampleTable| match axis {
         None => interpolate(src, src_off, n_in, m0, m1, ratio, n_half, table),
-        Some(x0) => interpolate_eq22(src, src_off, n_in, m0, m1, ratio, precision, x0),
+        Some(a) => interpolate_eq22(src, src_off, n_in, m0, m1, precision, a),
     };
 
     // Use the process-wide kernel for the common (precision, oversample)
@@ -1202,11 +1251,11 @@ fn resample_two_stage_with(
     // Stage 1: FFT brick-wall lowpass at source rate (cutoff at the new
     // Nyquist). Mirrors the Python implementation's `np.fft.rfft / irfft`.
     let upfactor = new_rate / old_rate;
-    let whole_nfft = next_pow2(n + 2 * pad);
+    let whole_nfft = lowpass_fft_size(n);
     if whole_nfft <= max_whole_nfft {
         let mut lookup = crate::smallft::DrftLookup::new(whole_nfft);
         let filtered =
-            lowpass_block(samples, upfactor, pad, whole_nfft, &mut lookup, compat);
+            lowpass_block(samples, upfactor, whole_nfft, &mut lookup, compat);
         return interpolate(&filtered, 0, n, 0, n_out, table);
     }
 
@@ -1218,7 +1267,7 @@ fn resample_two_stage_with(
         (overlap as f64) > n_half + 1.0,
         "resample overlap must exceed the kernel half-width"
     );
-    let nfft = next_pow2(core + 2 * overlap + 2 * pad);
+    let nfft = lowpass_fft_size(core + 2 * overlap);
     let mut lookup = crate::smallft::DrftLookup::new(nfft);
     let mut out = Vec::with_capacity(n_out);
     let mut start = 0;
@@ -1238,7 +1287,7 @@ fn resample_two_stage_with(
         }
         if m1 > m0 {
             let block =
-                lowpass_block(&samples[a..b], upfactor, pad, nfft, &mut lookup, compat);
+                lowpass_block(&samples[a..b], upfactor, nfft, &mut lookup, compat);
             out.extend(interpolate(&block, a, n, m0, m1, table));
         }
         m0 = m1;
@@ -1341,21 +1390,19 @@ fn interpolate(
 /// the signal: depth 2 is a Catmull-Rom cubic, 1 linear, 0 the end sample
 /// (black-box, scripts/compat/resample_blackbox.py, E1 and E5). Same rule
 /// as the Python `_interpolate_eq22`, summed by `pitch::eq22_sum`.
-#[allow(clippy::too_many_arguments)]
 fn interpolate_eq22(
     src: &[f64],
     src_off: usize,
     n_in: usize,
     m0: usize,
     m1: usize,
-    ratio: f64,
     depth: usize,
-    x0: f64,
+    axis: CompatAxis,
 ) -> Vec<f64> {
     let off = src_off as isize;
     let at = |i: isize| src[(i - off) as usize];
     let sample_at = |m: usize| -> f64 {
-        let x = x0 + m as f64 * ratio;
+        let x = axis.position(m);
         let i0 = libm::floor(x) as isize;
         let phl = x - i0 as f64;
         let d_eff = (depth as isize).min(i0 + 1).min(n_in as isize - 1 - i0);
@@ -1733,7 +1780,7 @@ mod stage1_chunk_tests {
     }
 
     fn rs(x: &[f64], max_whole: usize, core: usize, overlap: usize) -> Vec<f64> {
-        resample_two_stage_with(x, 16_000.0, 11_000.0, 50, 1000, max_whole, core, overlap, false)
+        resample_two_stage_with(x, 16_000.0, 11_000.0, 50, max_whole, core, overlap, false)
     }
 
     /// Forced chunking (small blocks, ragged last block) gives the same
@@ -1762,8 +1809,8 @@ mod stage1_chunk_tests {
         for n in [8191usize, 8192, 8193, 20_000, 33_333] {
             let x = signal(n, 16_000.0);
             for (old, new) in [(16_000.0, 11_000.0), (44_100.0, 16_000.0), (48_000.0, 11_025.0)] {
-                let a = resample_two_stage_with(&x, old, new, 50, 1000, usize::MAX, 0, 0, false);
-                let b = resample_two_stage_with(&x, old, new, 50, 1000, 1, 4096, 256, false);
+                let a = resample_two_stage_with(&x, old, new, 50, usize::MAX, 0, 0, false);
+                let b = resample_two_stage_with(&x, old, new, 50, 1, 4096, 256, false);
                 assert_eq!(a.len(), b.len(), "n {n} {old}->{new}");
             }
         }

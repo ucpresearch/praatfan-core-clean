@@ -789,7 +789,10 @@ pub(crate) fn eq22_sum<F: Fn(isize) -> f64>(at: F, i0: isize, phl: f64, depth: i
         // every other tap's sinc is zero
         return at(i0);
     }
-    let s0 = libm::sin(pi * phl) / pi;
+    // sin(pi phl) = sin(pi (1 - phl)); taking the smaller argument keeps the
+    // sine accurate when x is just below a sample (phl next to 1), where
+    // sin(pi * phl) would be the rounding error of pi itself.
+    let s0 = libm::sin(pi * phl.min(1.0 - phl)) / pi;
     let mut sum = 0.0;
     // Left of x: tap i0 - k, x - i = phl + k.
     let den = phl + depth as f64;
@@ -1529,10 +1532,16 @@ pub fn sound_to_pitch_internal_compat(
         // Extract frame samples centered at time t
         let center_sample = if compat {
             // Same sample as round(t * sr), in the arithmetic that reproduces
-            // Praat at exact half-sample positions; CC takes the lower one
+            // Praat at exact half-sample positions
             let dx = 1.0 / sample_rate;
             match method {
-                PitchMethod::Cc => libm::ceil((t - 0.5 * dx) / dx) as isize,
+                // CC: the window is placed by its start time, t minus half
+                // its duration (scripts/compat/center_index_forms.py)
+                PitchMethod::Cc => {
+                    libm::floor((t - window_duration / 2.0 - 0.5 * dx) / dx) as isize
+                        + 1
+                        + half_window_samples as isize
+                }
                 PitchMethod::Ac => libm::floor((t - 0.5 * dx) / dx + 1.0) as isize,
             }
         } else {

@@ -259,3 +259,34 @@ def test_user_config_supplies_keys_the_local_one_lacks(tmp_path, monkeypatch):
     (work / "praatfan.toml").write_text('compat = "default"\n')
     assert _read_config_file("compat") == "default"
     assert _read_config_file("backend") == "praatfan"
+
+
+@pytest.mark.parametrize("backend", OPEN)
+def test_compat_formant_when_the_ceiling_is_the_sample_rate(backend):
+    """A ceiling equal to the sample rate resamples by exactly two, where
+    Praat does not interpolate: it widens the spectrum
+    (scripts/cleanroom/resample_doubling/). Interpolating there gave formant
+    errors of tens of Hz against Praat."""
+    parselmouth = pytest.importorskip("parselmouth")
+    from parselmouth.praat import call
+    set_backend(backend)
+    sr = float(parselmouth.Sound(F16).sampling_frequency)
+    f = call(parselmouth.Sound(F16), "To Formant (burg)", 0, 5, sr, 0.025, 50)
+    want = [call(f, "Get value at time", 1, call(f, "Get time from frame number", i),
+                 "Hertz", "Linear") for i in range(1, call(f, "Get number of frames") + 1)]
+    got = Sound(F16).to_formant_burg(0.0, 5, sr, 0.025, 50.0, compat="praat").formant_values(1)
+    assert len(got) == len(want)
+    assert _median_diff(got, want) < 1e-3
+
+
+def test_compat_resampler_matches_praat():
+    """Sample for sample, at a ratio that interpolates and at exactly two."""
+    parselmouth = pytest.importorskip("parselmouth")
+    from parselmouth.praat import call
+    from praatfan.formant import _resample
+    x = np.random.default_rng(5).standard_normal(30001) * 0.1
+    for old, new in ((16000.0, 11000.0), (8000.0, 11000.0), (8000.0, 16000.0)):
+        want = call(parselmouth.Sound(x, old), "Resample", new, 50).values[0]
+        got = _resample(x, old, new, compat=True)
+        assert len(got) == len(want)
+        assert np.max(np.abs(got - want)) < 1e-13, (old, new)

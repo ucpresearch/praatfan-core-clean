@@ -1,0 +1,21 @@
+PART A: ratio p/q for 1<=q<=8, q<p<=8q (all upsampling fractions), several old rates, n in (37,64,1000), prec in (2,50)
+ ratios tested: 154  ratios with any trigger: {'2': (np.int64(60), 60)}
+PART A2: random non-special ratios in (1,8): 300 random (old,new) pairs, triggers: 0
+PART A3: n dependence at exact doubling, n=2..300 all trigger? True  prec in 2,3,10,50,200,1000: [np.True_, np.True_, np.True_, np.True_, np.True_, np.True_]
+PART B: ulp neighbourhood.  2000 random old (float), new = 2*old shifted by u ulps
+ triggers by ulp offset: {-3: np.int64(2000), -2: np.int64(2000), -1: np.int64(2000), 0: np.int64(2000), 1: np.int64(2000), 2: np.int64(2000), 3: np.int64(2000)} of 2000 each
+  fabs(new*dx-2) < 1e-6              agrees 14000 / 14000
+  round(new*dx*1e6)==2e6 (loose)     agrees 14000 / 14000
+  dx/(1/new) == 2                    agrees 2445 / 14000
+  1/new == dx/2                      agrees 2445 / 14000
+  new*dx == 2                        agrees 2206 / 14000
+  1/(new*dx) == 0.5                  agrees 2206 / 14000
+  new == 2*old                       agrees 2000 / 14000
+  new/old == 2                       agrees 2000 / 14000
+  new/(1/dx) == 2                    agrees 2000 / 14000
+  new == 2*(1/dx)                    agrees 2000 / 14000
+  old/new == 0.5                     agrees 2000 / 14000
+  (1/dx)/new == 0.5                  agrees 2000 / 14000
+PART C: wider neighbourhood: new = 2*old*(1+eps): {1e-15: np.int64(200), 1e-13: np.int64(200), 1e-11: np.int64(200), 1e-09: np.int64(200), 1e-07: np.int64(200), 1e-05: np.int64(0), -1e-15: np.int64(200), -1e-13: np.int64(200), -1e-09: np.int64(200), -1e-05: np.int64(0)} of 200
+
+[exited with code 0]

@@ -83,10 +83,18 @@ Boersma (1993, eqs. 21–22) gives two ways to refine a peak between lags: a
 parabola, which we used, and a windowed sinc. Arm S evaluates r at fractional
 lags with eq. 22 and maximises it with Brent's method (Press et al.).
 - **Effect:** F0 median 0.0145 → 0.0052 Hz.
-- **Depth:** a standalone frame comparison (`ac_frame_search.py`, and the depth
-  sweep in `ac_taper_depth_search.py`) tried depths 3, 5, 10, 20, 70 and 200.
-  70 was best by an order of magnitude. Shallower depths under-fit, and 200
-  reached past the window.
+- **Depth:** 70. The value was not found by the sweep: it had been the
+  default of our sinc helper since 2026-01, and it is documented. Praat's
+  manual page "vector value interpolation" describes "sinc70" as sinc
+  interpolation with a depth of 70 samples on each side under a Hanning
+  window, with the depth reduced near the edges, and "vector peak
+  interpolation" says the sinc70 maximum is found with Brent's method. The
+  manual describes these for queries on sampled signals; that pitch analysis
+  refines its peaks this way is the black-box finding. A standalone frame
+  comparison (`ac_frame_search.py`, and the depth sweep in
+  `ac_taper_depth_search.py`) tried depths 3, 5, 10, 20, 70 and 200: 70 was
+  best by an order of magnitude. Shallower depths under-fit, and 200 reached
+  past the window.
 - **Taper:** eq. 22's denominators are φ_l + N on the left and φ_r + N on the
   right, not a symmetric N or N + ½.
 - **Negative lags:** taps at negative lags are mirrored, since the AC is even.
@@ -257,6 +265,26 @@ instead of Praat's max |x|. Arm `compat_robust` in `arms.py`, full dev set:
 
 F0 and HNR where both sides voice are unchanged. Nearly all the extra frames
 are in Buckeye, whose loud transients are what the percentile is for.
+
+### Where the window sits (2026-12-16)
+
+`center_index_forms.py` reads Praat's placement of every frame from its
+output (the analysis is run with each of the two possible samples, and a
+frame counts when exactly one reproduces Praat's strength to 1e-6), then
+scores 2400 generated rules. AC: the rule in use, a centre sample
+`floor((t − x1)/dx) + 1` with half the window's samples on each side, wins
+at floors 75, 77 and 110 Hz (306/306, 318/323, 392/396). CC is different:
+the window is placed by its start time, first sample
+`floor((t − wd/2 − x1)/dx) + 1` with wd the window duration in seconds,
+3939 of 3939 frames at 75 Hz and 3907 of 3908 at 110 Hz (the centre-sample
+rules reach at most 3900). With it, on the dev set: voicing disagreements
+72 → 8 of 242,376 frames, F0 p99 0.23 → 0.016 Hz, strength p99 0.008 →
+below 5e-4.
+
+Still open: at floors where CC's strengths are not yet exact (77, 80, 90,
+100, 125 Hz on six files: strength median 1e-4, against 1e-7 at 60, 75 and
+110) another length or edge rule differs; the placement search cannot
+resolve frames there. Harmonicity CC did not move with this change.
 
 ## Harmonicity
 
@@ -487,12 +515,28 @@ even index on keeps the real part of the last bin. The search therefore
 tried every FFT size N, zero padding a and first zeroed packed index p:
 - At ratio 2 (odd n, where stage 2 is the identity) one combination is
   exact to 1e-13 and the next best is 1e-3 off: N = the next power of two
-  ≥ n + 2000, the signal after 1000 zeros, and p = N/2 − 2. The 2000 and
-  1000 are measured here, not taken from anywhere.
-  `scripts/compat/resample_pad.py` checks the 1000 on its own (2026-12-16):
-  with the rest of the rule fixed, 50 noise sounds at five rate pairs all
-  match Praat to 3e-12 with 1000 zeros, and at most 7 of 50 do with any
-  other padding tried (999 and 1001 are 3e-3 off).
+  ≥ n + 2000, the signal after 1000 zeros, and p = N/2 − 2.
+- **Where the 2000 and the 1000 came from.** They were not found by that
+  search. Both had been in the default resampler since 2026-04-26, with no
+  recorded experiment, and the 2026-12-08 search tried only paddings of 0,
+  500, 1000 and centred, at two FFT sizes. On 2026-12-16 they were searched
+  for from nothing, twice:
+  - `scripts/compat/resample_pad.py`: every FFT size from n to 12288,
+    powers of two or not, every number of leading zeros, cut index within 4
+    (n = 51, 151, 301: only N = 4096 with 1000 zeros is exact, 1e-16
+    against 6e-8 for the best other); then powers of two up to 16 n with
+    every padding at 31 lengths, the steps in N located by bisection
+    (n = 2095 → 2097, 6191 → 6193, 14383 → 14385, i.e. N ≥ n + 2000); then
+    eight rate pairs with the interpolation stage applied. 1000 is the only
+    padding exact in every case (1e-13; best other 1e-7).
+  - `scripts/cleanroom/resample_lowpass/`: an independent run in an empty
+    directory, given only the manual's text and Praat's output, with no
+    access to this repository. It started from impulse responses with no
+    filter family assumed and arrived at the same rule, exact to 6e-15 on
+    eight rate pairs for n from 10 to 300000. Its `NOTES.md` is the log.
+  The padding is determined only up to an equivalence when the cut index is
+  even (1000 + k·N/2 give the same filter at ratio 2), and not at all when
+  it is odd; 1000 is the one value that holds at every length and ratio.
 - Across ratios (16 → 11 and 11.025 kHz, 48 → 10, 22.05 → 16) the rule is
   p = floor(up·N) − 2, with up = new rate / old rate; the interior then
   matches to 2e-13 to 9e-13 relative rms.
@@ -534,6 +578,43 @@ not used by any analysis.
   `src/praatfan/formant.py`). For downsampling, stage 2 alone hardly
   matters (eq. 22 instead of Hann moves the output by 6e-6); the cut and
   the ends were the gap.
+
+### Exact positions, and the doubling case (2026-12-16)
+
+- **The output axis** (`resample_axis_forms.py`): Praat reports the
+  resampled sound's period and first sample time as doubles, so their
+  arithmetic can be scored by exact equality. Over 186 sounds, 2460
+  generated arrangements: one reproduces the first sample time on all 186,
+  `(n/old/2 − (n_out − 1)/new/2)` (the next, 163); the period is `1/new`.
+  Both were already what compat used.
+- **Positions**: an output's position in input samples is
+  `(x1 + k·dx − x1_in)/dx_in`. Of nine arrangements this one (and the same
+  with 1 added and subtracted) gives Praat's samples to 2e-16 on sounds of
+  up to 300,000 samples; the others, including the `x0 + k·ratio` compat
+  used until now, 8e-12 to 1e-11.
+- **A precision loss in the Rust eq. 22 sum**: `sin(π·φ)` was evaluated at
+  φ next to 1 when an output fell just below an input sample, which left
+  only the rounding error of π. Errors up to 1.5e-6 in the resampled
+  sound, in Rust only. The sine now takes `min(φ, 1 − φ)`; Rust and Python
+  agree to 1e-16, and the dev-set formant score of the Rust engine became
+  the Python one (F1 p99 0.0013 → 0.0011 Hz).
+- **Upsampling by two is a different method** (`../cleanroom/resample_doubling/`,
+  an independent run in an empty directory, from Praat's output only). When
+  |new/old − 2| < 1e-6 Praat does not interpolate and ignores the depth:
+  the sound goes into the low-pass stage's zero buffer (same size rule,
+  same 1000 leading zeros); the top of the spectrum is tapered linearly to
+  zero over ceil(N/20) entries of the packed layout, ending two entries
+  before the last; the spectrum is zero-extended to 2N and transformed
+  back; the output is 2n samples from index 2000. The model reproduces
+  Praat to 3e-15 for n = 1..100,000 at five rates and five depths; each
+  constant was swept over its whole range (N: every even size; the offset:
+  every value; the ramp length: every integer 1..N). Compat interpolated
+  here before and was 0.15 away from Praat on unit noise. Note that
+  against a known band-limited signal it is Praat's doubling output that is
+  off (its values sit a quarter of an input sample from where its time
+  axis puts them); the default mode keeps interpolating. Sounds whose
+  doubled transform would pass 2^25 points take the general path.
+
 
 ## MP3 start and end (2026-12-10)
 
@@ -660,5 +741,10 @@ named in each script (`ROOT`).
 | `frame_times.py` | bit-exact frame times for pitch, HNR and intensity |
 | `synthetic_truth.py` | sinc vs parabola against a known F0 |
 | `mp3_window.py` | where Praat's MP3 decode starts and ends |
-| `resample_pad.py` | the number of zeros before the signal in the resampler's low-pass |
+| `resample_pad.py` | the resampler's low-pass searched from nothing: FFT size, leading zeros, cut index |
+| `t1_forms.py` | first frame time: every arrangement of the formula, generated mechanically |
+| `center_index_forms.py` | where a pitch frame's window sits: generated rules scored on Praat's own choice per frame |
+| `resample_axis_forms.py` | the resampled sound's axis bit for bit; the position arrangement |
+| `../cleanroom/resample_doubling/` | independent derivation of upsampling by two (see its NOTES.md) |
+| `../cleanroom/resample_lowpass/` | independent derivation of the resampler's low-pass (see its NOTES.md) |
 | `window_lengths.py` | compat against Praat at settings whose windows are not whole samples |

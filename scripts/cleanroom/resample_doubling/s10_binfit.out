@@ -1,0 +1,4 @@
+N 4096 n 2096 cols [0, np.int64(47), np.int64(1405), np.int64(1687), np.int64(1693), 2095] rank 8193 of (25152, 8196) max resid 1.711e-14
+held-out column 982 max err 1.149e-14
+
+[exited with code 0]

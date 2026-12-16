@@ -1,0 +1,14 @@
+(a) NF sweep   (slow, ~25 GB RAM; run with argument 'b' to skip)
+(b) offset sweep
+  16000->8000 n=200 NF=4096 K=1023: best err=1.76e-14 tied(<1e-11)=[('cos', 1000), ('cos', 3048), ('sin', 2024)] best non-tied=5.13e-06; no-edge-term err=3.61e-03
+  16000->8000 n=2500 NF=8192 K=2047: best err=7.47e-13 tied(<1e-11)=[('cos', 1000), ('cos', 5096), ('sin', 3048)] best non-tied=1.02e-05; no-edge-term err=4.25e-03
+  16000->11000 n=200 NF=4096 K=1407: best err=2.21e-14 tied(<1e-11)=[('cos', 1000), ('cos', 3048), ('sin', 2024)] best non-tied=6.85e-06; no-edge-term err=3.64e-03
+  16000->11000 n=2500 NF=8192 K=2815: best err=1.17e-12 tied(<1e-11)=[('cos', 1000), ('cos', 5096), ('sin', 3048)] best non-tied=8.56e-06; no-edge-term err=4.66e-04
+  22050->16000 n=200 NF=4096 K=1485: best err=3.66e-14 tied(<1e-11)=[('cos', 1000), ('cos', 3048), ('sin', 2024)] best non-tied=8.32e-07; no-edge-term err=1.10e-03
+  22050->16000 n=2500 NF=8192 K=2971: best err=1.22e-12 tied(<1e-11)=[('cos', 1000), ('cos', 5096), ('sin', 3048)] best non-tied=1.60e-05; no-edge-term err=4.68e-03
+  44100->10000 n=200 NF=4096 K=463: best err=1.01e-14 tied(<1e-11)=[('cos', 1000), ('cos', 3048), ('sin', 2024)] best non-tied=9.98e-06; no-edge-term err=9.96e-04
+  44100->10000 n=2500 NF=8192 J=1855 odd: no edge function; err=1.20e-13 for EVERY offset (exact tie)
+  48000->11000 n=200 NF=4096 K=468: best err=8.01e-15 tied(<1e-11)=[('cos', 488), ('cos', 1000), ('cos', 1512), ('cos', 2024), ('cos', 2536), ('cos', 3048)]... best non-tied=2.12e-05; no-edge-term err=1.92e-03
+  48000->11000 n=2500 NF=8192 J=1875 odd: no edge function; err=2.40e-13 for EVERY offset (exact tie)
+  8000->5000 n=200 NF=4096 K=1279: best err=3.79e-14 tied(<1e-11)=[('cos', 1000), ('cos', 3048), ('sin', 2024)] best non-tied=3.54e-06; no-edge-term err=1.62e-03
+  8000->5000 n=2500 NF=8192 K=2559: best err=1.15e-12 tied(<1e-11)=[('cos', 1000), ('cos', 5096), ('sin', 3048)] best non-tied=5.62e-06; no-edge-term err=7.02e-03

@@ -551,13 +551,6 @@ def _roots_to_formants(
     return formants
 
 
-def _next_pow2(n: int) -> int:
-    p = 1
-    while p < n:
-        p *= 2
-    return p
-
-
 # Largest FFT the stage-1 lowpass runs over a whole signal; longer signals are
 # resampled in overlapping chunks. Same constants as rust/src/formant.rs, where
 # the choice of 2^25 is explained (only inputs that overflow wasm32 change).
@@ -566,36 +559,93 @@ _STAGE1_CHUNK_CORE = 1 << 20
 _STAGE1_CHUNK_OVERLAP = 1 << 16
 
 
-def _lowpass_block(samples: np.ndarray, upfactor: float, pad: int,
-                   nfft: int, compat: bool = False) -> np.ndarray:
-    """Brick-wall lowpass in one FFT of length ``nfft``, signal after
-    ``pad`` zeros.
+# The low-pass stage below (_lowpass_fft_size, _lowpass_block) was written in
+# a clean-room setting from a behavioural specification alone; the rule it
+# implements was measured against Praat's output
+# (docs/compat-findings.md, "Resampler"; scripts/cleanroom/resample_lowpass/).
+_LOWPASS_LEADING_ZEROS = 1000
+_LOWPASS_MINIMUM_EXTRA = 2 * _LOWPASS_LEADING_ZEROS
 
-    compat (compat="praat"): the cut as Praat makes it (black-box,
-    scripts/compat/resample_blackbox.py, E4): in the packed real-FFT layout
-    (Re 0, Re 1, Im 1, Re 2, Im 2, ...) every entry from index
-    floor(upfactor * nfft) - 2 on is zeroed. When that index is even it is
-    an imaginary slot, so the last bin below the cut keeps its real part
-    only; when odd, whole bins are zeroed (black-box 2026-12-09: Praat to
-    1.5e-12 at 22050 and 24000 Hz -> 11 kHz, where it is odd; zeroing the
-    imaginary part there too was 2e-4..6e-4 off)."""
-    n = len(samples)
+
+def _lowpass_fft_size(count: int) -> int:
+    """Smallest power of two that is >= count + 2000."""
+    needed = count + _LOWPASS_MINIMUM_EXTRA
+    size = 1
+    while size < needed:
+        size *= 2
+    return size
+
+
+def _lowpass_block(samples: np.ndarray, upfactor: float, nfft: int, compat: bool = False) -> np.ndarray:
+    """Remove the frequencies above the new Nyquist from one block of samples."""
+    samples = np.asarray(samples, dtype=np.float64)
+    count = samples.shape[0]
+
     padded = np.zeros(nfft, dtype=np.float64)
-    padded[pad:pad + n] = samples
+    padded[_LOWPASS_LEADING_ZEROS:_LOWPASS_LEADING_ZEROS + count] = samples
+
     spectrum = np.fft.rfft(padded)
+    bin_count = spectrum.shape[0]  # nfft // 2 + 1
+
     if compat:
-        # packed index: 0 = Re 0, 2k - 1 = Re k, 2k = Im k
-        first_zero = max(1, int(math.floor(upfactor * nfft)) - 2)
-        if first_zero % 2 == 0:
-            half_bin = first_zero // 2  # Re kept, Im zeroed
-            spectrum[half_bin] = spectrum[half_bin].real
-            spectrum[half_bin + 1:] = 0.0
+        # Positions in the real layout DC, Re 1, Im 1, Re 2, Im 2, ..., Re(nfft/2):
+        # position 2k - 1 is Re k, position 2k is Im k.
+        first_removed = max(1, math.floor(upfactor * nfft) - 2)
+        half = first_removed // 2
+        if first_removed % 2 == 0:
+            # Bin `half` keeps its real part only; everything above goes.
+            if half < bin_count:
+                spectrum[half] = complex(spectrum[half].real, 0.0)
+            spectrum[half + 1:] = 0.0
         else:
-            spectrum[(first_zero + 1) // 2:] = 0.0
-        return np.fft.irfft(spectrum, nfft)[pad:pad + n]
-    cutoff_bin = int(math.floor(upfactor * nfft / 2))
-    spectrum[cutoff_bin:] = 0.0
-    return np.fft.irfft(spectrum, nfft)[pad:pad + n]
+            # Bins 0..half stay whole.
+            spectrum[half + 1:] = 0.0
+    else:
+        first_removed_bin = math.floor(upfactor * nfft / 2)
+        spectrum[first_removed_bin:] = 0.0
+
+    filtered = np.fft.irfft(spectrum, nfft)
+    return np.array(filtered[_LOWPASS_LEADING_ZEROS:_LOWPASS_LEADING_ZEROS + count], dtype=np.float64)
+
+
+def _is_doubling(old_rate: float, new_rate: float) -> bool:
+    """Praat takes a separate path when the new rate is twice the old one,
+    to within 1e-6 of the ratio (black-box: boundary located by bisection,
+    scripts/cleanroom/resample_doubling/)."""
+    return abs(new_rate / old_rate - 2.0) < 1e-6
+
+
+def _double_compat(samples: np.ndarray) -> np.ndarray:
+    """compat: Praat's output when upsampling by two (2 n samples).
+
+    Measured from Praat's output alone (scripts/cleanroom/resample_doubling/;
+    reproduces it to 3e-15): the sound goes into the same zero buffer as the
+    low-pass stage; the top of its spectrum is tapered linearly to zero over
+    ceil(nfft / 20) entries of the packed layout (DC, Re 1, Im 1, ...), ending
+    two entries before the last; the spectrum is extended with zeros to
+    twice the length and transformed back. The interpolation depth plays no
+    part.
+    """
+    samples = np.asarray(samples, dtype=np.float64)
+    count = samples.shape[0]
+    nfft = _lowpass_fft_size(count)
+    padded = np.zeros(nfft, dtype=np.float64)
+    padded[_LOWPASS_LEADING_ZEROS:_LOWPASS_LEADING_ZEROS + count] = samples
+    spectrum = np.fft.rfft(padded)
+    ramp_length = math.ceil(nfft / 20)
+    gain = np.clip((nfft - 2 - np.arange(nfft)) / ramp_length, 0.0, 1.0)
+    half = nfft // 2
+    real_gain = np.empty(half + 1, dtype=np.float64)
+    imag_gain = np.zeros(half + 1, dtype=np.float64)
+    real_gain[0] = gain[0]
+    real_gain[1:half] = gain[1:nfft - 1:2]
+    imag_gain[1:half] = gain[2:nfft - 1:2]
+    real_gain[half] = gain[nfft - 1]
+    wide = np.zeros(nfft + 1, dtype=np.complex128)
+    wide[:half + 1] = real_gain * spectrum.real + 1j * (imag_gain * spectrum.imag)
+    doubled = np.fft.irfft(wide, 2 * nfft) * 2.0
+    first = 2 * _LOWPASS_LEADING_ZEROS
+    return np.array(doubled[first:first + 2 * count], dtype=np.float64)
 
 
 def _out_pos(m: int, ratio: float, x0: Optional[float]) -> float:
@@ -604,6 +654,12 @@ def _out_pos(m: int, ratio: float, x0: Optional[float]) -> float:
     position x0 (compat: Praat's centred axis)."""
     if x0 is None:
         return (m + 0.5) * ratio - 0.5
+    if isinstance(x0, tuple):
+        # compat: (x1, dx) of the output and (x1, dx) of the input; this
+        # arrangement reproduces Praat's samples to 2e-16
+        # (scripts/compat/resample_axis_forms.py)
+        x1, dx, x1_in, dx_in = x0
+        return (x1 + m * dx - x1_in) / dx_in
     return x0 + m * ratio
 
 
@@ -679,7 +735,7 @@ def _interpolate_eq22(src: np.ndarray, src_off: int, n_in: int, m0: int, m1: int
 
 
 def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
-              precision: int = 50, pad: int = 1000,
+              precision: int = 50,
               max_whole_nfft: int = _STAGE1_MAX_WHOLE_NFFT,
               core: int = _STAGE1_CHUNK_CORE,
               overlap: int = _STAGE1_CHUNK_OVERLAP,
@@ -721,6 +777,11 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
         return samples.copy()
 
     n = len(samples)
+    # (not for sounds whose doubled transform would pass the size limit:
+    # those take the general path)
+    if (compat and _is_doubling(old_rate, new_rate)
+            and 2 * _lowpass_fft_size(n) <= max_whole_nfft):
+        return _double_compat(samples)
     if compat:
         n_out = int(rhalf(n * new_rate / old_rate))
     else:
@@ -731,7 +792,7 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
     x0 = None
     if compat:
         x1 = (n / old_rate - (n_out - 1) / new_rate) / 2.0
-        x0 = x1 * old_rate - 0.5
+        x0 = (x1, 1.0 / new_rate, 0.5 / old_rate, 1.0 / old_rate)
 
     # Upsampling: no stage 1.
     if new_rate > old_rate:
@@ -739,9 +800,9 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
 
     # Stage 1: FFT brick-wall LPF at source rate, whole-signal when it fits.
     upfactor = new_rate / old_rate
-    whole_nfft = _next_pow2(n + 2 * pad)
+    whole_nfft = _lowpass_fft_size(n)
     if whole_nfft <= max_whole_nfft:
-        filtered = _lowpass_block(samples, upfactor, pad, whole_nfft,
+        filtered = _lowpass_block(samples, upfactor, whole_nfft,
                                   compat=compat)
         return _interpolate(filtered, 0, n, 0, n_out, ratio, n_half, x0)
 
@@ -751,7 +812,7 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
     # ``resample_two_stage_with`` in rust/src/formant.rs.
     if not overlap > n_half + 1.0:
         raise ValueError("resample overlap must exceed the kernel half-width")
-    nfft = _next_pow2(core + 2 * overlap + 2 * pad)
+    nfft = _lowpass_fft_size(core + 2 * overlap)
     out = np.empty(n_out, dtype=np.float64)
     start = 0
     m0 = 0
@@ -766,7 +827,7 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
             while m1 < n_out and _out_pos(m1, ratio, x0) < end:
                 m1 += 1
         if m1 > m0:
-            block = _lowpass_block(samples[a:b], upfactor, pad, nfft,
+            block = _lowpass_block(samples[a:b], upfactor, nfft,
                                    compat=compat)
             out[m0:m1] = _interpolate(block, a, n, m0, m1, ratio, n_half, x0)
         m0 = m1

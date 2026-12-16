@@ -1,0 +1,59 @@
+max |model - Praat| over old rates [8000.0, 5500.0, 44100.0, 12345.678, 1.0] ; rows n, columns Precision [1, 2, 10, 50, 200] ; last col: grid ok (len,x1,dx)
+      1  2.22e-16  2.78e-17  5.55e-17  1.11e-16  2.22e-16   True
+      2  4.44e-16  2.22e-16  8.88e-16  2.22e-16  4.44e-16   True
+      3  2.22e-16  2.22e-16  4.44e-16  4.44e-16  4.44e-16   True
+      5  2.22e-16  4.44e-16  4.44e-16  4.44e-16  4.44e-16   True
+      6  2.22e-16  2.22e-16  4.44e-16  4.44e-16  4.44e-16   True
+      7  4.44e-16  4.44e-16  8.88e-16  4.44e-16  4.44e-16   True
+     16  4.44e-16  4.44e-16  4.44e-16  4.44e-16  4.44e-16   True
+     47  4.44e-16  8.88e-16  8.88e-16  4.44e-16  8.88e-16   True
+     48  4.44e-16  4.44e-16  8.88e-16  8.88e-16  4.44e-16   True
+     49  4.44e-16  8.88e-16  8.88e-16  4.44e-16  4.44e-16   True
+    100  8.88e-16  4.44e-16  4.44e-16  8.88e-16  8.88e-16   True
+    101  4.44e-16  8.88e-16  8.88e-16  4.44e-16  4.44e-16   True
+    999  8.88e-16  1.33e-15  8.88e-16  8.88e-16  8.88e-16   True
+   1000  8.88e-16  1.11e-15  8.88e-16  1.33e-15  8.88e-16   True
+   2096  1.33e-15  1.33e-15  1.55e-15  1.33e-15  1.78e-15   True
+   2097  1.11e-15  1.33e-15  8.88e-16  9.99e-16  1.33e-15   True
+   4095  1.78e-15  1.55e-15  1.78e-15  1.78e-15  1.33e-15   True
+   6192  1.78e-15  1.78e-15  2.22e-15  1.78e-15  1.78e-15   True
+   6193  1.78e-15  1.78e-15  1.44e-15  1.33e-15  1.78e-15   True
+  14384  2.22e-15  2.22e-15  2.00e-15  2.00e-15  2.22e-15   True
+  14385  1.44e-15  1.78e-15  1.33e-15  1.78e-15  1.55e-15   True
+  50001  2.22e-15  2.22e-15  2.22e-15  2.22e-15  2.44e-15   True
+ 100000  2.33e-15  2.66e-15  2.44e-15  2.66e-15  2.66e-15   True
+overall worst: 2.665e-15
+
+extra cases
+  old=8000 new=16000.004 n=3001 prec=50 {} (noise x1000): max err 1.36e-12 | len 6002/6002  x1 err 0.0e+00 dx equal True | trigger pred True
+  old=8000 new=15999.995 n=3000 prec=3 {} (noise x1000): max err 1.19e-12 | len 6000/6000  x1 err 0.0e+00 dx equal True | trigger pred True
+  old=22050 new=44100.0 n=12345 prec=50 {'start_time': 0.37} (noise x1000): max err 1.82e-12 | len 24690/24690  x1 err 0.0e+00 dx equal True | trigger pred True
+  old=16000 new=32000.0 n=777 prec=50 {'start_time': -1.5} (noise x1000): max err 9.09e-13 | len 1554/1554  x1 err 0.0e+00 dx equal True | trigger pred True
+  old=0.001 new=0.002 n=400 prec=50 {} (noise x1000): max err 9.09e-13 | len 800/800  x1 err 0.0e+00 dx equal True | trigger pred True
+  old=3e+06 new=6000000.0 n=4000 prec=50 {} (noise x1000): max err 1.36e-12 | len 8000/8000  x1 err 0.0e+00 dx equal True | trigger pred True
+
+stereo (2 channels): each channel processed independently?
+  max err 8.881784197001252e-16
+
+general case grid, for comparison (old=8000): new, n -> nout, n*new/old, x1*new, centre shift (out centre - in centre)/dx_in
+    11000    20 ->    28     27.500  x1*new=0.250000  dx*new=1.000000000  centre shift 0.000e+00
+    11000    21 ->    29     28.875  x1*new=0.437500  dx*new=1.000000000  centre shift -1.735e-15
+    11000  1000 ->  1375   1375.000  x1*new=0.500000  dx*new=1.000000000  centre shift -5.551e-14
+    12000    20 ->    30     30.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
+    12000    21 ->    32     31.500  x1*new=0.250000  dx*new=1.000000000  centre shift 0.000e+00
+    12000  1000 ->  1500   1500.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
+    15999    20 ->    40     39.998  x1*new=0.498750  dx*new=1.000000000  centre shift 0.000e+00
+    15999    21 ->    42     41.997  x1*new=0.498688  dx*new=1.000000000  centre shift 0.000e+00
+    15999  1000 ->  2000   1999.875  x1*new=0.437500  dx*new=1.000000000  centre shift 0.000e+00
+    16001    20 ->    40     40.002  x1*new=0.501250  dx*new=1.000000000  centre shift 0.000e+00
+    16001    21 ->    42     42.003  x1*new=0.501313  dx*new=1.000000000  centre shift 0.000e+00
+    16001  1000 ->  2000   2000.125  x1*new=0.562500  dx*new=1.000000000  centre shift 0.000e+00
+    24000    20 ->    60     60.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
+    24000    21 ->    63     63.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
+    24000  1000 ->  3000   3000.000  x1*new=0.500000  dx*new=1.000000000  centre shift -5.551e-14
+    32000    20 ->    80     80.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
+    32000    21 ->    84     84.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
+    32000  1000 ->  4000   4000.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
+    16000    20 ->    40     40.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
+    16000    21 ->    42     42.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
+    16000  1000 ->  2000   2000.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00

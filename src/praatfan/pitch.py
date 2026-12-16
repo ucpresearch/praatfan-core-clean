@@ -802,6 +802,12 @@ def _viterbi_path(frames: List[PitchFrame], time_step: float,
             cands[0], cands[best_idx] = cands[best_idx], cands[0]
 
 
+# Experiments only (scripts/compat/center_index_forms.py): when set, a
+# function (frame time, sample rate, index) -> index that replaces the
+# frame's centre index.
+_center_index_hook = None
+
+
 def sound_to_pitch(
     sound: "Sound",
     time_step: float = 0.0,
@@ -1010,14 +1016,19 @@ def sound_to_pitch(
             # Praat at exact half-sample positions (about 10% of frames on
             # the dev set; 2026-12-09, scripts/compat/frame_times.py)
             dx = 1.0 / sample_rate
-            # CC takes the lower sample at a tie (dev set: voicing
-            # mismatches 84 -> 79; the upper one, as for AC: 95)
             if method == "cc":
-                center_sample = int(np.ceil((t - 0.5 * dx) / dx))
+                # CC: the window is placed by its start time, t minus half
+                # its duration (not rounded to samples); 3939 of 3939
+                # frames read from Praat, the next arrangement 3923
+                # (scripts/compat/center_index_forms.py)
+                first = int(np.floor((t - window_duration / 2.0 - 0.5 * dx) / dx)) + 1
+                center_sample = first + half_window_samples
             else:
                 center_sample = int(np.floor((t - 0.5 * dx) / dx + 1.0))
         else:
             center_sample = rhalf(t * sample_rate)
+        if _center_index_hook is not None:
+            center_sample = _center_index_hook(t, sample_rate, center_sample)
         start_sample = center_sample - half_window_samples
         end_sample = start_sample + window_samples
 
