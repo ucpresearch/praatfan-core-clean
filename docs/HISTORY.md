@@ -31,7 +31,8 @@ training data may include GPL code, so "the source was not consulted"
 describes what the authors and the assistant were given, not what a model
 may have absorbed. Before 0.1.19 the GPL sibling project reviewed this code
 for parts whose origin was not documented by a recorded experiment. The
-review named places to look and gave no solutions. Those parts were derived
+review said which parts could be tainted by prior knowledge, not how to fix
+them. Those parts were derived
 again from Praat's manual and output, and reimplemented in a clean-room
 setting from that derivation alone (`scripts/cleanroom/`,
 `docs/compat-findings.md`).

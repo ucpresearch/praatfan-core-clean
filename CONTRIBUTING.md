@@ -75,8 +75,8 @@ The safeguards are therefore procedural:
   empty directory by a session that is given only the manual text and Praat
   as an oracle, and the code is rewritten from that derivation. The scripts
   and notes of each such run are kept under `scripts/cleanroom/`.
-- A review may come from people who have read the source. It may say where
-  to look; it may not say what the answer is.
+- A review may come from people who have read the source. It may say which
+  parts could be tainted by prior knowledge; it cannot say how to fix them.
 
 ## Design notes from people who have read the source
 
