@@ -12,6 +12,8 @@ The \code{"wasm"} engine ships inside the package, but the
 \code{"open"} binary is installed separately by \code{pf_setup()} (or
 named by \code{PRAATFAN_PIPE}). After an upgrade of either, the two
 open engines can be different versions and give different numbers.
-The GPL engines have their own version numbers and are not checked.
+The GPL engines are released separately under the same version numbers:
+they are compared with each other, and a difference from the package's
+version is reported once, as it can be expected between releases.
 }
 \keyword{internal}

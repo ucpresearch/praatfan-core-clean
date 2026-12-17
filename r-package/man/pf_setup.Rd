@@ -34,8 +34,13 @@ package.}
 engine's public HTTPS URL with an SSH fallback.}
 
 \item{ref}{Version to install: a release tag for the \code{"binary"}
-route, a branch or tag for the \code{"git"} route.  Default \code{NULL} —
-the latest release, and the repository's default branch.}
+route and for \code{"gpl_wasm"}, a branch or tag for the \code{"git"}
+route.  Default \code{NULL}: the tag of this package's own version
+(\code{v<packageVersion("praatfan")>}), so the same package always
+installs the same engine.  If the engine's repository has no such
+release (the GPL engine is released separately), the latest release is
+installed instead, with a message.  \code{"latest"} asks for the latest
+release (for \code{"git"}: the default branch) outright.}
 
 \item{method}{Which install route to take: \code{"auto"} (default), or one
 of \code{"binary"}, \code{"git"}, \code{"source"} to force a single route.}

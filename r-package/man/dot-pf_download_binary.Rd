@@ -7,7 +7,8 @@
 .pf_download_binary(eng, ref = NULL)
 }
 \arguments{
-\item{ref}{Release tag to pull from; \code{NULL} uses the latest release.}
+\item{ref}{Release tag to pull from; \code{NULL} uses the latest release
+(\code{pf_setup()} passes the package's version tag by default).}
 }
 \description{
 The binary is checked against the release's \code{SHA256SUMS} when the

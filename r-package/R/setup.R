@@ -144,8 +144,13 @@ NULL
 #' @param repo    Git URL for the \code{"git"} route.  Defaults to the
 #'   engine's public HTTPS URL with an SSH fallback.
 #' @param ref     Version to install: a release tag for the \code{"binary"}
-#'   route, a branch or tag for the \code{"git"} route.  Default \code{NULL} —
-#'   the latest release, and the repository's default branch.
+#'   route and for \code{"gpl_wasm"}, a branch or tag for the \code{"git"}
+#'   route.  Default \code{NULL}: the tag of this package's own version
+#'   (\code{v<packageVersion("praatfan")>}), so the same package always
+#'   installs the same engine.  If the engine's repository has no such
+#'   release (the GPL engine is released separately), the latest release is
+#'   installed instead, with a message.  \code{"latest"} asks for the latest
+#'   release (for \code{"git"}: the default branch) outright.
 #' @param method  Which install route to take: \code{"auto"} (default), or one
 #'   of \code{"binary"}, \code{"git"}, \code{"source"} to force a single route.
 #' @param force   Re-install even if already present.
@@ -175,13 +180,19 @@ pf_setup <- function(engine = NULL, source = NULL, repo = NULL, ref = NULL,
   # the auto engine may be "wasm" exactly because nothing is installed yet:
   # with no explicit request, install the open binary
   eng <- .pf_engine_of(engine %||% .pf_engine_requested() %||% "open")
+  # ref: NULL = this package's version tag, falling back to the latest
+  # release; "latest" = the latest release; anything else is used as given.
+  # Below, a NULL ref means "latest".
+  fallback <- is.null(ref)
+  ref <- if (is.null(ref)) .pf_default_ref() else if (identical(ref, "latest")) NULL else ref
   if (eng$name == "wasm") {
     message("The WASM engine ships with the package; nothing to install. ",
             "pf_setup(engine = \"open\") installs the faster native binary.")
     return(invisible(TRUE))
   }
   if (eng$name == "gpl_wasm") {
-    return(.pf_install_gpl_wasm(eng, ref = ref, zip = source, force = force))
+    return(.pf_install_gpl_wasm(eng, ref = ref, zip = source, force = force,
+                                fallback = fallback))
   }
 
   # Already there?  A shared install looks only at the package directory,
@@ -212,8 +223,10 @@ pf_setup <- function(engine = NULL, source = NULL, repo = NULL, ref = NULL,
     for (route in routes) {
       err <- tryCatch({
         switch(route,
-               binary = .pf_download_binary(eng, ref),
-               git    = .pf_clone_and_build(eng, repo, ref),
+               binary = .pf_with_ref_fallback(
+                 eng, ref, fallback, function(r) .pf_download_binary(eng, r)),
+               git    = .pf_with_ref_fallback(
+                 eng, ref, fallback, function(r) .pf_clone_and_build(eng, repo, r)),
                source = {
                  found <- .pf_find_source(eng)
                  if (is.null(found)) {
@@ -521,7 +534,8 @@ pf_uninstall <- function(sources = TRUE) {
 #' The binary is checked against the release's \code{SHA256SUMS} when the
 #' release has one (see \code{.pf_verify_sha256}).
 #'
-#' @param ref  Release tag to pull from; \code{NULL} uses the latest release.
+#' @param ref  Release tag to pull from; \code{NULL} uses the latest release
+#'   (\code{pf_setup()} passes the package's version tag by default).
 #' @keywords internal
 .pf_download_binary <- function(eng, ref = NULL) {
   plat <- .pf_platform(eng)
@@ -563,7 +577,8 @@ pf_uninstall <- function(sources = TRUE) {
 #' V8 before replacing any previous install.  \code{zip} installs a local
 #' file instead (offline; not checked).
 #' @keywords internal
-.pf_install_gpl_wasm <- function(eng, ref = NULL, zip = NULL, force = FALSE) {
+.pf_install_gpl_wasm <- function(eng, ref = NULL, zip = NULL, force = FALSE,
+                                 fallback = FALSE) {
   why <- .pf_wasm_unavailable("open")
   if (!is.null(why) && grepl("V8", why)) stop("praatfan: ", why, call. = FALSE)
   shared <- identical(.pf_state$where, "package")
@@ -584,6 +599,11 @@ pf_uninstall <- function(sources = TRUE) {
     message("Downloading ", eng$asset, " from ", eng$repo,
             if (is.null(ref)) "" else paste0(" (", ref, ")"), "...")
     zip <- .pf_release_asset(eng, ref, eng$asset, tmp)
+    if (is.null(zip) && fallback && !is.null(ref)) {
+      .pf_note_ref_fallback(eng, ref)
+      ref <- NULL
+      zip <- .pf_release_asset(eng, ref, eng$asset, tmp)
+    }
     if (is.null(zip)) {
       stop("could not download ", eng$asset, " from ", eng$repo,
            if (is.null(ref)) " (latest release)" else paste0(" (", ref, ")"),
@@ -628,6 +648,40 @@ pf_uninstall <- function(sources = TRUE) {
 }
 
 
+#' The release tag of this package's own version, e.g. "v0.2.0".
+#' @keywords internal
+.pf_default_ref <- function() {
+  paste0("v", as.character(utils::packageVersion("praatfan")))
+}
+
+#' Where one asset of a release is downloaded from; `ref = NULL` is the
+#' latest release.
+#' @keywords internal
+.pf_release_url <- function(repo, ref, name) {
+  if (is.null(ref)) {
+    paste0("https://github.com/", repo, "/releases/latest/download/", name)
+  } else {
+    paste0("https://github.com/", repo, "/releases/download/", ref, "/", name)
+  }
+}
+
+.pf_note_ref_fallback <- function(eng, ref) {
+  message("  ", eng$repo, " has no release ", ref,
+          " for this platform; installing its latest release instead. ",
+          "Pass ref = to choose a version.")
+}
+
+#' Run an install route at `ref`; when that was the package's default tag
+#' and it fails, run it again for the latest release, saying so.
+#' @keywords internal
+.pf_with_ref_fallback <- function(eng, ref, fallback, route) {
+  if (!fallback || is.null(ref)) return(route(ref))
+  tryCatch(route(ref), error = function(e) {
+    .pf_note_ref_fallback(eng, ref)
+    route(NULL)
+  })
+}
+
 #' Download one asset of a release into `dir`; its path, or NULL.
 #'
 #' Tries a direct download first.  A private repository serves 404 to an
@@ -636,11 +690,7 @@ pf_uninstall <- function(sources = TRUE) {
 #' @keywords internal
 .pf_release_asset <- function(eng, ref, name, dir) {
   dest <- file.path(dir, name)
-  url <- if (is.null(ref)) {
-    paste0("https://github.com/", eng$repo, "/releases/latest/download/", name)
-  } else {
-    paste0("https://github.com/", eng$repo, "/releases/download/", ref, "/", name)
-  }
+  url <- .pf_release_url(eng$repo, ref, name)
   got <- tryCatch({
     suppressWarnings(
       utils::download.file(url, dest, mode = "wb", quiet = TRUE))

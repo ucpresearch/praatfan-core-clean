@@ -23,17 +23,21 @@ test_that("an open engine of another version warns once per session", {
   expect_silent(praatfan:::.pf_check_engine_version(eng, pkg))
   expect_warning(praatfan:::.pf_check_engine_version(eng, "0.0.1"), "version 0.0.1")
   expect_silent(praatfan:::.pf_check_engine_version(eng, "0.0.1"))
-  expect_silent(praatfan:::.pf_check_engine_version(praatfan:::.pf_engines$gpl, "0.0.1"))
 })
 
 test_that("gpl and gpl_wasm of different versions warn once", {
   rm(list = ls(praatfan:::.pf_version_warned), envir = praatfan:::.pf_version_warned)
   rm(list = ls(praatfan:::.pf_gpl_seen), envir = praatfan:::.pf_gpl_seen)
   g <- praatfan:::.pf_engines
-  expect_silent(praatfan:::.pf_check_engine_version(g$gpl, "0.1.16"))
-  expect_silent(praatfan:::.pf_check_engine_version(g$gpl_wasm, "0.1.16"))
-  expect_warning(praatfan:::.pf_check_engine_version(g$gpl_wasm, "0.1.15"), "gpl_wasm")
-  expect_silent(praatfan:::.pf_check_engine_version(g$gpl_wasm, "0.1.15"))
+  pkg <- as.character(utils::packageVersion("praatfan"))
+  expect_silent(praatfan:::.pf_check_engine_version(g$gpl, pkg))
+  expect_silent(praatfan:::.pf_check_engine_version(g$gpl_wasm, pkg))
+  # the pair differs, and gpl_wasm differs from the package: two warnings, once
+  w <- testthat::capture_warnings(praatfan:::.pf_check_engine_version(g$gpl_wasm, "0.0.2"))
+  expect_true(any(grepl("\"gpl_wasm\" is 0.0.2", w)))
+  expect_true(any(grepl("released separately", w)))
+  w <- testthat::capture_warnings(praatfan:::.pf_check_engine_version(g$gpl_wasm, "0.0.2"))
+  expect_false(any(grepl("released separately", w)))
 })
 
 test_that("a pinned binary that does not exist is an error, not a fallback", {

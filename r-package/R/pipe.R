@@ -259,12 +259,26 @@ pf_compat <- function(compat = NULL) {
 #' \code{"open"} binary is installed separately by \code{pf_setup()} (or
 #' named by \code{PRAATFAN_PIPE}). After an upgrade of either, the two
 #' open engines can be different versions and give different numbers.
-#' The GPL engines have their own version numbers and are not checked.
+#' The GPL engines are released separately under the same version numbers:
+#' they are compared with each other, and a difference from the package's
+#' version is reported once, as it can be expected between releases.
 #' @keywords internal
 .pf_check_engine_version <- function(eng, version) {
   if (is.null(version)) return(invisible())
   if (eng$name %in% c("gpl", "gpl_wasm")) {
-    return(.pf_check_gpl_pair(eng$name, as.character(version)))
+    .pf_check_gpl_pair(eng$name, as.character(version))
+    pkg <- as.character(utils::packageVersion("praatfan"))
+    key <- paste(eng$name, version)
+    if (!identical(as.character(version), pkg) &&
+        !isTRUE(.pf_version_warned[[key]])) {
+      assign(key, TRUE, envir = .pf_version_warned)
+      warning("praatfan: the \"", eng$name, "\" engine is version ", version,
+              " but the R package is ", pkg, ". The GPL engine is released ",
+              "separately, so this is expected if it has no ", pkg,
+              " release yet; otherwise run pf_setup(engine = \"", eng$name,
+              "\", force = TRUE).", call. = FALSE)
+    }
+    return(invisible())
   }
   if (!eng$name %in% c("open", "wasm")) return(invisible())
   pkg <- as.character(utils::packageVersion("praatfan"))

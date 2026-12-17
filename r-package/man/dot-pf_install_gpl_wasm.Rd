@@ -4,7 +4,13 @@
 \alias{.pf_install_gpl_wasm}
 \title{Install the GPL engine's WASM build.}
 \usage{
-.pf_install_gpl_wasm(eng, ref = NULL, zip = NULL, force = FALSE)
+.pf_install_gpl_wasm(
+  eng,
+  ref = NULL,
+  zip = NULL,
+  force = FALSE,
+  fallback = FALSE
+)
 }
 \description{
 Downloads \code{praatfan-gpl-wasm-v8.zip} from the GPL engine's release
