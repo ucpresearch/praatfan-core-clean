@@ -5,7 +5,7 @@
     "Uriel Cohen Priva <uriel_cohen_priva@brown.edu>"
   ],
   "description": "Clean-room reimplementation of Praat's acoustic analysis algorithms",
-  "version": "0.1.16",
+  "version": "0.2.0",
   "license": "MIT",
   "files": [
     "praatfan_bg.wasm",

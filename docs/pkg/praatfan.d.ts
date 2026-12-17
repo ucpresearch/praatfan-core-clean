@@ -266,8 +266,9 @@ export class Sound {
      * * `max_formant_hz` - Maximum formant frequency (5000 for a male speaker, 5500 for a female speaker)
      * * `window_length` - Window length in seconds (typically 0.025)
      * * `pre_emphasis_from` - Pre-emphasis frequency in Hz (typically 50)
+     * * `compat` - Optional: `"praat"` or `"default"`
      */
-    to_formant_burg(time_step: number, max_num_formants: number, max_formant_hz: number, window_length: number, pre_emphasis_from: number): Formant;
+    to_formant_burg(time_step: number, max_num_formants: number, max_formant_hz: number, window_length: number, pre_emphasis_from: number, compat?: string | null): Formant;
     /**
      * Compute harmonicity (HNR) using autocorrelation method.
      *
@@ -277,12 +278,15 @@ export class Sound {
      * * `min_pitch` - Minimum pitch in Hz
      * * `silence_threshold` - Silence threshold (0-1)
      * * `periods_per_window` - Number of periods per window (typically 4.5)
+     * * `compat` - Optional: `"praat"` or `"default"`
      */
-    to_harmonicity_ac(time_step: number, min_pitch: number, silence_threshold: number, periods_per_window: number): Harmonicity;
+    to_harmonicity_ac(time_step: number, min_pitch: number, silence_threshold: number, periods_per_window: number, compat?: string | null): Harmonicity;
     /**
      * Compute harmonicity (HNR) using cross-correlation method.
+     *
+     * Arguments as for `to_harmonicity_ac`.
      */
-    to_harmonicity_cc(time_step: number, min_pitch: number, silence_threshold: number, periods_per_window: number): Harmonicity;
+    to_harmonicity_cc(time_step: number, min_pitch: number, silence_threshold: number, periods_per_window: number, compat?: string | null): Harmonicity;
     /**
      * Compute intensity contour.
      *
@@ -290,8 +294,9 @@ export class Sound {
      *
      * * `min_pitch` - Minimum pitch in Hz (determines window size)
      * * `time_step` - Time step in seconds (0 = auto)
+     * * `compat` - Optional: `"praat"` or `"default"`
      */
-    to_intensity(min_pitch: number, time_step: number): Intensity;
+    to_intensity(min_pitch: number, time_step: number, compat?: string | null): Intensity;
     /**
      * Compute pitch (F0) contour using autocorrelation method.
      *
@@ -300,12 +305,15 @@ export class Sound {
      * * `time_step` - Time step in seconds (0 = auto)
      * * `pitch_floor` - Minimum pitch in Hz (e.g., 75)
      * * `pitch_ceiling` - Maximum pitch in Hz (e.g., 600)
+     * * `compat` - Optional: `"praat"` or `"default"`
      */
-    to_pitch_ac(time_step: number, pitch_floor: number, pitch_ceiling: number): Pitch;
+    to_pitch_ac(time_step: number, pitch_floor: number, pitch_ceiling: number, compat?: string | null): Pitch;
     /**
      * Compute pitch (F0) contour using cross-correlation method.
+     *
+     * Arguments as for `to_pitch_ac`.
      */
-    to_pitch_cc(time_step: number, pitch_floor: number, pitch_ceiling: number): Pitch;
+    to_pitch_cc(time_step: number, pitch_floor: number, pitch_ceiling: number, compat?: string | null): Pitch;
     /**
      * Compute spectrogram (time-frequency representation).
      *
@@ -518,12 +526,12 @@ export interface InitOutput {
     readonly sound_resample: (a: number, b: number) => number;
     readonly sound_sample_rate: (a: number) => number;
     readonly sound_samples: (a: number) => [number, number];
-    readonly sound_to_formant_burg: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
-    readonly sound_to_harmonicity_ac: (a: number, b: number, c: number, d: number, e: number) => number;
-    readonly sound_to_harmonicity_cc: (a: number, b: number, c: number, d: number, e: number) => number;
-    readonly sound_to_intensity: (a: number, b: number, c: number) => number;
-    readonly sound_to_pitch_ac: (a: number, b: number, c: number, d: number) => number;
-    readonly sound_to_pitch_cc: (a: number, b: number, c: number, d: number) => number;
+    readonly sound_to_formant_burg: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly sound_to_harmonicity_ac: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly sound_to_harmonicity_cc: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly sound_to_intensity: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly sound_to_pitch_ac: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly sound_to_pitch_cc: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly sound_to_spectrogram: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly sound_to_spectrum: (a: number, b: number) => number;
     readonly spectrogram_freq_max: (a: number) => number;
