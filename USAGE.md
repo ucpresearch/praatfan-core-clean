@@ -348,7 +348,7 @@ const pitch = sound.to_pitch_ac(
 const pitch = sound.to_pitch_cc(0.0, 75.0, 600.0);
 ```
 
-**Praat compatibility (0.1.18+).** `to_pitch_ac`, `to_pitch_cc`,
+**Praat compatibility (0.2.0+).** `to_pitch_ac`, `to_pitch_cc`,
 `to_formant_burg`, `to_intensity`, `to_harmonicity_ac` and
 `to_harmonicity_cc` take an optional last argument `compat`. Leave it out
 (or pass `"default"`) for this engine's own values, which do not change.

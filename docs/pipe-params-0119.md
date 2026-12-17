@@ -1,11 +1,11 @@
-# Pipe spec: Praat settings added in 0.1.18 (planned as 0.1.19)
+# Pipe spec: Praat settings added in 0.2.0 (planned as 0.1.19)
 
 Status: implemented in `praatfan-open-pipe` (MIT) on 2026-12-08; agreed
 with `praatfan-gpl-pipe` (GPL) the same day. Both engines implement this text
 independently. It describes requests and responses only; no implementation
 is shared.
 
-Every key below is optional. Omitting it gives exactly the output of 0.1.18
+Every key below is optional. Omitting it gives exactly the output of 0.1.17
 on both engines. Unknown keys stay errors, so an engine without them (0.1.18-rc1 or older)
 refuses a request that sets one ("unknown field"), and a wrong JSON type
 (e.g. `"subtract_mean": "yes"`, `"max_candidates": 2.5`) is an error naming

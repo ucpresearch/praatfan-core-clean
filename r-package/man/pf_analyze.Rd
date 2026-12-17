@@ -41,7 +41,7 @@ comparisons.}
 delay and padding, so the samples line up with the original audio;
 \code{FALSE} keeps every decoded sample (an ffmpeg/LAME MP3 then starts
 1105 samples late and is 1152 samples longer); \code{"praat"} (open
-engines, 0.1.18 or later) cuts the sound where Praat starts and ends
+engines, 0.2.0 or later) cuts the sound where Praat starts and ends
 it.  \code{NULL} (default) uses the engine's default: trim on the open
 engines (\code{"open"}, \code{"wasm"}), keep on the GPL engines.  Pass
 \code{TRUE} or \code{FALSE} to get the same samples on every engine.

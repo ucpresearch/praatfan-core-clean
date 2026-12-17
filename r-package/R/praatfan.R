@@ -62,7 +62,7 @@
 #'   delay and padding, so the samples line up with the original audio;
 #'   \code{FALSE} keeps every decoded sample (an ffmpeg/LAME MP3 then starts
 #'   1105 samples late and is 1152 samples longer); \code{"praat"} (open
-#'   engines, 0.1.18 or later) cuts the sound where Praat starts and ends
+#'   engines, 0.2.0 or later) cuts the sound where Praat starts and ends
 #'   it.  \code{NULL} (default) uses the engine's default: trim on the open
 #'   engines (\code{"open"}, \code{"wasm"}), keep on the GPL engines.  Pass
 #'   \code{TRUE} or \code{FALSE} to get the same samples on every engine.
@@ -183,7 +183,7 @@ pf_analyze <- function(wav, analyses, channel = NULL, engine = NULL,
 #'   the floor instead of a 3-period Hanning window); frames then start
 #'   later and there are fewer of them.  For \code{"cc"} the open engines
 #'   ignore it (in Praat it moves F0 by under 0.05 Hz).  \code{NULL}
-#'   (default) = off.  Needs engine version 0.1.18 or later.
+#'   (default) = off.  Needs engine version 0.2.0 or later.
 #' @param channel       Channel of a multi-channel file: \code{"left"},
 #'   \code{"right"}, or a number counting from 0 (see
 #'   \code{\link{pf_analyze}}).
@@ -269,7 +269,7 @@ pf_pitch <- function(wav, method = c("ac", "cc"), time_step = 0,
 #' @param max_num_formants Maximum formants per frame (default 5).  Like
 #'   Praat, any multiple of 0.5: the LPC order is twice it (5.5 = 11
 #'   poles), and a frame reports at most \code{floor(max_num_formants)}
-#'   formants.  Half values need engine version 0.1.18 or later.
+#'   formants.  Half values need engine version 0.2.0 or later.
 #' @param max_formant_hz   Formant ceiling in Hz (default 5500; use ~5000
 #'   for a typical male speaker).
 #' @param window_length    Analysis window parameter in seconds (default
@@ -332,7 +332,7 @@ pf_formants <- function(wav, time_step = 0, max_num_formants = 5,
 #' @param subtract_mean Praat's "Subtract mean": remove each frame's mean
 #'   pressure (a DC offset) before measuring.  \code{NULL} (default) = the
 #'   engine default, which is \code{TRUE}; \code{FALSE} needs engine
-#'   version 0.1.18 or later.
+#'   version 0.2.0 or later.
 #' @return A data.frame with one row per frame: \code{file}, \code{time},
 #'   \code{intensity} (dB).  \code{NA} marks frames of digital silence
 #'   (all-zero samples), whose intensity is minus infinity.  With

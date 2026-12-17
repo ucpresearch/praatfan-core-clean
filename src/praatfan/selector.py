@@ -1032,7 +1032,7 @@ def _decode_mp3(path, gapless):
         return data, float(sr)
     raise NotImplementedError(
         "keeping an MP3's encoder delay (gapless=False or \"praat\", or compat=\"praat\") "
-        "needs praatfan_rust 0.1.18 or later, or the wasm bundle (pip install \"praatfan[wasm]\")")
+        "needs praatfan_rust 0.2.0 or later, or the wasm bundle (pip install \"praatfan[wasm]\")")
 
 
 class CompatIgnoredWarning(UserWarning):
@@ -1076,7 +1076,7 @@ def _want_compat(compat) -> bool:
 
 def _formant_count_arg(n):
     """max_num_formants for a pipe request: an int when whole, else the
-    half value (a multiple of 0.5, 0.1.18+ engines)."""
+    half value (a multiple of 0.5, 0.2.0+ engines)."""
     n = float(n)
     if not np.isfinite(n) or n < 1 or n > 500 or 2 * n != int(2 * n):
         raise ValueError(f"max_number_of_formants must be a multiple of 0.5 "
@@ -1095,7 +1095,7 @@ def _call_new_option(backend, option, fn, used=True):
     except TypeError as e:
         raise NotImplementedError(
             f"the {backend} backend installed here does not support {option}; "
-            f"update it (praatfan 0.1.18 or later) or use another backend") from e
+            f"update it (praatfan 0.2.0 or later) or use another backend") from e
 
 
 def _pitch_extra(max_candidates, very_accurate):
@@ -2330,7 +2330,7 @@ class Sound:
                 praatfan_rust, praatfan_wasm) use "praat" when the session's
                 compat is "praat" at load time. Pass a value for the same
                 samples on every backend. Other formats decode the same
-                either way. False and "praat" need praatfan_rust 0.1.18+ or
+                either way. False and "praat" need praatfan_rust 0.2.0+ or
                 the wasm bundle (praatfan[wasm]).
         """
         backend = _select_backend()
