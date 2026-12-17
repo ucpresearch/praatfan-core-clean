@@ -20,7 +20,7 @@ without a decoder of their own.
 | key | default | meaning |
 |---|---|---|
 | `dtype` | `"f64le"` | `"f64le"` or `"f32le"`: encoding of `samples_b64`; anything else is an error |
-| `start_time`, `end_time` | absent | return only the samples whose center time `(i + 0.5) / sample_rate` lies in `[start_time, end_time]`, both ends inclusive (either may be absent; `null` = absent). Non-finite values and `start_time > end_time` are errors |
+| `start_time`, `end_time` | absent | the engine's default: `true` on the open engine (`"praat"` under `compat: "praat"`); on the GPL engine `false` up to 0.1.18 and `"praat"` from 0.2.0 (as reported by that project) |
 
 Every key is optional; unknown keys are errors, as for every analysis. The
 sound is the request's single channel (`channel` for multichannel files), the
