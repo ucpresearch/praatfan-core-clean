@@ -1,0 +1,16 @@
+sample rate 16000, pitch floor 10.0, M = 1598; every integer depth 1..1500 scored
+very accurate: 40 candidates
+   best depth 700: max |strength - Praat| 1.5e-16
+   around it: 698: 1.2e-08, 699: 6.1e-09, 700: 1.5e-16, 701: 6.3e-09, 702: 1.3e-08
+   next best elsewhere: 697: 1.8e-08, 703: 2.0e-08, 696: 2.3e-08
+   depths within 10x of the best error: 1
+standard, first-pass lag >= 4: 40 candidates
+   best depth 70: max |strength - Praat| 1.2e-16
+   around it: 68: 1.4e-04, 69: 6.9e-05, 70: 1.2e-16, 71: 6.5e-05, 72: 1.3e-04
+   next best elsewhere: 73: 1.9e-04, 67: 2.2e-04, 74: 2.4e-04
+   depths within 10x of the best error: 1
+standard, first-pass lag < 3: 5 candidates
+   best depth 700: max |strength - Praat| 3.1e-16
+   around it: 698: 4.3e-09, 699: 2.2e-09, 700: 3.1e-16, 701: 2.5e-09, 702: 5.1e-09
+   next best elsewhere: 697: 6.4e-09, 703: 7.8e-09, 696: 9.0e-09
+   depths within 10x of the best error: 1

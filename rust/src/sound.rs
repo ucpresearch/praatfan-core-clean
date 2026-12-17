@@ -197,7 +197,7 @@ pub struct Mp3Frames {
 
 /// Count the MPEG audio layer III frames in `bytes` by walking their
 /// headers (ISO/IEC 11172-3 and 13818-3 frame lengths; an ID3v2 tag at the
-/// start is skipped, and the walk resynchronises past junk). `None` when no
+/// start is skipped, and the walk resynchronizes past junk). `None` when no
 /// frame is found or the stream changes version or sample rate, or uses the
 /// free-format bitrate.
 pub fn mp3_frames(bytes: &[u8]) -> Option<Mp3Frames> {
@@ -468,7 +468,7 @@ fn decode_audio_source(
 
     let probed = symphonia::default::get_probe()
         .format(&hint, mss, &format_opts, &metadata_opts)
-        .map_err(|e| Error::UnsupportedFormat(format!("not a recognised audio file ({})", e)))?;
+        .map_err(|e| Error::UnsupportedFormat(format!("not a recognized audio file ({})", e)))?;
 
     let mut format = probed.format;
 

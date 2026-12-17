@@ -1,4 +1,4 @@
-"""Step 3: hypothesis from step 2: M[i,p] = f(i-p) + g(i+p), with a +-0.5 centre and period-4 ripple,
+"""Step 3: hypothesis from step 2: M[i,p] = f(i-p) + g(i+p), with a +-0.5 center and period-4 ripple,
 looks like a periodic (DFT) brick wall plus ONE real basis function at the edge.
 D(d) = M[i,p] - M[i+2,p-2] = f(d) - f(d+4) is free of g.  Family:
   f(d) = (1/N) [1 + 2 sum_{k=1}^{K-1} cos(2 pi k d/N) + c cos(2 pi K d/N)],  c in {0,1,2}

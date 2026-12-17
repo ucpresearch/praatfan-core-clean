@@ -7,7 +7,7 @@ each number below is what Praat prints for a constructed sound.
   3. the intensity reference: a sine of amplitude A has mean square A^2/2,
      so the reference is A^2/2 / 10^(dB/10), read at several amplitudes;
   4. whether formant analysis resamples upward: a sound sampled below
-     twice the ceiling is analysed directly, and after Praat's own
+     twice the ceiling is analyzed directly, and after Praat's own
      Resample to twice the ceiling followed by an analysis that needs no
      further resampling (ceiling = Nyquist). If the two agree, To Formant
      resampled it upward itself;
@@ -69,7 +69,7 @@ def main():
         d_up = np.nanmax(np.abs(direct - up)) if same else float("nan")
         d_own = np.nanmax(np.abs(direct[:, 0] - own[:len(direct), 0])) if len(own) >= len(direct) else float("nan")
         print(f"   {low:g} Hz sound, ceiling {ceiling:g}: frames {len(direct)} vs {len(up)} after Resample; "
-              f"max |difference| {d_up:.2e} Hz; against analysing at its own rate {d_own:.1f} Hz")
+              f"max |difference| {d_up:.2e} Hz; against analyzing at its own rate {d_own:.1f} Hz")
     print("5. depth of the resampling inside To Formant (16 kHz noise, ceiling 5500): max |F1..F3 difference|")
     x = rng.standard_normal(16000) * 0.1
     s = parselmouth.Sound(x, 16000.0)

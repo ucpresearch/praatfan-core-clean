@@ -7,11 +7,11 @@ is 10 log10(w_k / sum(w) / 4e-10), so sweeping k across a frame gives the
 window's weights directly, with no assumption about its shape.
 
 The fit then starts from nothing. Three things are free: the window's
-centre (every whole and half sample within two samples of the largest
+center (every whole and half sample within two samples of the largest
 weight), its half width in samples (continuous) and a shape parameter. Two
 one-parameter shapes are tried, a Kaiser window I0(b sqrt(1 - x^2)) and a
 Gaussian exp(-a x^2) with its edge value subtracted, each started from
-shape parameters 3, 10, 20, 40 and 60 so that no value is favoured. The
+shape parameters 3, 10, 20, 40 and 60 so that no value is favored. The
 score is the rms difference of log weights over the nonzero weights. The
 manual names the window ("Kaiser-20; sidelobes below -190 dB") but does not
 give this value.
@@ -64,12 +64,12 @@ def fit(shape, pos, logw, peak):
     from scipy.optimize import minimize
     reach = float(np.max(np.abs(pos - peak))) + 2.0
     found = []
-    for centre in peak + np.arange(-2.0, 2.01, 0.5):
+    for center in peak + np.arange(-2.0, 2.01, 0.5):
         for start in (3.0, 10.0, 20.0, 40.0, 60.0):
-            f = lambda v: score(shape, v[1], (pos - centre) / v[0], logw)
+            f = lambda v: score(shape, v[1], (pos - center) / v[0], logw)
             r = minimize(f, [reach + 1.0, start], method="Nelder-Mead",
                          options={"xatol": 1e-10, "fatol": 1e-14, "maxiter": 4000})
-            found.append((r.fun, centre, r.x[0], r.x[1], start))
+            found.append((r.fun, center, r.x[0], r.x[1], start))
     found.sort()
     return found
 
@@ -87,12 +87,12 @@ def main():
         pos = ks[nz].astype(float)
         for name, shape in (("Kaiser", kaiser), ("Gaussian", gauss)):
             found = fit(shape, pos, logw, peak)
-            err, centre, half, p, start = found[0]
-            others = [f for f in found if f[1] != centre]
-            agree = [f for f in found if f[1] == centre and f[0] < 10 * err + 1e-12]
-            print(f"  best {name}: shape parameter {p:.7f}, half width {half:.4f} samples, centre {centre:.1f}; "
+            err, center, half, p, start = found[0]
+            others = [f for f in found if f[1] != center]
+            agree = [f for f in found if f[1] == center and f[0] < 10 * err + 1e-12]
+            print(f"  best {name}: shape parameter {p:.7f}, half width {half:.4f} samples, center {center:.1f}; "
                   f"rms log error {err:.1e}; reached from starts {sorted(f[4] for f in agree)}; "
-                  f"best other centre {others[0][0]:.1e}")
+                  f"best other center {others[0][0]:.1e}")
 
 
 if __name__ == "__main__":

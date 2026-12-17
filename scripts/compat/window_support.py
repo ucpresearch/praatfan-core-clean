@@ -1,7 +1,7 @@
 """Which samples a frame depends on, read from Praat (docs/compat-findings.md,
 "Window lengths, read from Praat").
 
-Change one sample of a noise sound and analyse again with a time step of
+Change one sample of a noise sound and analyze again with a time step of
 0.731 samples: the frames whose values change at all are the frames that use
 that sample (the pitch analyses run at voicing threshold 0.02, so that
 noise frames keep candidates to compare). With
@@ -28,7 +28,7 @@ from parselmouth.praat import call
 
 from local_peak_region import region_rules
 
-# time step in samples: not a whole number, so the frame centres fall at
+# time step in samples: not a whole number, so the frame centers fall at
 # every fraction of a sample and no offset is an exact tie
 STEP = 0.731
 

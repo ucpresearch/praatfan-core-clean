@@ -67,9 +67,9 @@ first try. Nothing about this analysis has changed since.
 | When | Tested | Outcome |
 |---|---|---|
 | 2026-01 | Gaussian vs Kaiser windows, window length vs the documented 2× ratio, frame alignment | Gaussian (α 13.2) over 7.2/floor with left-aligned frames fitted best: median 0.006 dB, but up to 2 dB off in transitions |
-| 2026-11 | Frame grid against random-length noise sounds (300 cases plus 130 boundary cases) | The grid is centred, n = floor((duration − 6.4/floor)/step) + 1. The 2026-01 window had been fitted against a grid 4 ms off |
+| 2026-11 | Frame grid against random-length noise sounds (300 cases plus 130 boundary cases) | The grid is centered, n = floor((duration − 6.4/floor)/step) + 1. The 2026-01 window had been fitted against a grid 4 ms off |
 | 2026-11 | Kaiser-20 (as the manual names it) over 6.4/floor on the corrected grid | Median 0.002 dB, max 0.3 dB (was 2–7 dB). Adopted |
-| 2026-12 | Impulse sweep in compatibility mode | Praat's exact window and centring; see `compat-findings.md` |
+| 2026-12 | Impulse sweep in compatibility mode | Praat's exact window and centering; see `compat-findings.md` |
 
 Silence gives −∞ dB in praatfan; Praat reports −300 dB. This was kept by
 decision, because callers rely on it.
@@ -82,14 +82,14 @@ decision, because callers rely on it.
 - several candidates per frame;
 - the path finder (eqs. 23–27).
 
-Frame timing was matched black-box: centred, n = floor((duration − window)/
+Frame timing was matched black-box: centered, n = floor((duration − window)/
 step) + 1. Without the path finder there were octave errors; with it there
 were none on the test file. A Gaussian window was tried and gave octave
 errors, so Hanning stayed. Median F0 error was 0.014 Hz.
 
 **Cross-correlation.** The first CC version correlated the shrinking overlap
 of a two-period frame. In 2026-11, pairs of unit impulses a fixed lag apart
-showed which samples Praat compares: a fixed segment before the frame centre
+showed which samples Praat compares: a fixed segment before the frame center
 against the same span shifted forward. This is the manual's "forward
 cross-correlation". Switching to it (0.1.16) removed weak candidates near the
 ceiling.
@@ -211,7 +211,7 @@ changes kept the values while speeding it up:
   evaluating the kernel directly;
 - chunked processing for very long files (0.1.17).
 
-**Upsampling (2026-11).** Sounds below twice the ceiling were analysed
+**Upsampling (2026-11).** Sounds below twice the ceiling were analyzed
 without resampling. Praat's result on an 8 kHz file equals an explicit
 resample to 11 kHz, exactly, so praatfan now resamples up too. Median error
 on 8 kHz input fell from 48/165/216 Hz to 0.2/0.5/0.5 Hz (F1/F2/F3).
@@ -228,7 +228,7 @@ CPUs. It is now bounded, with a second solver as a fallback.
 against Praat in `compat-findings.md`, kept because defaults do not move):
 - the silence reference is the 99.99th percentile of |x| (Praat: the
   maximum);
-- analysis windows have an odd number of samples around a centre sample
+- analysis windows have an odd number of samples around a center sample
   round(t·rate) (Praat: an even number, placed as described in
   "Where the window sits");
 - the local peak covers 2·floor(P/2) + 1 samples (Praat: one more for
@@ -251,7 +251,7 @@ frequency-band rule; see `compat-findings.md`.
 
 - **0.1.11:** parallel frame loops, bit-identical to serial at any thread
   count.
-- **0.1.14:** every transcendental function goes through a pure-Rust maths
+- **0.1.14:** every transcendental function goes through a pure-Rust math
   library, and every FFT through a vendored FFTPACK port. Results no longer
-  depend on the CPU's maths code path. The WASM build is byte-identical to
+  depend on the CPU's math code path. The WASM build is byte-identical to
   native x86-64.

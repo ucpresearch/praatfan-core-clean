@@ -1,10 +1,10 @@
-"""Behaviour at the edges, read from Praat (docs/compat-findings.md,
+"""Behavior at the edges, read from Praat (docs/compat-findings.md,
 "Edge cases, read from Praat").
 
 1. Pre-emphasis: is the first sample filtered?
 2. Formants: which frequencies and bandwidths are reported at all?
 3. Formants in digital silence.
-4. Spectrum band energy: how a band that does not end on bin centres is
+4. Spectrum band energy: how a band that does not end on bin centers is
    counted (three forms), and a band above the Nyquist frequency.
 5. Settings that Praat refuses.
 
@@ -86,24 +86,24 @@ def band_energy():
     df = call(spectrum, "Get bin width")
     power = np.array([call(spectrum, "Get real value in bin", i) ** 2 + call(spectrum, "Get imaginary value in bin", i) ** 2
                       for i in range(1, n_bins + 1)])
-    centres = np.arange(n_bins) * df
-    nyquist = centres[-1]
+    centers = np.arange(n_bins) * df
+    nyquist = centers[-1]
 
     def whole_bins(f1, f2):       # every bin from floor(f1 / df) to ceil(f2 / df); ends counted once
         lo, hi = max(0, int(np.floor(f1 / df))), min(n_bins - 1, int(np.ceil(f2 / df)))
         weight = np.full(n_bins, 2.0); weight[0] = weight[-1] = 1.0
         return float(np.sum((weight * power)[lo:hi + 1]) * df)
 
-    def centres_inside(f1, f2):   # bins whose centre lies in the band
-        keep = (centres >= f1) & (centres <= f2)
+    def centers_inside(f1, f2):   # bins whose center lies in the band
+        keep = (centers >= f1) & (centers <= f2)
         return float(2.0 * np.sum(power[keep]) * df)
 
-    def rectangles(f1, f2):       # each bin is a rectangle df wide around its centre, cut at 0, Nyquist and the band
-        lo = np.maximum(np.maximum(centres - df / 2, 0.0), f1)
-        hi = np.minimum(np.minimum(centres + df / 2, nyquist), f2)
+    def rectangles(f1, f2):       # each bin is a rectangle df wide around its center, cut at 0, Nyquist and the band
+        lo = np.maximum(np.maximum(centers - df / 2, 0.0), f1)
+        hi = np.minimum(np.minimum(centers + df / 2, nyquist), f2)
         return float(2.0 * np.sum(power * np.maximum(hi - lo, 0.0)))
 
-    forms = {"whole bins floor..ceil (default mode)": whole_bins, "bins with centre inside": centres_inside,
+    forms = {"whole bins floor..ceil (default mode)": whole_bins, "bins with center inside": centers_inside,
              "rectangles cut at the band": rectangles}
     bands = [(0.0, nyquist)] + [tuple(sorted(RNG.uniform(0, nyquist, 2))) for _ in range(300)]
     worst = {name: 0.0 for name in forms}
@@ -123,6 +123,47 @@ def band_energy():
         ref = call(spectrum, "Get band energy", f1, f2)
         worst_compat = max(worst_compat, abs(ours.get_band_energy(f1, f2, compat=True) - ref) / max(ref, 1e-300))
     print(f"  ours (Python, compat) vs Praat: {worst_compat:.1e}")
+
+
+def band_energy_odd():
+    """A spectrum made without padding from an odd number of samples has its
+    last bin center below half the sample rate. Where does the top bin end?"""
+    print("== 4b. Band energy, spectrum of an odd number of samples ==")
+    rng = np.random.default_rng(404)
+    sr = 16000.0
+    forms = {"last bin cut at its center": lambda top, df: top,
+             "last bin cut at half the sample rate": lambda top, df: sr / 2,
+             "last bin not cut": lambda top, df: top + df / 2}
+    worst = {name: 0.0 for name in forms}
+    worst_compat = 0.0
+    count = 0
+    for n in (401, 513, 1001, 255, 77):
+        x = 0.1 * rng.standard_normal(n)
+        spectrum = call(parselmouth.Sound(x, sr), "To Spectrum", "no")
+        n_bins = call(spectrum, "Get number of bins"); df = call(spectrum, "Get bin width")
+        power = np.array([call(spectrum, "Get real value in bin", i) ** 2 + call(spectrum, "Get imaginary value in bin", i) ** 2
+                          for i in range(1, n_bins + 1)])
+        centers = np.arange(n_bins) * df
+        ours = Sound(x, sr).to_spectrum(fast=False)
+        bands = [(0.0, sr / 2), (sr / 2 - 10, sr / 2)] + [tuple(sorted(rng.uniform(0, sr / 2, 2))) for _ in range(60)]
+        for f1, f2 in bands:
+            ref = call(spectrum, "Get band energy", f1, f2); count += 1
+            for name, end in forms.items():
+                lo = np.maximum(np.maximum(centers - df / 2, 0.0), f1)
+                hi = np.minimum(np.minimum(centers + df / 2, end(centers[-1], df)), f2)
+                worst[name] = max(worst[name], abs(2.0 * np.sum(power * np.maximum(hi - lo, 0.0)) - ref) / max(ref, 1e-300))
+            worst_compat = max(worst_compat, abs(ours.get_band_energy(f1, f2, compat=True) - ref) / max(ref, 1e-300))
+    for name in forms:
+        print(f"  {name:<40} worst relative difference over {count} bands: {worst[name]:.1e}")
+    print(f"  ours (Python, compat) vs Praat: {worst_compat:.1e}")
+    x = 0.1 * rng.standard_normal(400)
+    spectrum = call(parselmouth.Sound(x, sr), "To Spectrum", "no")
+    whole = call(spectrum, "Get band energy", 0, 0)
+    ours = Sound(x, sr).to_spectrum(fast=False)
+    for f1, f2 in ((200, 100), (200, 200), (3000, 0), (9000, 100)):
+        print(f"  band {f1} .. {f2} Hz: {call(spectrum, 'Get band energy', f1, f2) / whole:.6f} of the whole spectrum; "
+              f"band {min(f1, f2) if f2 else f1} .. {max(f1, f2) if f2 else 8000}: {call(spectrum, 'Get band energy', min(f1, f2) if f2 else f1, max(f1, f2) if f2 else 8000) / whole:.6f}; "
+              f"ours (compat): {ours.get_band_energy(f1, f2, compat=True) / whole:.6f}")
 
 
 def refusals():
@@ -148,4 +189,5 @@ if __name__ == "__main__":
     formant_low_end()
     silence()
     band_energy()
+    band_energy_odd()
     refusals()

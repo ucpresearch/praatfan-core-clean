@@ -546,7 +546,7 @@ single-threaded run at any thread count.
 
 - **Thread count:** set the `RAYON_NUM_THREADS` environment variable before the
   first analysis in a process (e.g. `RAYON_NUM_THREADS=4`). If you already
-  parallelise across files (`multiprocessing`, joblib, several R sessions),
+  parallelize across files (`multiprocessing`, joblib, several R sessions),
   set it to `1`, or to cores ÷ workers, so the two levels don't oversubscribe
   the CPU.
 - **Python threads:** the GIL is released while an analysis runs, so calls
@@ -554,7 +554,7 @@ single-threaded run at any thread count.
 - **`multiprocessing`:** safe with the `fork` start method, including after
   the parent process has already run analyses.
 - **Same numbers on every machine (since v0.1.14):** the Rust backend's
-  numerics use no host maths library and no CPU-specific code paths.
+  numerics use no host math library and no CPU-specific code paths.
   Transcendental functions come from the pure-Rust `libm` crate and FFTs from
   a vendored FFTPACK port. A given input therefore gives the same bits
   whichever CPU features the machine has (checked across glibc's FMA, AVX2

@@ -82,11 +82,11 @@ test_that("channel takes left/right or a number from 0, and the error says so", 
   expect_identical(pf_pitch(f, channel = "right", engine = "wasm"),
                    pf_pitch(f, channel = 1, engine = "wasm"))
   expect_equal(median(left$f0, na.rm = TRUE), 200, tolerance = 0.01)
-  expect_error(pf_pitch(f, channel = "centre", engine = "wasm"), "counting from 0")
+  expect_error(pf_pitch(f, channel = "center", engine = "wasm"), "counting from 0")
   expect_error(pf_pitch(f, channel = 0.5, engine = "wasm"), "counting from 0")
 })
 
-test_that("a pf_sound clip is analysed in the file's time", {
+test_that("a pf_sound clip is analyzed in the file's time", {
   skip_no_wasm()
   f <- fx("one_two_three_four_five_16k.wav")
   s <- pf_read_sound(f, start_time = 0.5, end_time = 1, engine = "wasm")

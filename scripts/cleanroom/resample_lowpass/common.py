@@ -9,7 +9,7 @@ def praat_resample(x, old, new, prec=50):
     return r.values[0].copy(), r.xs() * old - 0.5   # output, positions in input samples
 
 def interp22(y, pos, N=50):
-    """Boersma (1993) eq. 22 with depth N, vectorised over positions."""
+    """Boersma (1993) eq. 22 with depth N, vectorized over positions."""
     y = np.asarray(y, float); n = len(y)
     pos = np.asarray(pos, float)
     out = np.zeros(len(pos))

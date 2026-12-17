@@ -9,7 +9,7 @@ use praatfan_rust::{
     sound_to_intensity, sound_to_pitch_ac, sound_to_pitch_cc, sound_to_spectrogram, Sound,
 };
 
-fn analyse(sound: &Sound) -> Vec<u64> {
+fn analyze(sound: &Sound) -> Vec<u64> {
     let mut bits = Vec::new();
     let mut push = |v: &[f64]| bits.extend(v.iter().map(|x| x.to_bits()));
     for p in [
@@ -57,7 +57,7 @@ fn with_threads(n: usize, sound: &Sound) -> Vec<u64> {
         .num_threads(n)
         .build()
         .unwrap()
-        .install(|| analyse(sound))
+        .install(|| analyze(sound))
 }
 
 fn assert_invariant(sound: &Sound) {
@@ -67,7 +67,7 @@ fn assert_invariant(sound: &Sound) {
         assert_eq!(serial, with_threads(n, sound), "{n} threads differ from 1");
     }
     // Outside any caller pool: the crate's own pool
-    assert_eq!(serial, analyse(sound), "crate pool differs from 1 thread");
+    assert_eq!(serial, analyze(sound), "crate pool differs from 1 thread");
 }
 
 fn fixture() -> Sound {

@@ -1,5 +1,5 @@
 """Is Praat's sinc refinement more *accurate*, not just closer to Praat?
-Signals with a known F0, analysed with compat off (parabola) and on (sinc).
+Signals with a known F0, analyzed with compat off (parabola) and on (sinc).
 Pulse trains follow Boersma (1993) eq. 32 (band-limited pulses + white
 noise); sines follow eq. 31. Reports |F0 error| on voiced frames.
     PYTHONPATH=src python scripts/compat/synthetic_truth.py"""

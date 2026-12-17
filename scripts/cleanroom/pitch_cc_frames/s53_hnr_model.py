@@ -1,4 +1,4 @@
-"""s53: Harmonicity (cc) value vs the generalised model, r_h = 1/(1+10^(-h/10)) against the strongest
+"""s53: Harmonicity (cc) value vs the generalized model, r_h = 1/(1+10^(-h/10)) against the strongest
 predicted candidate (very-accurate interpolation, ceiling Nyquist), for several ppw and candidate rules for the
 largest raw lag Lmax. Signals: harmonic signal with period ~ 0.55 P (best peak far from the lag-axis ends)."""
 import numpy as np

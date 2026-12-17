@@ -16,7 +16,7 @@ handling of design notes).
   including the sibling GPL engine `praatfan-core-rs` and its notes.
 - **Descriptions of what the source does**, from anyone who has read it:
   constants, formulas, names of variables or functions, the order of
-  operations. A statement about behaviour ("Praat's output has one more
+  operations. A statement about behavior ("Praat's output has one more
   frame here") is fine. A statement about the code is not.
 
 A change based on any of these cannot be accepted.
@@ -83,12 +83,12 @@ The safeguards are therefore procedural:
 A classic clean room has two teams: one reads the original and writes a
 specification, the other implements from the specification alone. This
 project is stricter: it takes no specification written from the source. Tell
-us about behaviour you observed; do not send hypotheses about the
+us about behavior you observed; do not send hypotheses about the
 implementation.
 
 ## Everything else
 
-- Defaults do not change. New behaviour that moves output goes behind an
+- Defaults do not change. New behavior that moves output goes behind an
   opt-in setting.
 - Run `pytest tests` and `cargo test` (in `rust/`) before sending a change.
 - Mono audio only.

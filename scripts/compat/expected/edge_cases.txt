@@ -17,7 +17,7 @@
   ours (Python): F1 defined in 0 of 152 frames
 == 4. Spectrum band energy ==
   whole bins floor..ceil (default mode)    worst relative difference over 301 bands: 1.7e+01
-  bins with centre inside                  worst relative difference over 301 bands: 1.0e+00
+  bins with center inside                  worst relative difference over 301 bands: 1.0e+00
   rectangles cut at the band               worst relative difference over 301 bands: 6.8e-14
   whole spectrum vs sum(x^2) / rate: 0.0e+00
   band above Nyquist (4100 .. 5000 Hz): 0.0

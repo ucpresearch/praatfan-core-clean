@@ -143,7 +143,7 @@ Semantics:
   silence threshold, z-norm scale, …).
 - **Default (`None`): the NON-MAX alternative** — internally run
   Call 1 and use its `reference_peak`. I.e. the new variant is
-  robust-by-default; callers wanting exact Praat behaviour keep using
+  robust-by-default; callers wanting exact Praat behavior keep using
   the original call.
 
 Rationale for two calls instead of one flag: the estimator runs once
@@ -161,7 +161,7 @@ call would be wasteful and risks divergent definitions per package.
 - Synthetic regression test: a 10-min file of quiet speech + one loud
   1 s burst. Original call: voicing/codes change file-wide vs the
   burst-free version. New variant: changes confined to the burst's
-  neighbourhood.
+  neighborhood.
 - Cross-package: praatfan / praatfan-rust / praatfan-gpl and sibling
   packages implement the same estimator definition (same constants) so
   a single reference can pass through the whole stack.

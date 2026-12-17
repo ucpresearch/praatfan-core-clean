@@ -299,7 +299,8 @@ class Sound:
             max_candidates: Praat's "Max. number of candidates" (counts the
                 unvoiced one); None keeps praatfan's default
             very_accurate: Praat's "Very accurate" (AC: Gaussian window
-                twice as long; no effect on CC)
+                twice as long; CC: no effect by default, with
+                compat the deeper interpolation of every candidate)
             compat: Praat compatibility (compat="praat"); False keeps
                 praatfan's values byte for byte
 

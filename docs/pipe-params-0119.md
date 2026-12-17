@@ -26,7 +26,7 @@ multiple of 0.5 of at least 1, or not finite, are errors.
 
 ## 2. `intensity.subtract_mean`: boolean, default `true`
 
-Praat's *Subtract mean*. `true` is today's behaviour; `false` keeps each
+Praat's *Subtract mean*. `true` is today's behavior; `false` keeps each
 frame's mean pressure (a DC offset) in the measurement.
 
 ## 3. `pitch_ac` / `pitch_cc`: `max_candidates`, integer

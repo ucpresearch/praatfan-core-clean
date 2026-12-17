@@ -3,7 +3,7 @@
 
 Where Praat puts a frame is read from Praat's own output, with no
 assumption about the rule: the analysis is run twice, with every frame
-centred on floor(t*sr) and on floor(t*sr) + 1, and a frame counts as
+centered on floor(t*sr) and on floor(t*sr) + 1, and a frame counts as
 resolved when one run reproduces Praat's strength (1e-6) and voicing and the
 other is at least 1e-5 off. That gives, per frame, the index of the
 window's first sample.
@@ -122,7 +122,7 @@ def main():
         got = tuple(fn(t, sr, wd, hn) == first for t, sr, wd, hn, first in frames)
         groups[got].append(name)
     rows = sorted(((sum(g), names) for g, names in groups.items()), reverse=True)
-    print(f"{total} candidates, {len(groups)} distinct behaviours; right on:")
+    print(f"{total} candidates, {len(groups)} distinct behaviors; right on:")
     for score, names in rows[:6]:
         kinds = sorted({n.split("[")[1].rstrip("]") for n in names})
         print(f"  {score}/{len(frames)}  {len(names):3d} forms ({'; '.join(kinds)}), e.g. {'; '.join(n.split('  [')[0] for n in names[:2])}")

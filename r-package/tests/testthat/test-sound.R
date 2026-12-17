@@ -26,7 +26,7 @@ test_that("pf_read_sound returns the file's samples, whole and in part", {
   expect_identical(s$start_time, 0)
   expect_equal(s$duration, 0.1)
 
-  # sample i (1-based) is centred at (i - 0.5) / sr; both ends inclusive
+  # sample i (1-based) is centered at (i - 0.5) / sr; both ends inclusive
   p <- pf_read_sound(f, start_time = 10.5 / 16000, end_time = 20.5 / 16000,
                      precision = "single", engine = "wasm")
   expect_identical(p$first_sample, 11)

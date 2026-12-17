@@ -33,7 +33,7 @@ ndarray = "0.16"
 num-complex = "0.4"
 
 # Pure-Rust transcendentals (enforced by clippy.toml). Together with the
-# scalar FFTPACK FFT this makes results host-independent: no host maths
+# scalar FFTPACK FFT this makes results host-independent: no host math
 # library and no runtime SIMD dispatch in our numerics.
 libm = "0.2"
 

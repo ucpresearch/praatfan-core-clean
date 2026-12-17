@@ -32,8 +32,8 @@ for (old, new, n, prec, kw) in [(8000.0, 16000.004, 3001, 50, {}), (8000.0, 1599
 print("\nstereo (2 channels): each channel processed independently?")
 x = rng.standard_normal((2, 500)); s = parselmouth.Sound(x, 8000.0); r = call(s, "Resample", 16000.0, 50)
 print("  max err", max(np.max(np.abs(resample_double(x[c]) - r.values[c])) for c in range(2)))
-print("\ngeneral case grid, for comparison (old=8000): new, n -> nout, n*new/old, x1*new, centre shift (out centre - in centre)/dx_in")
+print("\ngeneral case grid, for comparison (old=8000): new, n -> nout, n*new/old, x1*new, center shift (out center - in center)/dx_in")
 for new in (11000.0, 12000.0, 15999.0, 16001.0, 24000.0, 32000.0, 16000.0):
     for n in (20, 21, 1000):
         s = parselmouth.Sound(np.zeros(n), 8000.0); r = call(s, "Resample", new, 50); no = r.values.shape[1]
-        print("  %7g %5d -> %5d  %9.3f  x1*new=%.6f  dx*new=%.9f  centre shift %.3e" % (new, n, no, n*new/8000, r.x1*new, r.dx*new, ((r.x1+(no-1)*r.dx/2) - (s.x1+(n-1)*s.dx/2))/s.dx))
+        print("  %7g %5d -> %5d  %9.3f  x1*new=%.6f  dx*new=%.9f  center shift %.3e" % (new, n, no, n*new/8000, r.x1*new, r.dx*new, ((r.x1+(no-1)*r.dx/2) - (s.x1+(n-1)*s.dx/2))/s.dx))

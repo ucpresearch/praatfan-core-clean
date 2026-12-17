@@ -6,7 +6,7 @@ parselmouth 0.4.7 (2026-11-02), not from Praat's source:
   where local/global amplitude = silence threshold, for every voicing
   threshold (ratio/ST measured 1.01-1.02);
 - the local peak covers only the central +-half period of the pitch floor:
-  a single impulse 150 samples from the frame centre (75 Hz floor, 16 kHz)
+  a single impulse 150 samples from the frame center (75 Hz floor, 16 kHz)
   does not count, one 50 samples away does.
 """
 import numpy as np

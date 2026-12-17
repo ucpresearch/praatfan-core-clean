@@ -21,7 +21,7 @@
 #'
 #' @param wav        Path to an audio file.
 #' @param start_time,end_time Optional: return only the samples whose
-#'   centre time, \code{(i - 0.5) / sample_rate} for the i-th sample,
+#'   center time, \code{(i - 0.5) / sample_rate} for the i-th sample,
 #'   lies in this range (both ends inclusive).
 #' @param precision  \code{"double"} (default, exact) or \code{"single"}
 #'   (halves the transfer; lossless for PCM of 24 bits or fewer).  The
@@ -121,7 +121,7 @@ print.pf_sound <- function(x, ...) {
 #' @param x A \code{pf_sound}.
 #' @param row.names,optional Ignored.
 #' @param ... Ignored.
-#' @return A data.frame with \code{file}, \code{time} (the sample's centre,
+#' @return A data.frame with \code{file}, \code{time} (the sample's center,
 #'   s, in the file's time) and \code{amplitude}.
 #' @export
 as.data.frame.pf_sound <- function(x, row.names = NULL, optional = FALSE, ...) {

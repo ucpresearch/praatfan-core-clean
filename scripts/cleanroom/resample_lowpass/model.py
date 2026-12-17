@@ -1,4 +1,4 @@
-"""Candidate full model, parametrised.  Low-pass: zero-pad into a length-NF buffer at offset o, real DFT,
+"""Candidate full model, parametrized.  Low-pass: zero-pad into a length-NF buffer at offset o, real DFT,
 keep the first J real coefficients in the order [DC, re1, im1, re2, im2, ..., re_Nyq], inverse.
 Stage 2: Boersma eq. 22 interpolation, either on the n-sample segment ('seg') or on the whole buffer ('buf')."""
 import numpy as np

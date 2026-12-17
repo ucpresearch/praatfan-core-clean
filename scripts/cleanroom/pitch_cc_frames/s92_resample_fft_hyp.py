@@ -1,6 +1,6 @@
 """s92: Resample precision 1, hypotheses for the two global cases.
 (1) exact x2: y[j] = spectrum-zero-padded (FFT) interpolation at input index j/2, for several paddings.
-(2) downsampling: y = linear interpolation (zero outside the centres) of the input after an FFT brick-wall
+(2) downsampling: y = linear interpolation (zero outside the centers) of the input after an FFT brick-wall
     low-pass at the new Nyquist, for several paddings / cutoff-bin conventions. Reports max |difference|."""
 import numpy as np, itertools
 from common import *
@@ -8,7 +8,7 @@ from s90_resample_p1 import rs
 rng = np.random.default_rng(9)
 def pads(n):
     p2 = 1 << int(np.ceil(np.log2(n)))
-    return {"none": (n, 0), "pow2, at end": (p2, 0), "2*pow2, at end": (2 * p2, 0), "pow2, centred": (p2, (p2 - n) // 2), "2*pow2 centred": (2 * p2, (2 * p2 - n) // 2), "n+2000 centred": (n + 2000, 1000), "pow2(n+2000) centred": (1 << int(np.ceil(np.log2(n + 2000))), ((1 << int(np.ceil(np.log2(n + 2000)))) - n) // 2)}
+    return {"none": (n, 0), "pow2, at end": (p2, 0), "2*pow2, at end": (2 * p2, 0), "pow2, centered": (p2, (p2 - n) // 2), "2*pow2 centered": (2 * p2, (2 * p2 - n) // 2), "n+2000 centered": (n + 2000, 1000), "pow2(n+2000) centered": (1 << int(np.ceil(np.log2(n + 2000))), ((1 << int(np.ceil(np.log2(n + 2000)))) - n) // 2)}
 print("(1) exact x2")
 for sr, n in ((8000, 400), (11025, 1000), (8000, 1237)):
     x = rng.standard_normal(n) * 0.1; y = rs(x, sr, 2 * sr)[0]; out = []

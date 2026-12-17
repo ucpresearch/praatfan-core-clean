@@ -1,7 +1,7 @@
 """Frame times bit for bit (compat-findings.md, "Frame times").
 
 Praat's frame times are cached by devset.py for every analysis. This script
-tries arrangements of the same centred-grid formula and counts the dev-set
+tries arrangements of the same centered-grid formula and counts the dev-set
 files on which an arrangement reproduces every frame time exactly. Result
 (2026-12-09): for pitch AC/CC, HNR AC/CC and intensity,
 

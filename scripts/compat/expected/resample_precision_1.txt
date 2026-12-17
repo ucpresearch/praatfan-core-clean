@@ -5,7 +5,7 @@
    x1 = (dur - (ny-1)/new)/2: 81/81
    x1 = 0.5/new: 30/81
    xmax = dur: 81/81
-upsampling: max |y - linear interp| inside the input centres; outside: vs clamp to end sample, vs linear towards 0 one sample out; outside points as offset:value/end sample
+upsampling: max |y - linear interp| inside the input centers; outside: vs clamp to end sample, vs linear toward 0 one sample out; outside points as offset:value/end sample
    (16000, 22050, 1000): inside 4.8e-14 | outside n=2 clamp 1.7e-01 zero 1.6e-01 | ['-0.092:-0.000000', '+0.092:-0.000000']
    (16000, 22050, 1237): inside 6.4e-14 | outside n=2 clamp 1.2e-01 zero 9.3e-02 | ['-0.231:0.000000', '+0.231:-0.000000']
    (16000, 22050, 400): inside 2.8e-14 | outside n=2 clamp 1.2e-01 zero 1.1e-01 | ['-0.046:0.000000', '+0.046:-0.000000']

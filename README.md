@@ -8,7 +8,7 @@ A clean-room reimplementation of Praat's acoustic analysis algorithms, with a un
 > **v0.1.16 changes pitch and harmonicity values — read before
 > upgrading.** Every backend changes the same way:
 > - **Pitch voicing:** the silence test now follows Boersma (1993, eq. 23) as
->   printed, and measures each frame's peak only around the frame centre
+>   printed, and measures each frame's peak only around the frame center
 >   (the central half period of the pitch floor). Previously a loud sample
 >   near the edge of the analysis window could make a quiet frame count as
 >   loud, so praatfan voiced frames Praat leaves unvoiced, often with octave
@@ -27,7 +27,7 @@ A clean-room reimplementation of Praat's acoustic analysis algorithms, with a un
 >
 > **v0.1.15 changes analysis values — read before upgrading.**
 > Every backend (pure Python, Rust, WASM) changes the same way:
-> - **Intensity:** frames are now centred, with Praat's frame count (often
+> - **Intensity:** frames are now centered, with Praat's frame count (often
 >   one more frame than before), and use the documented Kaiser-20 window.
 >   Per-frame values move by up to a few dB, toward Praat's. Silence is
 >   still `-inf`.
@@ -40,14 +40,14 @@ A clean-room reimplementation of Praat's acoustic analysis algorithms, with a un
 >   of -200, and a DC signal reads -200 instead of `nan`.
 > - **Formant:** audio below twice the formant ceiling (e.g. 8 kHz with
 >   5500 Hz) is now resampled up to twice the ceiling, as Praat does.
->   Previously it was analysed as if the ceiling were its Nyquist frequency.
+>   Previously it was analyzed as if the ceiling were its Nyquist frequency.
 > - **Spectrogram:** a maximum frequency above Nyquist is clamped to
 >   Nyquist (pure Python used to raise an error).
 > - **`Sound.resample`:** now resamples up as well as down; a higher rate
 >   used to return a copy at the old rate. Also available in the WASM build.
 >
 > **v0.1.14** makes the Rust backend give the same numbers on every machine:
-> its maths functions and FFTs no longer depend on the host's maths library or
+> its math functions and FFTs no longer depend on the host's math library or
 > on which CPU features it detects at run time. Values move from v0.1.13 only
 > in the last digits: at most ~1.5e-11 relative (formants by up to ~1e-8 Hz,
 > F0 by ~1e-12 Hz). Single-threaded pitch and harmonicity analysis is up to ~1.8×
@@ -507,7 +507,7 @@ single-threaded run at any thread count.
 
 - **Thread count:** set the `RAYON_NUM_THREADS` environment variable before the
   first analysis in a process (e.g. `RAYON_NUM_THREADS=4`). If you already
-  parallelise across files (`multiprocessing`, joblib, several R sessions),
+  parallelize across files (`multiprocessing`, joblib, several R sessions),
   set it to `1`, or to cores ÷ workers, so the two levels don't oversubscribe
   the CPU.
 - **Python threads:** the GIL is released while an analysis runs, so calls
@@ -515,7 +515,7 @@ single-threaded run at any thread count.
 - **`multiprocessing`:** safe with the `fork` start method, including after
   the parent process has already run analyses.
 - **Same numbers on every machine (since v0.1.14):** the Rust backend's
-  numerics use no host maths library and no CPU-specific code paths.
+  numerics use no host math library and no CPU-specific code paths.
   Transcendental functions come from the pure-Rust `libm` crate and FFTs from
   a vendored FFTPACK port. A given input therefore gives the same bits
   whichever CPU features the machine has (checked across glibc's FMA, AVX2

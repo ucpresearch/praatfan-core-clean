@@ -586,3 +586,43 @@ class TestQueryUnits:
                 11.17 * np.log((hz + 312) / (hz + 14680)) + 43, abs=1e-4)
         finally:
             set_compat(None)
+
+    def test_compat_refuses_bare_semitones_and_log_hertz_is_hertz(self, tone):
+        from praatfan import set_compat
+        pitch, _ = tone
+        hz = call(pitch, "Get value at time", 0.5, "Hertz", "Linear")
+        assert call(pitch, "Get value at time", 0.5, "Hertz (logarithmic)", "Linear") == pytest.approx(hz, rel=1e-4)
+        assert call(pitch, "Get value at time", 0.5, "semitones", "Linear") == pytest.approx(
+            12 * np.log2(hz / 100), abs=1e-3)
+        try:
+            set_compat("praat")
+            with pytest.raises(ValueError):
+                call(pitch, "Get value at time", 0.5, "semitones", "Linear")
+        finally:
+            set_compat(None)
+
+
+class TestCompatEdges:
+    """compat="praat" edge cases read from Praat (scripts/compat/edge_cases.py,
+    default_checks.py)."""
+
+    def test_band_energy_odd_length_and_inverted_band(self):
+        from praatfan.sound import Sound as PySound
+        x = 0.1 * np.random.default_rng(5).standard_normal(401)
+        spectrum = PySound(x, 16000.0).to_spectrum(fast=False)
+        whole = spectrum.get_band_energy(0.0, 0.0, compat=True)
+        assert whole == pytest.approx(np.sum(x ** 2) / 16000.0, rel=1e-12)
+        assert spectrum.get_band_energy(7990.0, 8000.0, compat=True) > 0
+        assert spectrum.get_band_energy(200.0, 100.0, compat=True) == whole
+        assert spectrum.get_band_energy(200.0, 100.0) != whole  # default unchanged
+
+    def test_constant_signal_intensity(self):
+        import praatfan
+        from praatfan import set_compat
+        try:
+            set_compat("praat")
+            values = np.asarray(praatfan.Sound(np.full(16000, 0.1), 16000.0).to_intensity(
+                minimum_pitch=100, time_step=0).values()).ravel()
+            assert np.all(values == -300.0)
+        finally:
+            set_compat(None)

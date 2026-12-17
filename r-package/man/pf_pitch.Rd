@@ -80,9 +80,9 @@ engines, \code{"default"} for theirs; \code{NULL} = the session setting
 }
 \value{
 A data.frame with one row per frame: \code{file} (the path as
-given), \code{time} (s, frame centre), \code{f0} (Hz; \code{NA} for
+given), \code{time} (s, frame center), \code{f0} (Hz; \code{NA} for
 unvoiced frames), \code{strength} and \code{voiced}.  For voiced frames
-\code{strength} is the normalised autocorrelation (or cross-correlation)
+\code{strength} is the normalized autocorrelation (or cross-correlation)
 of the chosen candidate, near 0 to 1; for unvoiced frames it is the
 strength of the unvoiced candidate (Boersma 1993), which is the voicing
 threshold plus a silence term and can exceed 1.  Compare strengths of

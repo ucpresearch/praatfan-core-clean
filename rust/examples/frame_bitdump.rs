@@ -1,7 +1,7 @@
 //! Dump the exact f64 bit patterns of the per-frame analyses (pitch AC/CC,
 //! harmonicity AC/CC, intensity) plus wall-clock timings.
 //!
-//! Used to check that parallelising the frame loops is output-identical:
+//! Used to check that parallelizing the frame loops is output-identical:
 //! run once per build / thread count and `cmp` the dumps.
 //!
 //!     cargo run --release --example frame_bitdump -- in.wav out.txt

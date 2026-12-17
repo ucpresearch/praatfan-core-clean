@@ -405,7 +405,7 @@ def _is_undefined(value, undefined_value) -> bool:
     two markers for two different reasons — -200 dB for "no periodicity" and
     NaN for "correlation not resolvable from 1" (see
     praatfan.harmonicity.strength_to_hnr) — and both must be skipped when
-    interpolating, or a NaN neighbour propagates into every query within the
+    interpolating, or a NaN neighbor propagates into every query within the
     interpolation stencil.
     """
     try:
@@ -489,6 +489,7 @@ def _call_pitch(obj: Any, command: str, args: tuple) -> Any:
     elif cmd == "get value in frame" or cmd == "get value in frame...":
         frame_number = int(args[0])
         unit = args[1] if len(args) > 1 else "Hertz"
+        _convert_pitch_unit(100.0, unit)  # an unknown unit fails here, voiced or not
 
         # Convert 1-based to 0-based
         frame_idx = frame_number - 1
@@ -525,23 +526,24 @@ def _call_pitch(obj: Any, command: str, args: tuple) -> Any:
             try:
                 return obj.get_value_at_time(time, unit=unit, interpolation=interp, compat=compat)
             except TypeError:
-                # an object without the compat argument (parselmouth's own
-                # Pitch converts by itself)
-                try:
-                    return obj.get_value_at_time(time, unit=unit, interpolation=interp)
-                except TypeError:
-                    pass
+                pass  # an object without the compat argument: convert below
 
         # Fall back to manual interpolation
         times = _get_pitch_times(obj)
         values = np.asarray(_get_pitch_values(obj), dtype=float)
-        if compat:
+        from ._units import interpolates_in_log
+        if compat or interpolates_in_log(unit):
             # Praat's query interpolates the converted values (unvoiced
-            # frames are marked nan, which the interpolation skips)
+            # frames are marked nan, which the interpolation skips);
+            # "Hertz (logarithmic)" interpolates logarithms in both modes
+            in_log = interpolates_in_log(unit)
             voiced = np.isfinite(values) & (values > 0)
             converted = np.full(len(values), np.nan)
-            converted[voiced] = _convert_pitch_unit(values[voiced], unit)
-            return _interpolate_at_time(times, converted, time, interp, undefined_value=np.nan)
+            converted[voiced] = np.log(values[voiced]) if in_log else _convert_pitch_unit(values[voiced], unit)
+            if compat and _interpolate_at_time(times, converted, time, "nearest", undefined_value=np.nan) is None:
+                return None  # Praat: undefined when the nearer frame is unvoiced
+            result = _interpolate_at_time(times, converted, time, interp, undefined_value=np.nan)
+            return float(np.exp(result)) if in_log and result is not None else result
         result = _interpolate_at_time(times, values, time, interp, undefined_value=0.0)
         if result is not None:
             return _convert_pitch_unit(result, unit)
@@ -728,13 +730,19 @@ def _call_formant(obj: Any, command: str, args: tuple) -> Any:
         if unit_name not in ("hertz", "bark"):
             raise ValueError(f"unknown formant unit {unit!r} (expected Hertz or Bark)")
 
-        # Try native method first
-        if hasattr(obj, 'get_value_at_time'):
+        # Try native method first; compat in Bark interpolates the Bark
+        # values, as Praat's query does, so it takes the path below
+        bark_compat = unit_name == "bark" and _session_compat()
+        if hasattr(obj, 'get_value_at_time') and not bark_compat:
             return obj.get_value_at_time(formant_number, time, unit=unit, interpolation=interp)
 
         # Fall back to manual interpolation
         times = _get_formant_times(obj)
         values = _get_formant_values(obj, formant_number)
+        if bark_compat:
+            result = _interpolate_at_time(times, 7.0 * np.arcsinh(np.asarray(values, dtype=float) / 650.0),
+                                          time, interp, undefined_value=np.nan)
+            return float(result) if result is not None and not np.isnan(result) else None
         result = _interpolate_at_time(times, values, time, interp, undefined_value=np.nan)
         if result is not None and not np.isnan(result):
             if unit_name == "bark":
@@ -1111,6 +1119,11 @@ def _call_spectrum(obj: Any, command: str, args: tuple) -> Any:
         f_min = args[0] if len(args) > 0 else 0.0
         f_max = args[1] if len(args) > 1 else 0.0
         if hasattr(obj, 'get_band_energy'):
+            if _session_compat():
+                try:
+                    return obj.get_band_energy(f_min=f_min, f_max=f_max, compat=True)
+                except TypeError:
+                    pass  # an object without the compat argument
             return obj.get_band_energy(f_min=f_min, f_max=f_max)
         # Manual calculation with negative frequency correction
         freqs = _get_spectrum_freqs(obj)

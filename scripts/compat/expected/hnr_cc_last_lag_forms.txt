@@ -1,0 +1,17 @@
+72 settings; 72 have at least one Lr that reproduces Praat
+number of fitting Lr values per setting: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+2100 formulas scored; fitting all 72 settings: 1
+   72/72  min(M, floor((M+0) / w)+2)
+   64/72  min(M, round((M-1) / w)+2)
+   62/72  min(M, ceil((M+1) / w)+1)
+   60/72  floor((M+0) / w)+2
+   58/72  min(M, round((M+1) / w)+1)
+   58/72  min(M, round((M+2) / w)+1)
+   57/72  min(M, floor((w*P-2) / w)+2)
+   56/72  min(M, round((w*P-1) / w)+1)
+   55/72  min(M, floor((M-2) / w)+3)
+   55/72  min(M, floor((M+2) / w)+1)
+   55/72  min(M, ceil((w*P-2) / w)+1)
+   54/72  min(M, round(((w+1)*P-2) / (w+1))+1)
+   53/72  min(M, floor((P-2) / 1)+3)
+   53/72  min(M, floor((P-1) / 1)+2)

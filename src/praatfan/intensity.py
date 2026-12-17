@@ -15,7 +15,7 @@ Key documented facts:
 - DC removal: "subtracting the mean... then applying the window"
 
 Decision points determined via testing (revised 2026-11-02, v0.1.15):
-- DP1: Frames are centred in the sound; their count is
+- DP1: Frames are centered in the sound; their count is
   floor((n*dx - 6.4/min_pitch) / time_step) + 1, with the duration taken as
   n_samples * (1/sample_rate).
 - DP3: Window type - the documented Kaiser-20 (beta = 20). Until 0.1.14 this
@@ -227,7 +227,7 @@ def sound_to_intensity(
             praatfan's output byte for byte). Black-box (2026-12-08, unit
             impulses against Praat 6.1.38): its output is reproduced by a
             Kaiser window with beta = 20.2392090 (not 20), identical at
-            16 kHz / 100 Hz and 8 kHz / 200 Hz, with the frame centre at the
+            16 kHz / 100 Hz and 8 kHz / 200 Hz, with the frame center at the
             sample nearest (t - x1) / dx, x1 = 0.5 / sr, dx = 1 / sr (this
             decides exact ties); digital silence reads -300 dB.
 
@@ -272,7 +272,7 @@ def sound_to_intensity(
     else:
         window = _kaiser_window(window_samples, beta=COMPAT_INTENSITY_BETA if compat else 20.0)
 
-    # Frame timing (black-box, 2026-11-02): frames are centred in the sound,
+    # Frame timing (black-box, 2026-11-02): frames are centered in the sound,
     # and their count is set by a span of 6.4 / min_pitch (not the 7.2 /
     # min_pitch physical window):
     #   n_frames = floor((duration - 6.4 / min_pitch) / time_step) + 1
@@ -291,7 +291,7 @@ def sound_to_intensity(
     if compat:
         # Same value in the arrangement that rounds like Praat's output:
         # matches Praat's frame times bit for bit on 70/70 dev files (also for pitch and HNR; scripts/compat/
-        # frame_times.py). It decides exact-tie frame centres.
+        # frame_times.py). It decides exact-tie frame centers.
         t1 = duration / 2.0 - (n_frames * time_step) / 2.0 + time_step / 2.0
     else:
         t1 = (duration - (n_frames - 1) * time_step) / 2.0
@@ -307,7 +307,7 @@ def sound_to_intensity(
         t = t1 + i * time_step
         times[i] = t
 
-        # Centre on the sample nearest t; sample i sits at (i + 0.5) / sr.
+        # Center on the sample nearest t; sample i sits at (i + 0.5) / sr.
         if compat:
             # Nearest sample, in the form that reproduces Praat's output at
             # exact half-sample ties: floor(x + 1.5) - 1, not floor(x + 0.5) (equal in exact
@@ -337,6 +337,11 @@ def sound_to_intensity(
         # Subtract mean (DC removal) - documented: "first subtracting the mean"
         if subtract_mean:
             frame_samples = frame_samples - np.mean(frame_samples)
+            if compat:
+                # A second pass removes the rounding error of the first
+                # mean, so a constant signal leaves exactly zero, as in
+                # Praat's output (-300 dB; scripts/compat/edge_cases.py)
+                frame_samples = frame_samples - np.mean(frame_samples)
 
         # Compute weighted mean square
         # Formula: mean_sq = sum(x² × w) / sum(w)

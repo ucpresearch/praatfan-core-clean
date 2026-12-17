@@ -31,7 +31,7 @@ if __name__ == "__main__":
         print("   residual of f(i-p)+g(i+p) fit:", np.abs(res).max())
         g = c[len(du):]; f = c[:len(du)]
         print("   g(s) head:", g[:8]); print("   g(s) tail:", g[-8:])
-        print("   f(d) centre:", f[len(f)//2-4:len(f)//2+5])
+        print("   f(d) center:", f[len(f)//2-4:len(f)//2+5])
         # precision dependence
         for prec in (2, 10, 50, 200):
             x = np.zeros(n); x[n//3] = 1

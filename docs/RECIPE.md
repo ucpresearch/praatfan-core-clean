@@ -456,10 +456,10 @@ the window is one longest period long (1/pitch floor).
 🔬 **DETERMINED (black-box, 2026-11-02):** for each lag τ a fixed segment u is
 correlated with the same span shifted forward by τ. With pairs of unit impulses
 a fixed lag apart, Praat reports a candidate at that lag only when the first
-impulse lies in [centre − half frame − 1, centre − 5] samples, at every floor
+impulse lies in [center − half frame − 1, center − 5] samples, at every floor
 (63–150 Hz) and sample rate (8–44.1 kHz) tried. praatfan uses a segment of
 round((periodsPerWindow − 1) × period) − 3 samples starting half a frame + 1
-sample before the centre. (Before v0.1.16 it correlated the shrinking overlap
+sample before the center. (Before v0.1.16 it correlated the shrinking overlap
 of a two-period frame, which picked weak candidates near the ceiling.)
 
 📚 **STANDARD:** Normalized cross-correlation formula:

@@ -1,5 +1,5 @@
 """s64: ppw=2 (and 3): pair at (k-60, k+40) + third impulse 0.5 at b for every b; print positions (b-k) where
-r_h jumps by more than 1e-5 between neighbouring b, with the values either side. Known segment boundaries:
+r_h jumps by more than 1e-5 between neighboring b, with the values either side. Known segment boundaries:
 start = k-hw.., start+L0, start+M-1, start+M-1+L0. Other jumps = mean-window edges (or the local-peak rule)."""
 import numpy as np, sys
 from common import *

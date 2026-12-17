@@ -1,7 +1,7 @@
 """s82: Formant (burg) window weights, without implementing LPC. Pre-emphasis from 1e6 Hz (alpha = 0, s80).
 The sound is zero except a K-sample random probe. If the window weights are h[i] (i = 0..N-1 inside the
 window of s81), then Praat's result for the probe at window offset o must equal Praat's result for the
-re-weighted probe  probe[m]*h[o+m]/h[j0+m]  placed at the window centre offset j0 (LPC roots are scale-free).
+re-weighted probe  probe[m]*h[o+m]/h[j0+m]  placed at the window center offset j0 (LPC roots are scale-free).
 Residual = max |difference| in Hz over F1..F3, B1..B3 of that frame, for a family of window hypotheses.
 Also: frame grid rule for Formant (burg)."""
 import numpy as np, itertools
@@ -29,7 +29,7 @@ if __name__ == "__main__":
         f = call(mk(np.random.default_rng(0).standard_normal(n) * 0.1, sr), "To Formant (burg)", ts, 5, sr / 2, wl, 50)
         dur = n / sr; nf = int(np.floor((dur - 2 * wl) / ts)) + 1; t1 = 0.5 * dur - 0.5 * (nf - 1) * ts
         ok += call(f, "Get number of frames") == nf and abs(call(f, "Get time from frame number", 1) - t1) < 1e-12; tot += 1
-    print(f"frame grid nf = floor((dur - 2*wl)/ts)+1, centred: fits {ok} of {tot}")
+    print(f"frame grid nf = floor((dur - 2*wl)/ts)+1, centered: fits {ok} of {tot}")
     K = 24; rng = np.random.default_rng(4)
     hyps = []
     for alpha in (8, 10, 11, 11.5, 12, 12.5, 13, 14, 16):

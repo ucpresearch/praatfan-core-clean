@@ -160,6 +160,8 @@ class Formant:
         Returns:
             Formant frequency, or None if not present
         """
+        if unit.strip().lower() not in ("hertz", "bark"):
+            raise ValueError(f"unknown formant unit {unit!r} (expected Hertz or Bark)")
         if self.n_frames == 0:
             return None
 
@@ -565,7 +567,7 @@ _STAGE1_CHUNK_OVERLAP = 1 << 16
 
 
 # The low-pass stage below (_lowpass_fft_size, _lowpass_block) was written in
-# a clean-room setting from a behavioural specification alone; the rule it
+# a clean-room setting from a behavioral specification alone; the rule it
 # implements was measured against Praat's output
 # (docs/compat-findings.md, "Resampler"; scripts/cleanroom/resample_lowpass/).
 _LOWPASS_LEADING_ZEROS = 1000
@@ -656,7 +658,7 @@ def _double_compat(samples: np.ndarray) -> np.ndarray:
 def _out_pos(m: int, ratio: float, x0: Optional[float]) -> float:
     """Input-sample position of output sample m. x0 None: praatfan's axis,
     output m at (m + 0.5) / new_rate. Otherwise output 0 sits at input
-    position x0 (compat: the centred axis that Praat's output has)."""
+    position x0 (compat: the centered axis that Praat's output has)."""
     if x0 is None:
         return (m + 0.5) * ratio - 0.5
     if isinstance(x0, tuple):
@@ -751,7 +753,7 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
     The default mode is praatfan's own; its output is close to, but not
     equal to, that of Praat's ``Sound: Resample``. compat (compat="praat")
     reproduces Praat's output (see docs/compat-findings.md): the length
-    round(n * new / old) and a time axis centred in the original duration,
+    round(n * new / old) and a time axis centered in the original duration,
     output m at
     x1 + m / new_rate with x1 = (n / old - (n_out - 1) / new) / 2
     (black-box, 2026-12-08: 120/120 noise sounds at 8-48 kHz for the axis,
@@ -772,7 +774,7 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
     signal to ``new_nyquist``, stage 2 uses a pure sinc kernel (zero-
     crossings at integer input-sample offsets) with a Hann window of
     half-width ``precision + 0.5`` input samples — no ``1/step``
-    normalisation needed and no kernel stretching.
+    normalization needed and no kernel stretching.
 
     Sample-position formula in the default mode (sample m at (m + 0.5) / rate):
         ``x = (m + 0.5) × (old_rate/new_rate) − 0.5``
@@ -917,10 +919,10 @@ def sound_to_formant_burg(
         pre_emphasis_from: Pre-emphasis from frequency in Hz
         compat: Praat compatibility (compat="praat"; default False keeps
             praatfan's output byte for byte). Reproduces Praat's output:
-            the compat resample (length and centred axis, see _resample)
+            the compat resample (length and centered axis, see _resample)
             and frames placed on the resampled
             sound: n_frames = floor((n_out / rate - 2 * window_length) /
-            time_step) + 1, centred on the span of its samples (black-box,
+            time_step) + 1, centered on the span of its samples (black-box,
             2026-12-08: count and first time on 120/120 noise sounds).
 
     Returns:
@@ -934,14 +936,14 @@ def sound_to_formant_burg(
     target_rate = 2.0 * max_formant_hz
     # Resample in either direction: Praat's output shows it resamples upward
     # too (black-box: on 8 kHz input with a 5500 Hz ceiling its result
-    # equals analysing at 11 kHz).
+    # equals analyzing at 11 kHz).
     if target_rate != original_rate:
         samples = _resample(original_samples, original_rate, target_rate, compat=compat)
         sample_rate = target_rate
     else:
         samples = original_samples.copy()
         sample_rate = original_rate
-    # compat: time of sample 0 on the centred axis (see _resample)
+    # compat: time of sample 0 on the centered axis (see _resample)
     resampled_first_time = (len(original_samples) / original_rate - (len(samples) - 1) / sample_rate) / 2.0
 
     # Step 2: Pre-emphasis

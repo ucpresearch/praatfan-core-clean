@@ -1,4 +1,4 @@
-"""s62: localise the ppw>1 model error. For one frame, numerical derivative of r_h with respect to each sample
+"""s62: localize the ppw>1 model error. For one frame, numerical derivative of r_h with respect to each sample
 x[b] (Praat) minus the same derivative of the model (mean = 'P' window, Nraw = floor(P)+1). Where the difference
 is not ~0, the model treats sample b wrongly. Printed as runs over b - k."""
 import numpy as np, sys

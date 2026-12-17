@@ -1,4 +1,4 @@
-"""s61: Harmonicity (cc) ppw=2 and 3, frames with fractional centres: for the pair (a, a+L0), L0 = 200 and 60,
+"""s61: Harmonicity (cc) ppw=2 and 3, frames with fractional centers: for the pair (a, a+L0), L0 = 200 and 60,
 first/last a seen (value > -200), relative to k = floor(c). Tests whether segment 1 start follows floor(c-hw)
 or k - const, and the 'pair must reach c-P' limit seen in s52."""
 import numpy as np

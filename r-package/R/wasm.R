@@ -19,7 +19,7 @@
 #' too.  The bytes of the last file are kept in each V8 context, so several
 #' analyses of one file send it once.
 #'
-#' Parallel work: an engine runs one thread per call, so analysing several
+#' Parallel work: an engine runs one thread per call, so analyzing several
 #' files at once is the way to use more cores.  Each R process builds its own
 #' V8 context; PSOCK clusters (\code{parallel::makePSOCKcluster},
 #' \pkg{future}'s multisession) are the portable choice (Windows included).
@@ -81,7 +81,7 @@ NULL
   NULL
 }
 
-#' A fresh V8 context with a bundle loaded and initialised.
+#' A fresh V8 context with a bundle loaded and initialized.
 #'
 #' The glue is wasm-bindgen's \code{--target no-modules} output, which defines
 #' a global \code{wasm_bindgen}; \code{shim.js} supplies the UTF-8

@@ -496,9 +496,9 @@ fn compute_autocorrelation_fft(
 /// ```
 ///
 /// The segment's placement was measured black-box (2026-11-02) with pairs of
-/// unit impulses a fixed lag apart swept across the frame centre: Praat
+/// unit impulses a fixed lag apart swept across the frame center: Praat
 /// reports a candidate at that lag only when the first impulse lies in
-/// `[centre − half_window − 1, centre − 5]`, at every floor and sample rate
+/// `[center − half_window − 1, center − 5]`, at every floor and sample rate
 /// tried. Samples are mean-subtracted with the frame mean (Boersma 1993, step
 /// 3.2); positions outside the signal are zero. Same arithmetic as the
 /// Python `_compute_forward_cross_correlation`.
@@ -768,7 +768,7 @@ fn sinc_eq22(r: &[f64], x: f64, depth: usize, mirror: bool) -> f64 {
     }
     let fraction_left = x - i0 as f64;
     let last = r.len() as isize - 1;
-    // Past the end: r[last]. On AC r is the full window's normalised
+    // Past the end: r[last]. On AC r is the full window's normalized
     // correlation and r[last] is exactly 0 (the window ends at zero), so
     // this is zero padding (black-box 2026-12-09: same as zeros vs Praat;
     // cutting at half the window is worse).
@@ -841,7 +841,7 @@ fn compat_cc_correlation(
     let period = sample_rate / pitch_floor;
     let half_duration = 0.5 * (periods + 1.0) / pitch_floor;
     let n = samples.len() as isize;
-    let centre = libm::floor((t - 0.5 * dx) / dx) as isize;
+    let center = libm::floor((t - 0.5 * dx) / dx) as isize;
     let start = (libm::floor((t - half_duration - 0.5 * dx) / dx) as isize).max(0);
     let segment = 2 * libm::floor(periods * period / 2.0) as isize - 2;
     if segment < 1 {
@@ -851,8 +851,8 @@ fn compat_cc_correlation(
     let mut r = vec![0.0; segment + 1];
     let last_lag = segment.min(libm::floor(segment as f64 / periods) as usize + 2);
     let whole_period = libm::floor(period) as isize;
-    let lo = (centre - whole_period + 1).clamp(0, n) as usize;
-    let hi = (centre + whole_period + 1).clamp(0, n) as usize;
+    let lo = (center - whole_period + 1).clamp(0, n) as usize;
+    let hi = (center + whole_period + 1).clamp(0, n) as usize;
     let mean = if hi > lo {
         samples[lo..hi].iter().sum::<f64>() / (hi - lo) as f64
     } else {
@@ -887,7 +887,7 @@ fn compat_cc_correlation(
 
 /// r at a fractional lag for a compat cross-correlation frame: eq. 22 with
 /// depth min(depth, segment - floor(lag)), lags below 0 mirrored and lags
-/// past the segment left out; a cubic through the four neighbours at depth
+/// past the segment left out; a cubic through the four neighbors at depth
 /// 2, a line at depth 1.
 fn compat_cc_value(r: &[f64], lag: f64, segment: usize, depth: usize) -> f64 {
     if lag >= segment as f64 {
@@ -1467,11 +1467,11 @@ pub fn sound_to_pitch_internal_with(
 /// 6.1.38; how each rule was found: `docs/compat-findings.md`): an even
 /// window; the silence reference is the absolute maximum (when no
 /// `reference_peak` is given); candidates taken from lag 2, refined by Boersma (1993) eq. 22 with
-/// Brent maximisation, kept above VoicingThreshold / 2, ranked with the octave
-/// bonus, those above the ceiling dropped (CC: sampled maxima only up to the
-/// largest odd lag <= floor(sr / floor) - 3); the octave bonus anchored at the
+/// Brent maximization, kept above VoicingThreshold / 2, ranked with the octave
+/// bonus, those above the ceiling dropped (CC: the frame rules of
+/// `compat_cc_correlation` and `compat_cc_candidates`); the octave bonus anchored at the
 /// ceiling; the documented default of 15 candidates; the correlation itself
-/// reported as the strength; the arrangement of the frame times and centre
+/// reported as the strength; the arrangement of the frame times and center
 /// index that matches Praat's bit for bit.
 #[allow(clippy::too_many_arguments)]
 pub fn sound_to_pitch_internal_compat(
@@ -1618,7 +1618,7 @@ pub fn sound_to_pitch_internal_compat(
             (n, t1)
         }
     };
-    // compat: the same centred grid, in the arrangement that matches
+    // compat: the same centered grid, in the arrangement that matches
     // Praat's frame times bit for bit on 70/70 dev files for pitch and HNR
     let t1 = if compat {
         duration / 2.0 - (n_frames as f64 * time_step) / 2.0 + time_step / 2.0
@@ -1633,6 +1633,10 @@ pub fn sound_to_pitch_internal_compat(
     // praatfan's own design and deliberately not Praat's: Praat's output
     // follows the absolute maximum, which compat mode uses. The percentile
     // keeps a single loud transient from silencing the rest of the file.
+    // The value 99.99 was chosen in 2026-04 by least frame-level voicing
+    // disagreement with the output of a GPL engine on a few files (outputs
+    // only); scripts/compat/silence_reference_stability.py measures it
+    // independently.
     // A caller-supplied reference_peak (speech-scoped, see speech_reference.rs)
     // replaces the whole-file statistic entirely.
     let global_peak = if let Some(reference) = reference_peak {
@@ -1737,12 +1741,22 @@ pub fn sound_to_pitch_internal_compat(
         if compat && matches!(method, PitchMethod::Cc) {
             // Black-box (2026-12-08, unit impulse in faint noise): Praat's CC
             // output is reproduced by a local peak over the segment length,
-            // unweighted, centred on the frame position t * sr - 0.5
+            // unweighted, centered on the frame position t * sr - 0.5
             let segment_start = (t * sample_rate - 0.5 - 0.5 * (cc_segment_samples as f64 - 1.0)).round()
                 as isize
                 - start_sample;
-            let lo = segment_start.max(0) as usize;
-            let hi = (segment_start + cc_segment_samples as isize).min(window_samples as isize);
+            let mut lo = segment_start.max(0) as usize;
+            let mut hi = (segment_start + cc_segment_samples as isize).min(window_samples as isize);
+            // With more than one period per window (harmonicity) the region
+            // stops growing: floor(P / 2) + 1 samples on each side of the
+            // frame position, read from Praat's silence decisions
+            // (scripts/cleanroom/pitch_cc_frames/s96_hnr_local_peak.py)
+            let reach = libm::floor(0.5 * period_samples) as isize + 1;
+            if 2 * reach <= cc_segment_samples as isize {
+                let k = libm::floor((t - 0.5 / sample_rate) * sample_rate) as isize - start_sample;
+                lo = (k - reach + 1).max(0) as usize;
+                hi = (k + reach + 1).min(window_samples as isize);
+            }
             for j in lo..hi.max(0) as usize {
                 local_peak = local_peak.max(frame_samples[j].abs());
             }

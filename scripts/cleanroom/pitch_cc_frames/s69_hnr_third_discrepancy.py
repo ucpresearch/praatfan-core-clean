@@ -1,5 +1,5 @@
 """s69: ppw=2: pair (k-60,k+40) + third impulse 0.5 at b: Praat r_h minus model (zero-extended buffer, Nraw=M+1,
-mean k+-floor(P)), as a function of b (step 8). Localises which sample positions the model treats wrongly."""
+mean k+-floor(P)), as a function of b (step 8). Localizes which sample positions the model treats wrongly."""
 import numpy as np, sys
 from common import *
 from s66_hnr_impulse_grid import model, means

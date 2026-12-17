@@ -9,7 +9,7 @@ def raw_r(x, sr, F, t, mean_lo="sym", mean_hi=0, div=0, Moff=0, norm="both", Lma
     """r[L] for L = 0..Lmax. Segment 1 = M samples from the frame start; segment 2 = same, L later."""
     P = sr / F
     s, e = frame_bounds(sr, F, t)
-    if mean_lo == "sym":   # s14: mean window = floor(P) samples each side of the frame centre
+    if mean_lo == "sym":   # s14: mean window = floor(P) samples each side of the frame center
         c = t * sr - 0.5; hp = int(np.floor(P)); k = int(np.floor(c))
         seg = x[k - hp + 1:k + hp + 1 + mean_hi]
     else:
@@ -46,7 +46,7 @@ def sinc_interp(r, tau, depth, wtype="boersma"):
     return tot
 
 def interp_fast(r, tau, d, mirror=True):
-    """Vectorised windowed sinc of depth d at fractional lag tau; r = raw r for lags 0..len(r)-1;
+    """Vectorized windowed sinc of depth d at fractional lag tau; r = raw r for lags 0..len(r)-1;
     r(-k)=r(k) if mirror; terms beyond the last lag are skipped."""
     nl = int(np.floor(tau)); phil = tau - nl; phir = 1 - phil
     if phil == 0: return r[nl]
@@ -68,8 +68,8 @@ def depth_at(tau, M, D):
 
 def interp_rule(r, tau, M, D):
     """Interpolated r at fractional lag tau (s13-s41): depth d = min(D, M - floor(tau));
-    d >= 3: windowed sinc (mirror at lag 0); d == 2: Catmull-Rom cubic through the 4 neighbours (s41);
-    d == 1: linear (not separately verified; the maximiser then sits at the integer lag)."""
+    d >= 3: windowed sinc (mirror at lag 0); d == 2: Catmull-Rom cubic through the 4 neighbors (s41);
+    d == 1: linear (not separately verified; the maximizer then sits at the integer lag)."""
     if tau >= M: return r[M]
     d = depth_at(tau, M, D)
     nl = int(np.floor(tau)); p = tau - nl
@@ -100,7 +100,7 @@ def candidates(x, sr, F, t, very_accurate=False, vt=0.0):
             out.append((o.x, s, L, v))
     return out, r
 
-# ---------- generalisation to periods_per_window (Harmonicity cc), s50-s53 ----------
+# ---------- generalization to periods_per_window (Harmonicity cc), s50-s53 ----------
 def raw_r_ppw(x, sr, F, t, ppw, Lmax, mean="P"):
     dx = 1.0 / sr; x1 = 0.5 / sr; P = sr / F
     half = 0.5 * (ppw + 1.0) / F                      # half window duration

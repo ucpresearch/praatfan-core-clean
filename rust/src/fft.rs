@@ -2,7 +2,7 @@
 //!
 //! Every FFT in the crate goes through here. The transform is plain scalar
 //! Rust and its twiddle factors come from the pure-Rust `libm`, so results are
-//! bit-identical on every host: no CPU-dependent SIMD path and no host maths
+//! bit-identical on every host: no CPU-dependent SIMD path and no host math
 //! library. (rustfft, used before, picked a SIMD path at run time and built
 //! its twiddles with the host `sin`/`cos`.)
 //!

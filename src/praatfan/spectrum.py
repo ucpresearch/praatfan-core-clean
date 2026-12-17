@@ -222,20 +222,26 @@ class Spectrum:
         Returns:
             Band energy (Pa² s)
         """
-        if f_max <= 0:
+        if compat and f_max <= f_min:
+            # Praat's output for a band whose upper end is not above its
+            # lower end is the whole spectrum (edge_cases.py, part 4b).
+            f_min, f_max = 0.0, self._f_max
+        if f_max <= 0 and not compat:
             f_max = self._f_max
 
         if compat:
             # Each bin counts as a rectangle one bin width wide around its
-            # centre, cut at 0 Hz, at the Nyquist frequency and at the
+            # center, cut at 0 Hz, at the Nyquist frequency and at the
             # band's ends. Read from Praat's output on 301 random bands
             # (scripts/compat/edge_cases.py; docs/compat-findings.md).
-            nyquist = (self.n_bins - 1) * self._df
+            # The upper cut is half the sample rate, which for a spectrum
+            # of an odd number of samples lies above the last bin's center.
+            nyquist = self._f_max
             energy = 0.0
             for i in range(self.n_bins):
-                centre = i * self._df
-                low = max(centre - 0.5 * self._df, 0.0, f_min)
-                high = min(centre + 0.5 * self._df, nyquist, f_max)
+                center = i * self._df
+                low = max(center - 0.5 * self._df, 0.0, f_min)
+                high = min(center + 0.5 * self._df, nyquist, f_max)
                 if high > low:
                     energy += 2.0 * (self._real[i] ** 2 + self._imag[i] ** 2) * (high - low)
             return energy

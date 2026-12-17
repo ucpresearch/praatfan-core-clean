@@ -1,5 +1,5 @@
 ac, floor 77 Hz (half window 311.6883 samples): 12 files; 323 frames resolved, 3773 not
-2400 candidates, 33 distinct behaviours; right on:
+2400 candidates, 33 distinct behaviors; right on:
   318/323   36 forms (u = t, minus half the window in samples), e.g. floor((u - x1)/dx -1) +2; round((u - x1)/dx -0.5) +1
   316/323   24 forms (u = t, minus half the window in samples), e.g. ceil((u - x1)/dx -1) +1; rint((u - x1)/dx -0.5) +1
   265/323   94 forms (u = t - wd/2; u = t, minus (wd/2)/dx; u = t, minus wd*sr/2), e.g. round((u - x1)/dx -1) +2; floor((u - x1)/dx -0.5) +2

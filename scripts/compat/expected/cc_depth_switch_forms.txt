@@ -1,0 +1,35 @@
+sample rate 8000: 799 candidates at depth 700, 1004 at depth 70
+   integer lag of the raw maximum: does not separate (best single cut misplaces 102)
+   parabola vertex through the raw maximum: separates; cut between 3.33283 and 3.33336
+   refined lag (Praat's result): does not separate (best single cut misplaces 3)
+   centre of gravity of the three raw values: does not separate (best single cut misplaces 786)
+   period of the sine in the signal: does not separate (best single cut misplaces 8)
+   raw value at the maximum: does not separate (best single cut misplaces 780)
+   Praat's strength: does not separate (best single cut misplaces 795)
+sample rate 16000: 788 candidates at depth 700, 1015 at depth 70
+   integer lag of the raw maximum: does not separate (best single cut misplaces 112)
+   parabola vertex through the raw maximum: separates; cut between 3.33099 and 3.33353
+   refined lag (Praat's result): does not separate (best single cut misplaces 2)
+   centre of gravity of the three raw values: does not separate (best single cut misplaces 778)
+   period of the sine in the signal: does not separate (best single cut misplaces 4)
+   raw value at the maximum: does not separate (best single cut misplaces 772)
+   Praat's strength: does not separate (best single cut misplaces 788)
+sample rate 22050: 791 candidates at depth 700, 1012 at depth 70
+   integer lag of the raw maximum: does not separate (best single cut misplaces 110)
+   parabola vertex through the raw maximum: separates; cut between 3.33189 and 3.33369
+   refined lag (Praat's result): does not separate (best single cut misplaces 1)
+   centre of gravity of the three raw values: does not separate (best single cut misplaces 785)
+   period of the sine in the signal: does not separate (best single cut misplaces 7)
+   raw value at the maximum: does not separate (best single cut misplaces 769)
+   Praat's strength: does not separate (best single cut misplaces 791)
+sample rate 44100: 793 candidates at depth 700, 1010 at depth 70
+   integer lag of the raw maximum: does not separate (best single cut misplaces 110)
+   parabola vertex through the raw maximum: separates; cut between 3.33327 and 3.33544
+   refined lag (Praat's result): separates; cut between 3.38501 and 3.38775
+   centre of gravity of the three raw values: does not separate (best single cut misplaces 785)
+   period of the sine in the signal: does not separate (best single cut misplaces 4)
+   raw value at the maximum: does not separate (best single cut misplaces 772)
+   Praat's strength: does not separate (best single cut misplaces 791)
+parabola vertex through the raw maximum: separates at every sample rate; common interval (3.33327, 3.33336) samples
+   fractions p/q, q <= 12, inside it: 10/3 = 3.33333
+   as a frequency, between 0.30000 and 0.30001 of the sample rate; fractions inside: 3/10

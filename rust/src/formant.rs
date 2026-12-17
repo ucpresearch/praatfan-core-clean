@@ -970,7 +970,7 @@ const STAGE1_CHUNK_CORE: usize = 1 << 20;
 const STAGE1_CHUNK_OVERLAP: usize = 1 << 16;
 
 // The low-pass stage below (lowpass_fft_size, lowpass_block) was written in
-// a clean-room setting from a behavioural specification alone; the rule it
+// a clean-room setting from a behavioral specification alone; the rule it
 // implements was measured against Praat's output
 // (docs/compat-findings.md, "Resampler"; scripts/cleanroom/resample_lowpass/).
 // FFT backend: vendored smallft (see `rust/src/smallft/`).
@@ -1104,7 +1104,7 @@ impl CompatAxis {
 /// signal to the new Nyquist, stage 2 uses a *pure* sinc kernel (zero-
 /// crossings at integer input-sample offsets) with a Hann window of
 /// half-width ``precision + 0.5`` input samples — no ``1/step``
-/// normalisation, no kernel stretching.
+/// normalization, no kernel stretching.
 ///
 /// Sample-position formula (sample m at (m + 0.5) / rate):
 ///     ``x = (m + 0.5) × (old_rate/new_rate) − 0.5``
@@ -1121,7 +1121,7 @@ pub(crate) fn resample(samples: &[f64], old_rate: f64, new_rate: f64) -> Vec<f64
 /// [`resample`] with the `compat = "praat"` switch. `compat = true`
 /// reproduces the output of Praat's `Sound: Resample` at precision 50
 /// (black-box, to ~1e-11; scripts/compat/resample_blackbox.py): length
-/// round(n * new / old), the output axis centred in the original duration,
+/// round(n * new / old), the output axis centered in the original duration,
 /// the low-pass cut measured from Praat's output, and
 /// stage 2 by Boersma (1993) eq. 22 with depth = precision, shrinking near
 /// the ends.
@@ -1185,7 +1185,7 @@ fn resample_two_stage_with(
     };
     let ratio = old_rate / new_rate;
     let window_half_width = (precision as f64) + 0.5;
-    // compat: the centred output axis (first sample time, period) and
+    // compat: the centered output axis (first sample time, period) and
     // the input's (first sample time, period). Output m sits at input
     // position (x1 + m * dx - x1_in) / dx_in; this arrangement, with these
     // forms of x1 and dx, reproduces Praat's axis bit for bit and its samples
@@ -1507,7 +1507,7 @@ pub fn sound_to_formant_burg_poles(
 /// `compat = true` reproduces Praat's output (black-box against Praat
 /// 6.1.38, see `docs/compat-findings.md`): the compat resampler (see
 /// [`resample_compat`]);
-/// frames placed on the resampled sound and its centred time axis, in the
+/// frames placed on the resampled sound and its centered time axis, in the
 /// arithmetic that reproduces Praat's frame times bit for bit; an even
 /// window starting one sample after floor(position) - n / 2; the Gaussian
 /// scaled by (mid + 1).
@@ -1532,7 +1532,7 @@ pub fn sound_to_formant_burg_compat(
     // ensuring we can accurately represent formants up to that frequency.
     // Resample in either direction: Praat's output shows it resamples upward
     // too (black-box: on 8 kHz input with a 5500 Hz ceiling its result
-    // equals analysing at 11 kHz).
+    // equals analyzing at 11 kHz).
     let target_rate = 2.0 * max_formant_hz;
     let (samples, sample_rate) = if target_rate != original_rate {
         let resampled =
@@ -1551,7 +1551,7 @@ pub fn sound_to_formant_burg_compat(
     //
     // Filter: x'[i] = x[i] - α × x[i-1]
     // where α = exp(-2π × F × Δt), F = pre_emphasis_from frequency
-    // compat: time of sample 0 on the centred axis (see resample_compat)
+    // compat: time of sample 0 on the centered axis (see resample_compat)
     let resampled_first_time = (original_samples.len() as f64 / original_rate
         - (samples.len() as f64 - 1.0) / sample_rate)
         / 2.0;

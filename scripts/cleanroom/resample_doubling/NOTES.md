@@ -42,7 +42,7 @@ is on the real part.  DC gain 1, Nyquist gain 0.
 (s13 printed a mis-indexed table; s14 is the usable one.)
 
 ## s15  first forward model (fwd.py): 1e-15 at n=2096, 2000, 49 (N=4096,o=1000,U=205) and n=48, 5 (N=2048,U=103).
-U=102 at N=2048 fails (2e-3); o=1048 or centred padding fails.
+U=102 at N=2048 fails (2e-3); o=1048 or centered padding fails.
 
 ## s16_sweeps.py (s16_a.out, s16_b.out)  exhaustive sweeps, n = 5,48,49,300,2096,2097,6192
 winner / best non-winner (max abs error on unit noise):
@@ -67,7 +67,7 @@ At both ends of every regime, among 40 candidate N (2^k, 3*2^k, 5*2^k) the winne
 * bisection (10 old rates from 0.01 to 1e6): triggers iff |new/old - 2| < 1e-6 (boundary located to adjacent
   doubles; < vs <= at exactly 1e-6 not resolvable).  Relative in the ratio, not absolute in Hz.
 * inside the tolerance the output is bitwise equal to exact doubling, with dx_out = dx_in/2 (not 1/new).
-* no such neighbourhood at ratios 1.5, 2.5, 3, 4, 8 (they follow the general model at r(1+-1e-7)).
+* no such neighborhood at ratios 1.5, 2.5, 3, 4, 8 (they follow the general model at r(1+-1e-7)).
 
 ## s19_verify.py (s19.out)  final table: worst 2.7e-15 over 23 lengths x 5 rates x 5 precisions; grid facts.
 
@@ -75,6 +75,6 @@ At both ends of every regime, among 40 candidate N (2^k, 3*2^k, 5*2^k) the winne
 * o = 1000 == 1000 + N/2.
 * U = ceil(N/20) == floor(N/20)+1 == N - floor(0.95 N) for powers of two (N/20 never an integer); 5% vs 95% forms not separable.
 * "N >= n+2000" == "N > n+1999"; equally "2N >= 2n+4000".
-* the element numbering/"T = N-2" is my parametrisation; any packing giving bin N/2-1-q gains (Re (2q+1)/U, Im 2q/U),
+* the element numbering/"T = N-2" is my parametrization; any packing giving bin N/2-1-q gains (Re (2q+1)/U, Im 2q/U),
   Nyquist 0, is the same thing.
 * trigger: |new/old-2| vs |new*dx-2| vs |new-2 old| < 1e-6 old are not separable.

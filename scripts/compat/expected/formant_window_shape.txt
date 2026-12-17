@@ -1,4 +1,4 @@
-frame grid nf = floor((dur - 2*wl)/ts)+1, centred: fits 108 of 108
+frame grid nf = floor((dur - 2*wl)/ts)+1, centered: fits 108 of 108
 hypothesis: max residual (Hz) over 3 settings x 8 offsets; residual at offset 0 (outermost samples) per setting
    gauss alpha=12.5 D=(N+1)/2 edge_subtracted=True: max 4.99e+01 | offset-0 residuals ['4.1e+01', '1.1e+01', '1.1e+01'] | interior max 2.4e+01
    gauss alpha=12 D=N/2 edge_subtracted=True: max 5.05e+01 | offset-0 residuals ['3.2e+01', '1.9e+01', '6.0e+00'] | interior max 9.0e+00

@@ -3,7 +3,7 @@ sound the frames must leave free, and where the first frame sits
 (docs/compat-findings.md, "Frame grids").
 
 Nothing is assumed about the constants. For each analysis, sounds of
-random length are analysed at random settings and Praat's frame count nx,
+random length are analyzed at random settings and Praat's frame count nx,
 period dx and first time x1 are read.
 
   step    dx times the pitch floor (or divided by the window length) is
@@ -14,7 +14,7 @@ period dx and first time x1 are read.
           analysis's unit (periods of the floor; window lengths) and the
           bounds of all sounds are intersected. An empty intersection
           means no margin of that form exists.
-  first   x1 is compared with three placements: frames centred in the
+  first   x1 is compared with three placements: frames centered in the
           sound, starting M/2 after the start, ending M/2 before the end.
   ties    lengths where (duration - M)/dx is a whole number, to see
           whether Praat's count takes that frame: scored for the duration
@@ -118,11 +118,11 @@ def run(name, params, unit, praat, ours, fixed_step, rng, count=160):
             if margin is not None:
                 break
         print(f"  value with the fewest decimals in that interval: {margin:g}; {len(cases)} sounds")
-    tally = {"centred": 0, "from the start": 0, "from the end": 0}
+    tally = {"centered": 0, "from the start": 0, "from the end": 0}
     for x, sr, p, n, nx, dx, x1 in cases:
         dur = n / sr
         m = (margin or 0.0) * unit(p)
-        forms = {"centred": (dur - (nx - 1) * dx) / 2, "from the start": m / 2,
+        forms = {"centered": (dur - (nx - 1) * dx) / 2, "from the start": m / 2,
                  "from the end": dur - m / 2 - (nx - 1) * dx}
         for k, v in forms.items():
             tally[k] += abs(v - x1) < 1e-9

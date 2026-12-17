@@ -13,7 +13,7 @@ All numbers come from the scripts in this directory. Python:
 - When 0.499268 appeared in step 1, I did the arithmetic 2045/4096 in my head before any sweep.
 - "Power of two", "1000 samples of padding" felt familiar when they came out. I cannot tell whether
   that is memory of an implementation or just that they are round numbers. They were not used as
-  sweep centres: N was swept over every integer, the offset over every integer in [0, N).
+  sweep centers: N was swept over every integer, the offset over every integer in [0, N).
 
 ## Step 1 (s01_impulse.py): impulses at ratio 2
 
@@ -34,7 +34,7 @@ not shift-invariant.
 
 D(d) = M[i,p] - M[i+2,p-2] removes g. Family: periodic brick wall with period N, bins < K kept, bin K
 with weight c/2, c in {0,1,2}. Swept every integer N in [101, 20000], every K in [1, N/2], every c.
-n=101: N=4096, K=1023, c=1, err 3e-16. Tied: K=1025 (err 3e-16); artefact of using odd lags only
+n=101: N=4096, K=1023, c=1, err 3e-16. Tied: K=1025 (err 3e-16); artifact of using odd lags only
 (fixed in step 5). Best other N: 4987 (2.8e-10).
 
 ## Step 4 (s04_offset.py): the single edge function
@@ -62,7 +62,7 @@ Fits N = smallest power of two >= n + 2000 (even n resolved in step 14: 48 -> 20
 
 ## Step 7 (s07_J.py): other ratios; DEAD END first
 
-Parametrised the cut as J = number of kept real coefficients in the order DC, Re1, Im1, Re2, ...
+Parametrized the cut as J = number of kept real coefficients in the order DC, Re1, Im1, Re2, ...
 (J even = bin J/2 real part only). Swept every J in 0..NF for both stage-2 variants (interpolate on the n
 samples only / on the whole filtered buffer). First run: only 16000->8000 odd n and 44100->10000 matched;
 all others stuck at 1e-3..1e-1.
@@ -104,7 +104,7 @@ best runner-up 7e-6. Winning J is even in 122 cases, odd in 100. Candidate formu
 ## Step 15/16/17: verification and the position arithmetic
 
 First verification (positions = r.xs()*old - 0.5) gave errors growing linearly with n (3.6e-10 at
-n = 300000). Step 16: at ratio 2 with odd n, a centred position formula gives 1e-15 on most of the
+n = 300000). Step 16: at ratio 2 with odd n, a centered position formula gives 1e-15 on most of the
 file, so stage 1 is exact and the residue is rounding in the output positions. Step 17: tried 9
 floating-point orderings using the x1 and dx that Praat reports for both sounds. Winner (<= 4.4e-15
 on 6 large cases): pos = ((r.x1 + k*r.dx - s.x1)/s.dx + 1.0) - 1.0, i.e. the position is formed in a

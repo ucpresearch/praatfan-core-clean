@@ -2,7 +2,7 @@
 % Please edit documentation in R/wasm.R
 \name{.pf_wasm_load}
 \alias{.pf_wasm_load}
-\title{A fresh V8 context with a bundle loaded and initialised.}
+\title{A fresh V8 context with a bundle loaded and initialized.}
 \usage{
 .pf_wasm_load(glue, wasm)
 }

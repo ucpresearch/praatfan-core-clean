@@ -2059,7 +2059,7 @@ class PraatfanCoreSound(BaseSound):
         if extra:
             raise NotImplementedError(
                 "this praatfan_gpl wheel has no native CC pitch, so it cannot "
-                "honour max_candidates / very_accurate; update it")
+                "honor max_candidates / very_accurate; update it")
         import warnings
         warnings.warn(
             "praatfan_gpl wheel does not expose to_pitch_cc; falling back to "

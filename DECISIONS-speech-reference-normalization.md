@@ -227,7 +227,7 @@ Assertions:
    `burst` and `speech` are confined to frames within ±2 s of the
    burst.
 3. **Explicit reference**: passing the *same* float to both signals →
-   identical output outside the ±2 s neighbourhood.
+   identical output outside the ±2 s neighborhood.
 4. **Scale invariance**: `(8*x, reference_peak=8*r)` is bit-identical
    to `(x, reference_peak=r)`.
 5. **Estimator sanity (isolated event)** on `burst`: `reference_peak`

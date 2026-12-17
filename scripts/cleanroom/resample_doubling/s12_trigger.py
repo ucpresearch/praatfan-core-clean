@@ -1,5 +1,5 @@
 """When does the special path trigger?  Detector: max|Praat - general model| > 1e-6 (noise, prec 50; also prec 2).
-Part A: mechanically generated ratios.  Part B: ulp neighbourhood of doubling, candidate floating-point predicates."""
+Part A: mechanically generated ratios.  Part B: ulp neighborhood of doubling, candidate floating-point predicates."""
 import numpy as np, itertools, fractions
 from common import *
 rng = np.random.default_rng(7)
@@ -25,7 +25,7 @@ print("PART A2: random non-special ratios in (1,8): 300 random (old,new) pairs, 
       sum(special(o, o*r)[0] for o, r in zip(rng.uniform(100, 1e5, 300), rng.uniform(1.0001, 8, 300))))
 print("PART A3: n dependence at exact doubling, n=2..300 all trigger?", all(special(8000, 16000, n)[0] for n in range(2, 300)),
       " prec in 2,3,10,50,200,1000:", [special(8000, 16000, 37, p)[0] for p in (2, 3, 10, 50, 200, 1000)])
-print("PART B: ulp neighbourhood.  2000 random old (float), new = 2*old shifted by u ulps")
+print("PART B: ulp neighborhood.  2000 random old (float), new = 2*old shifted by u ulps")
 preds = {
  "new == 2*old":            lambda o, nw, dx: nw == 2*o,
  "new*dx == 2":             lambda o, nw, dx: nw*dx == 2,
@@ -51,4 +51,4 @@ for old in olds:
         for k, f in preds.items(): score[k] += (bool(f(old, nw, dx)) == t)
 print(" triggers by ulp offset:", ntrig, "of", len(olds), "each")
 for k, v in sorted(score.items(), key=lambda t: -t[1]): print("  %-34s agrees %d / %d" % (k, v, total))
-print("PART C: wider neighbourhood: new = 2*old*(1+eps):", {eps: sum(special(o, 2*o*(1+eps))[0] for o in olds[:200]) for eps in (1e-15, 1e-13, 1e-11, 1e-9, 1e-7, 1e-5, -1e-15, -1e-13, -1e-9, -1e-5)}, "of 200")
+print("PART C: wider neighborhood: new = 2*old*(1+eps):", {eps: sum(special(o, 2*o*(1+eps))[0] for o in olds[:200]) for eps in (1e-15, 1e-13, 1e-11, 1e-9, 1e-7, 1e-5, -1e-15, -1e-13, -1e-9, -1e-5)}, "of 200")

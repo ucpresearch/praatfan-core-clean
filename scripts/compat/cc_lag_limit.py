@@ -1,7 +1,7 @@
 """Pitch CC: the last lag at which Praat counts a peak (compat-findings.md,
 "Pitch (CC)", "The lag limit").
 
-A pure tone of integer period m (samples) is analysed by "To Pitch (cc)";
+A pure tone of integer period m (samples) is analyzed by "To Pitch (cc)";
 Praat lists a candidate at sr/m in mid-file frames only while m <= M. The
 script finds M for many sample rates and floors. Result (2026-12-09, all 42
 settings incl. the ones in the document): M is the largest odd number

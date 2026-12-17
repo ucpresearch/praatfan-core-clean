@@ -1,4 +1,4 @@
-"""Which samples count towards the "local absolute peak" of Boersma (1993)
+"""Which samples count toward the "local absolute peak" of Boersma (1993)
 eq. 23 (docs/compat-findings.md, "The local peak, read from Praat").
 
 Praat stores, per pitch frame, the ratio local peak / global peak (the
@@ -8,7 +8,7 @@ the unit sample, so the region can be read without assuming a rule:
 
   d = (index of the unit sample) - (frame time * rate - 0.5)
 
-is the offset of the unit sample from the frame centre, in samples. With
+is the offset of the unit sample from the frame center, in samples. With
 a time step of one sample every offset is visited. The script prints the
 lowest and highest offset that counts, and scores generated rules for the
 region against the observed on/off pattern, each with an equal chance.
@@ -61,7 +61,7 @@ def region_rules():
             rules[f"|d| <  {name}"] = lambda P, d, h=h: np.abs(d) < h(P)
         else:
             rules[f"|d| <= {name}"] = lambda P, d, h=h: np.abs(d) <= h(P)
-    # a run of L whole samples from index rnd(c - L/2 + e), c the frame centre
+    # a run of L whole samples from index rnd(c - L/2 + e), c the frame center
     # (t * rate - 0.5): the unit sample at offset d is entry -rnd(-d - L/2 + e)
     rounders = (("floor", np.floor), ("round", lambda v: np.floor(v + 0.5)), ("ceil", np.ceil))
     scalar = (("floor", math.floor), ("round", lambda v: math.floor(v + 0.5)), ("ceil", math.ceil))
@@ -72,7 +72,7 @@ def region_rules():
                 k = -rnd(-d - 0.5 * L + e)
                 return (k >= 0) & (k < L)
             length = (f"{a} " if a > 1 else "") + f"{lname}(P" + (f"/{a})" if a > 1 else ")") + (f" {c:+d}" if c else "")
-            rules[f"run of L = {length} samples from {rname}(centre - L/2 {e:+g})"] = rule
+            rules[f"run of L = {length} samples from {rname}(center - L/2 {e:+g})"] = rule
     return rules
 
 

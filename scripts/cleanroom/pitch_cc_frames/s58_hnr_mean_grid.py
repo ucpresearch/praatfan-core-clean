@@ -1,5 +1,5 @@
 """s58: Harmonicity (cc), ppw = 2 and 3: brute-force the mean window [k+a, k+b] (a, b in samples relative to
-k = floor(c)) that minimises max |r_h - model| over frames. Coarse grid, then fine around the best."""
+k = floor(c)) that minimizes max |r_h - model| over frames. Coarse grid, then fine around the best."""
 import numpy as np, itertools
 from common import *
 from model import interp_rule

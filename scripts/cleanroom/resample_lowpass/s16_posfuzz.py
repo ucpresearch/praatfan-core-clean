@@ -10,9 +10,9 @@ for old, new, n in ((16000, 11000, 300000), (22050, 16000, 70000), (16000, 8000,
     step = old / new
     cands = {
         "xs*old-0.5 (as read)": pos,
-        "centred: (n-1)/2 + (k-(m-1)/2)*old/new": (n - 1) / 2 + (k - (m - 1) / 2) * step,
-        "pos0 + k*old/new, pos0 centred": ((n - 1) / 2 - (m - 1) / 2 * step) + k * step,
-        "(x1+k*dx)*old-0.5, x1 centred in time": ((0.5 * n / old - 0.5 * (m - 1) / new) + k / new) * old - 0.5,
+        "centered: (n-1)/2 + (k-(m-1)/2)*old/new": (n - 1) / 2 + (k - (m - 1) / 2) * step,
+        "pos0 + k*old/new, pos0 centered": ((n - 1) / 2 - (m - 1) / 2 * step) + k * step,
+        "(x1+k*dx)*old-0.5, x1 centered in time": ((0.5 * n / old - 0.5 * (m - 1) / new) + k / new) * old - 0.5,
     }
     print(f"{old}->{new} n={n} m={m}  m vs n*new/old={n*new/old:.4f}")
     for name, p in cands.items():

@@ -16,9 +16,9 @@ as base64 of their little-endian float64 bytes, in chunks, into one
 preallocated ``Float64Array`` (a long recording never becomes one giant JS
 string; V8 caps a string at ~512M characters).
 
-V8 flags: mini-racer initialises V8 with ``--single-threaded`` unless told
+V8 flags: mini-racer initializes V8 with ``--single-threaded`` unless told
 otherwise, which turns off V8's background compilation threads (where wasm
-tier-up to the optimising compiler normally happens). V8 is initialised here
+tier-up to the optimizing compiler normally happens). V8 is initialized here
 with no flags -- its defaults. (Measured 2026-10-15: a 60 s formant analysis
 took 2.02 s with V8's defaults and 2.05 s with ``--single-threaded``, so for
 this engine it is a precaution, not a speed-up.) The engine itself runs
@@ -26,7 +26,7 @@ single-threaded inside a call (wasm32 has no rayon); parallelism is across
 processes, each with its own context.
 
 One context per process, created lazily and cached by pid. Calls into a
-context are serialised by a lock. A Rust panic is a wasm trap, after which the
+context are serialized by a lock. A Rust panic is a wasm trap, after which the
 instance's memory may be inconsistent: the context is marked broken and
 replaced on the next call.
 
@@ -130,7 +130,7 @@ class Engine:
         _V8_STARTED = True
         try:
             pmr.init_mini_racer(flags=V8_FLAGS, ignore_duplicate_init=True)
-        except Exception:                         # noqa: BLE001 - initialised by someone
+        except Exception:                         # noqa: BLE001 - initialized by someone
             pass                                  # else: their flags stand
         self._lock = threading.Lock()
         self._ctx = pmr.MiniRacer()
@@ -332,7 +332,7 @@ def _close_all():
     """Close every context at interpreter exit, while threads still run.
 
     Left to the garbage collector, a ``MiniRacer`` is closed from ``__del__``
-    during finalisation, after Python has stopped scheduling daemon threads,
+    during finalization, after Python has stopped scheduling daemon threads,
     and closing joins mini-racer's event-loop thread: the process can hang at
     exit. An ``atexit`` hook runs before that point."""
     with _ENGINES_LOCK:

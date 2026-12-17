@@ -1,7 +1,7 @@
 """s85: s83/s84 were invalid within `order` samples of the window ends: a textbook Burg recursion sums its
 forward/backward errors over the frame, so a probe closer than the LPC order (10) to an end is not
 shift-equivalent. Here: own textbook Burg (reflection k = 2 sum(f b)/sum(f^2+b^2)) + polynomial roots, compared
-with Praat (a) on full-frame noise, (b) on a probe at the window ends pre-divided by the hypothesised weights.
+with Praat (a) on full-frame noise, (b) on a probe at the window ends pre-divided by the hypothesized weights.
 Pre-emphasis from 1e6 Hz (none). Residual = max |dHz| over the formant frequencies both sides report."""
 import numpy as np
 from common import *

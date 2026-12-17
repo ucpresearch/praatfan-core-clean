@@ -61,7 +61,7 @@ EPS = float(np.finfo(np.float64).eps)
 
 #: Smallest ``periods_per_window`` for which the AC estimator is well posed.
 #:
-#: The AC method normalises the signal autocorrelation by the analysis
+#: The AC method normalizes the signal autocorrelation by the analysis
 #: window's own autocorrelation, ``r_norm(tau) = (r_x(tau)/r_x(0)) /
 #: (r_w(tau)/r_w(0))``, and searches lags up to ``sample_rate/pitch_floor``.
 #: The window is ``periods_per_window/pitch_floor`` long, so the longest lag
@@ -74,7 +74,7 @@ EPS = float(np.finfo(np.float64).eps)
 #: (i.e. zero to within rounding, and of arbitrary sign) at 1.0. The maximum
 #: correlation observed on conversational speech follows directly: 1.13 at
 #: 3.0 periods per window, 1.76 at 2.0, and 35.9 at 1.0 -- the last two being
-#: impossible for a normalised correlation.
+#: impossible for a normalized correlation.
 #:
 #: Praat refuses lower values with a user-visible message ("Number of
 #: periods per window must be at least 3.0"); note that parselmouth's ``Sound.to_harmonicity_ac()`` wrapper
@@ -159,7 +159,7 @@ class Harmonicity:
             (correlation not resolvable from 1). Both are excluded from the
             interpolation stencil rather than mixed into it: a single nan
             frame would otherwise poison every query within +/-2 frames, and a
-            -200 frame would drag its neighbours 200 dB downward. If every
+            -200 frame would drag its neighbors 200 dB downward. If every
             frame in the stencil is a marker, that marker is returned
             verbatim; ``interpolation="nearest"`` always returns the raw frame
             value.
@@ -203,7 +203,7 @@ class Harmonicity:
 
             if any(_is_marker(y) for y in (y0, y1, y2, y3)):
                 # Catmull-Rom weights are negative at the outer taps, so
-                # dropping frames and renormalising the survivors lets the
+                # dropping frames and renormalizing the survivors lets the
                 # remaining weights cancel to nearly zero and the quotient
                 # explode. Degrade to the two central frames instead: their
                 # weights are non-negative and sum to 1, so the result stays
@@ -240,9 +240,9 @@ class Harmonicity:
             return float(v_lo * (1.0 - frac) + v_hi * frac)
         # A marker is present, so there is nothing to interpolate along. Fall
         # back to the frame the query actually sits nearest: that returns the
-        # real reading when the query leans towards it, and returns the marker
-        # when it leans towards the marker -- rather than silently borrowing a
-        # neighbour's value for a frame that holds no measurement.
+        # real reading when the query leans toward it, and returns the marker
+        # when it leans toward the marker -- rather than silently borrowing a
+        # neighbor's value for a frame that holds no measurement.
         nearest = i_lo if frac < 0.5 else i_hi
         return float(self._values[nearest])
 

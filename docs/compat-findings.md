@@ -4,9 +4,13 @@ This is the record of the black-box work behind praatfan's Praat-compatibility
 mode (`compat`, spec draft in `docs/pipe-compat.md`). For each difference it
 gives the observation that raised the question, the experiment that settled
 it, the numbers, and what is still open. Every rule here was found by
-looking at Praat's *outputs*. Nothing comes from Praat's source code or from
-any implementation derived from it. The only other sources are Boersma (1993)
-and Praat's public manual, cited where used.
+looking at Praat's *outputs*. Praat's source code was not consulted. The
+other sources are Boersma (1993) and Praat's public manual, cited where
+used, with two exceptions that `docs/HISTORY.md` discloses: design notes
+passed on in 2026-04 by a GPL sibling project, from which the two-stage form
+of the resampler came (re-derived here in "Resampler", E1 to E6), and the
+choice of the default mode's silence reference, which was made by comparing
+voicing with that project's output (see "The silence reference").
 
 Started 2026-12-08. Python engine first; the Rust engine follows the same rules.
 
@@ -81,7 +85,7 @@ bonus still enters the path finder.
 
 Boersma (1993, eqs. 21–22) gives two ways to refine a peak between lags: a
 parabola, which we used, and a windowed sinc. Arm S evaluates r at fractional
-lags with eq. 22 and maximises it with Brent's method (Press et al.).
+lags with eq. 22 and maximizes it with Brent's method (Press et al.).
 - **Effect:** F0 median 0.0145 → 0.0052 Hz.
 - **Depth:** 70. The value was not found by the sweep: it had been the
   default of our sinc helper since 2026-01, and it is documented. Praat's
@@ -220,10 +224,10 @@ candidates (F ≤ 600 Hz, 14,322 candidates, 3 files):
 | parabola | 5.0e-2 | 3.0 |
 
 **Frame conventions.** `cc_conv_search.py` grids:
-- the segment start relative to the centre;
+- the segment start relative to the center;
 - the segment length;
 - the mean (frame, span, none);
-- the centre rounding.
+- the center rounding.
 
 The best combination: start c − n/2 − 1, length round(sr/floor) − 3, frame
 mean. Those are the conventions our default already uses, found black-box in
@@ -231,7 +235,7 @@ mean. Those are the conventions our default already uses, found black-box in
 
 **The local peak.** A unit impulse swept through faint noise past a CC frame
 lights Praat's per-frame intensity only for offsets −104.5 … +104.5 around
-t·sr − 0.5. That's 210 samples, the segment length, unweighted and centred on
+t·sr − 0.5. That's 210 samples, the segment length, unweighted and centered on
 the frame. We had used ±half a floor period (213 samples). Voiced-only-by-us
 frames went from 639 to 613.
 
@@ -272,12 +276,12 @@ are in Buckeye, whose loud transients are what the percentile is for.
 `center_index_forms.py` reads Praat's placement of every frame from its
 output (the analysis is run with each of the two possible samples, and a
 frame counts when exactly one reproduces Praat's strength to 1e-6), then
-scores 2400 generated rules. AC: the rule in use, a centre sample
+scores 2400 generated rules. AC: the rule in use, a center sample
 `floor((t − x1)/dx) + 1` with half the window's samples on each side, wins
 at floors 75, 77 and 110 Hz (306/306, 318/323, 392/396). CC is different:
 the window is placed by its start time, first sample
 `floor((t − wd/2 − x1)/dx) + 1` with wd the window duration in seconds,
-3939 of 3939 frames at 75 Hz and 3907 of 3908 at 110 Hz (the centre-sample
+3939 of 3939 frames at 75 Hz and 3907 of 3908 at 110 Hz (the center-sample
 rules reach at most 3900). With it, on the dev set: voicing disagreements
 72 → 8 of 242,376 frames, F0 p99 0.23 → 0.016 Hz, strength p99 0.008 →
 below 5e-4.
@@ -307,8 +311,8 @@ convention reproduces it:
 
 | window | median \|dr\| |
 |---|---|
-| Gaussian (Boersma 1993 postscript), twice the length, even, centred at round(t·sr) | **1.2e-5** |
-| Hanning, any length / centre tried | 1.4e-3 |
+| Gaussian (Boersma 1993 postscript), twice the length, even, centered at round(t·sr) | **1.2e-5** |
+| Hanning, any length / center tried | 1.4e-3 |
 
 That is Praat's "very accurate" option, used silently for HNR. The first
 integration also moved the frames: "very accurate" places frames for the
@@ -328,7 +332,7 @@ Praat's candidate rules the result reverses: on 32 TIMIT files, p99 fell from
 With a high floor (window 3/floor, max lag 1/floor), eq. 22's 70 taps run
 past the last lag of r. The implementation repeats r[last], which on AC is
 exactly 0: the window ends at zero, so its own autocorrelation, and with it
-the normalised r, is 0 at the last lag (13,023 such refinements checked on a
+the normalized r, is 0 at the last lag (13,023 such refinements checked on a
 fixture at a 500 Hz floor). Against Praat (12 TIMIT files,
 `scripts/compat/ac_tail_lags.py`): repeating r[last] and zero padding are
 identical (8 kHz, floor 250: 55 voicing mismatches of 13,390, |dF| median
@@ -341,7 +345,7 @@ Baseline: median 0.0033 dB, p99 0.097 dB, max 1.83 dB.
 
 **What did not explain it.** `int_frame_search.py` scored 1613 frames under:
 - odd / even / exact-time window grids;
-- two centre conventions;
+- two center conventions;
 - three mean conventions;
 - Kaiser β 10–40, squared windows, durations 6.4–9.6/floor.
 
@@ -356,21 +360,21 @@ weights directly. At 16 kHz with a 100 Hz floor:
 - a Kaiser-20 window at those positions is off by 0.6 %;
 - a fitted Kaiser gives β = 20.2392091, with an rms log error of 2e-8.
 
-The fit is in `int_impulse.py` and starts from nothing: the centre (every
+The fit is in `int_impulse.py` and starts from nothing: the center (every
 whole and half sample near the largest weight), the half width (continuous)
 and the shape parameter are all free, for a Kaiser and for a Gaussian
 shape, from starting values 3, 10, 20, 40 and 60. At four settings (16 kHz
 / 100 Hz, 8 kHz / 200 Hz, 16 kHz / 75 Hz, 22.05 kHz / 133 Hz) every start
 ends at β = 20.239209 and a half width of exactly 3.2/floor·sr samples
 (512.0000, 128.0000, 682.6667, 530.5263); the best Gaussian is at 0.6, and
-a centre half a sample off at 2e-2 or worse. The manual names the window
+a center half a sample off at 2e-2 or worse. The manual names the window
 "Kaiser-20 … sidelobes below −190 dB"; the measured β is the constant. It
 equals 2π² + 0.5 to the eight digits the fit resolves. `docs/RECIPE.md`
 (2026-01) already listed "β = 2π² + 0.5" among its untested options without
 a source; the value in the code is the one this fit returns, not that
 entry.
 
-**Exact ties.** At 8 kHz the frame at 0.5 s centres on sample 3999; at 16
+**Exact ties.** At 8 kHz the frame at 0.5 s centers on sample 3999; at 16
 kHz on 8000. Both positions are x.5 ties. Praat's index arithmetic,
 (t − x1)/dx with x1 = 0.5/sr and dx = 1/sr, rounds 3999.4999… down and
 7999.5 up and reproduces both.
@@ -384,13 +388,13 @@ that land exactly on half-sample ties where our t1 differs from Praat's in
 the last bits. t1 = dur/2 − ((m−1)·dt)/2 bit-matches Praat on 58 of 70 files.
 No closed form found for the rest, which differ by 16–192 ulps.
 
-**Closed (2026-12-09): t1 and the centre index.** Praat's t1 here is
+**Closed (2026-12-09): t1 and the center index.** Praat's t1 here is
 0.032 − 1.3e-15 on the Buckeye chunks: off by about one ulp of a number near
 30, which suggests it is formed from large intermediates such as the
 sound's midpoint and the total span of the frames. Searching that family
 (`frame_times.py`) gave t1 = mid − (nf·dt)/2 + dt/2 with mid = (n·dx)/2,
 bit-exact on 70/70 files, and the same for pitch AC/CC and HNR AC/CC. That
-left 26 frames on exact half-sample ties. The centre index floor((t −
+left 26 frames on exact half-sample ties. The center index floor((t −
 x1)/dx + 1.5) − 1 takes the same sample as round((t − x1)/dx) in exact
 arithmetic but rounds the sum as Praat does, and removes all 26.
 
@@ -399,7 +403,7 @@ display precision), no finite/−300 mismatches.
 
 **The same in pitch and HNR.** Pitch and HNR frame times were bit-equal to
 Praat's on 0/70 files before; with this t1 on 70/70. About 10 % of pitch
-frames sit on exact half-sample positions, so the centre index matters too:
+frames sit on exact half-sample positions, so the center index matters too:
 - AC: round half up in the form floor((t − x1)/dx + 1). Pitch AC F0 p99
   0.018 → 0.008 Hz; voicing mismatches 111 → 108.
 - CC: round half down, ceil((t − x1)/dx). Voicing mismatches 84 → 79; the
@@ -415,10 +419,10 @@ median 0.45 Hz and p99 72 Hz.
 4500–5500 Hz) settle the rule:
 - **Length:** Praat's resample produces round(n·to/fs) samples (116/120; the
   rest are rounding ties).
-- **Time axis:** centred in the original duration,
+- **Time axis:** centered in the original duration,
   x1 = (n/fs − (n_out − 1)/to)/2 (120/120).
 - **Frame count:** frames go over the resampled sound, n_frames =
-  floor((n_out·dx − 2·window)/dt) + 1, centred on its samples (120/120).
+  floor((n_out·dx − 2·window)/dt) + 1, centered on its samples (120/120).
 
 The Buckeye chunks were exact ties: 59.95/0.00625 = 9592 exactly. Praat gives
 9592 frames. Computing the duration as n·(1/sr), the form pitch and intensity
@@ -433,7 +437,7 @@ convention gives F1 median 1.0e-5 Hz, p90 1.3e-4 Hz:
   the same scale;
 - pre-emphasis placement makes no difference.
 
-The next best convention (rounded centre) was 100× worse.
+The next best convention (rounded center) was 100× worse.
 
 Result: no grid mismatches; F1 median 0.044 Hz (TIMIT 0.099), p99 27 Hz.
 
@@ -537,7 +541,7 @@ tried every FFT size N, zero padding a and first zeroed packed index p:
 - **Where the 2000 and the 1000 came from.** They were not found by that
   search. Both had been in the default resampler since 2026-04-26, with no
   recorded experiment, and the 2026-12-08 search tried only paddings of 0,
-  500, 1000 and centred, at two FFT sizes. On 2026-12-16 they were searched
+  500, 1000 and centered, at two FFT sizes. On 2026-12-16 they were searched
   for from nothing, twice:
   - `scripts/compat/resample_pad.py`: every FFT size from n to 12288,
     powers of two or not, every number of leading zeros, cut index within 4
@@ -547,10 +551,13 @@ tried every FFT size N, zero padding a and first zeroed packed index p:
     (n = 2095 → 2097, 6191 → 6193, 14383 → 14385, i.e. N ≥ n + 2000); then
     eight rate pairs with the interpolation stage applied. 1000 is the only
     padding exact in every case (1e-13; best other 1e-7).
-  - `scripts/cleanroom/resample_lowpass/`: an independent run in an empty
-    directory, given only the manual's text and Praat's output, with no
-    access to this repository. It started from impulse responses with no
-    filter family assumed and arrived at the same rule, exact to 6e-15 on
+  - `scripts/cleanroom/resample_lowpass/`: a separate run in an empty
+    directory, given the manual's text and Praat's output and no file of
+    this repository. It was not free of priors: its task text said there
+    are two stages, and project instructions loaded into its context
+    mentioned an FFT brick-wall low-pass (its `NOTES.md` lists what it
+    knew beforehand). It started from impulse responses, tested the filter
+    family before using it, and arrived at the same rule, exact to 6e-15 on
     eight rate pairs for n from 10 to 300000. Its `NOTES.md` is the log.
   The padding is determined only up to an equivalence when the cut index is
   even (1000 + k·N/2 give the same filter at ratio 2), and not at all when
@@ -679,7 +686,7 @@ ID3v2 + ID3v1 tags, stereo, and a block of random bytes inserted mid-stream.
   the standard decode. Lengths still match. Mono files cannot use intensity
   stereo.
 - **Damaged streams.** After junk inserted mid-stream, Praat's decoder
-  skips one more frame than ours while resynchronising, so the rest of the
+  skips one more frame than ours while resynchronizing, so the rest of the
   file is offset by a frame. Not pursued.
 
 **Implementation.** `gapless: "praat"` (pipe, Python, R), the default under
@@ -691,19 +698,25 @@ differs).
 
 ## Spectrogram (not implemented)
 
-**The grid.** 9 settings (16 / 22.05 / 44.1 kHz × 5 / 25 / 50 ms) all fit:
+Read from the grid of Praat's Spectrogram object (frame and band counts,
+steps, first centers). The rules were first found by trial without a saved
+script; `spectrogram_grid.py` is the record. It checks them on 18 settings
+(16 / 22.05 / 44.1 kHz × 5 / 25 / 50 ms × two step requests) and scores the
+alternatives named below. All 18 fit:
 - **Minimum steps (documented in the manual):** the frequency step becomes
   at least √π/(8·window) and the time step at least window/(8√π).
-- **FFT size:** nfft is the smallest power of two ≥ max(Gaussian window
-  samples, sr/step).
-- **Bands:** each band sums B = floor(step/(sr/nfft)) FFT bins from bin 0, so
-  dy = B·sr/nfft and the first band centre is (B − 1)/2 · sr/nfft.
+- **FFT size:** the smallest power of two ≥ max(2·window·rate, rate/step).
+  With the window counted once 9/18 fit, four times 6/18.
+- **Bands:** each band sums B = floor(step/(rate/nfft)) FFT bins from bin 0,
+  so dy = B·rate/nfft and the first band center is (B − 1)/2 · rate/nfft
+  (rounding B up: 0/18; to nearest: 10/18).
 - **Band count:** ny = floor(fmax/dy).
-- **Time grid:** the step is centred over n·dx − 2·window.
+- **Time grid:** floor((duration − 2·window)/step) + 1 frames, centered
+  (duration − window: 3/18; the others 0/18).
 
-**The values.** With an even-length Gaussian window, Praat's band value is
-the band mean of |FFT|² divided by Σw². The ratio is constant to 0.1 % at
-50 ms but varies by 1.8 % at 5 ms, so a short-window detail is still missing.
+The values inside the bands were not derived: an earlier note here gave a
+candidate normalization that held to 0.1 % at 50 ms and 1.8 % at 5 ms, with
+no saved script, so it is not kept as a finding.
 
 ## Window lengths that are not whole samples (2026-12-10)
 
@@ -734,11 +747,11 @@ recorded search that needs no switch.
   whole-sample window show the same 1e-3 to 1e-2 Hz medians.
 - **Intensity.** No whole-sample length works. Praat keeps the window's
   exact duration: the half width is H = 3.2/min_pitch·sr samples with its
-  fraction, the samples are the offsets −floor(H) … floor(H) from the centre
+  fraction, the samples are the offsets −floor(H) … floor(H) from the center
   sample, and the Kaiser shape is taken at offset/H. Median 7e-10 dB at all
   45 settings (it was 1e-4 to 5e-4 dB, p99 0.02 dB, wherever H was not
   whole). Placing the window on the frame's exact time instead of the
-  centre sample is worse (1e-3 dB).
+  center sample is worse (1e-3 dB).
 
 ## Frame grids, read from Praat (2026-12-16)
 
@@ -749,14 +762,14 @@ analysis, and Praat's frame count, period and first time are read.
 
 | Analysis | Step, as observed | Margin M bounded to | First frame | Default engine: same count and first time |
 |---|---|---|---|---|
-| pitch AC | 0.75/floor | (2.9925, 3.0000] / floor | centred 160/160 | 160/160 |
-| pitch CC | 0.25/floor | (1.9994, 2.0000] / floor | centred | 160/160 |
-| harmonicity AC, 4.5 periods | given | (8.997, 9.002] / floor | centred | 160/160 |
-| harmonicity AC, 3 periods | given | (5.983, 6.000] / floor | centred | 160/160 |
-| harmonicity CC, 1 period | given | (1.990, 2.007] / floor | centred | 160/160 |
-| harmonicity CC, 2 periods | given | (2.988, 3.000] / floor | centred | 160/160 |
-| intensity | 0.8/floor | (6.3949, 6.4000] / floor | centred | 160/160 |
-| formant, ceiling = Nyquist | window/4 | 2.0000 window lengths | centred | 160/160 |
+| pitch AC | 0.75/floor | (2.9925, 3.0000] / floor | centered 160/160 | 160/160 |
+| pitch CC | 0.25/floor | (1.9994, 2.0000] / floor | centered | 160/160 |
+| harmonicity AC, 4.5 periods | given | (8.997, 9.002] / floor | centered | 160/160 |
+| harmonicity AC, 3 periods | given | (5.983, 6.000] / floor | centered | 160/160 |
+| harmonicity CC, 1 period | given | (1.990, 2.007] / floor | centered | 160/160 |
+| harmonicity CC, 2 periods | given | (2.988, 3.000] / floor | centered | 160/160 |
+| intensity | 0.8/floor | (6.3949, 6.4000] / floor | centered | 160/160 |
+| formant, ceiling = Nyquist | window/4 | 2.0000 window lengths | centered | 160/160 |
 
 The margin is the M in nx = floor((duration − M)/dx) + 1: each sound bounds
 it from both sides and the bounds are intersected. So the frames leave 3
@@ -783,10 +796,10 @@ sounds; nothing is fitted.
 - Intensity reference: sines of amplitude 1e-4, 1e-2 and 0.5 give a
   reference mean square of 4.000000e-10 (the manual's 2·10⁻⁵ Pa, squared).
 - Formant analysis resamples upward: a sound sampled at 8 or 10 kHz,
-  analysed with a 5500 or 5000 Hz ceiling, gives the same values to the
+  analyzed with a 5500 or 5000 Hz ceiling, gives the same values to the
   last digit as Praat's own Resample to twice the ceiling followed by an
   analysis at that rate (difference 0 in all 152 frames, three cases);
-  analysing at the sound's own rate differs by 21 to 65 Hz in F1.
+  analyzing at the sound's own rate differs by 21 to 65 Hz in F1.
 - The depth of that resampling: Resample at every depth from 1 to 100,
   then the analysis. Depth 50 reproduces To Formant exactly (0 Hz); the
   next best, 62, is 0.011 Hz off.
@@ -800,18 +813,18 @@ noise plus one unit sample, a time step of one sample, and the ratio is
 large exactly in the frames whose region contains the unit sample. Sixteen
 settings (two rates, four floors, two lengths), 400 generated rules for
 the run of samples (length forms a·rnd(P/a) + c, start forms
-rnd(centre − L/2 + e)), P the floor period in samples:
+rnd(center − L/2 + e)), P the floor period in samples:
 
 | | run length | start | settings exact | next best |
 |---|---|---|---|---|
-| AC | 2·floor(P/2) + 2 | ceil(centre − L/2 + 0.5) | 16/16 | 15/16 |
-| CC | 2·floor(P/2) − 2 | floor(centre − L/2 + 1) | 16/16 | 12/16 (other lengths: 11/16) |
+| AC | 2·floor(P/2) + 2 | ceil(center − L/2 + 0.5) | 16/16 | 15/16 |
+| CC | 2·floor(P/2) − 2 | floor(center − L/2 + 1) | 16/16 | 12/16 (other lengths: 11/16) |
 
 Inside the region the AC weight follows a Hann window over 3 periods (the
 analysis window; rms difference 1.6e-3, Hamming 1e-2, the Gaussian 1.8e-2)
 and the CC weight is flat (5e-6).
 
-The default mode counts the samples within half a period of its centre
+The default mode counts the samples within half a period of its center
 sample, 2·floor(P/2) + 1 of them: one fewer than Praat for AC and three
 more for CC. That is kept (defaults do not move). Compat AC uses the same
 region as the default; compat CC uses the run read here, which is also the
@@ -868,7 +881,7 @@ credited there).
 `window_support.py` changes one sample of a noise sound and lists the
 frames whose values change at all: those are the frames that use the
 sample. With a time step of 0.731 samples every offset between sample and
-frame centre occurs and none is an exact tie. Twelve settings per
+frame center occurs and none is an exact tie. Twelve settings per
 analysis, none with a whole-sample window; the same 400 generated rules,
 W the nominal window in samples:
 
@@ -953,10 +966,10 @@ derivation below found 70 without being given it (its `s13`: 4e-16 at
 - **Digital silence:** Praat reports no formants in such frames, and so
   do we.
 - **Spectrum band energy:** Praat counts each bin as a rectangle one bin
-  width wide around its centre, cut at 0 Hz, at the Nyquist frequency and
+  width wide around its center, cut at 0 Hz, at the Nyquist frequency and
   at the band's ends (1e-13 over 301 random bands). praatfan counts every
   whole bin from floor(f1/df) to ceil(f2/df). The two agree when both ends
-  fall half-way between bin centres or cover the whole spectrum; otherwise
+  fall half-way between bin centers or cover the whole spectrum; otherwise
   praatfan counts up to about one bin too much at each end, which is large
   for a band narrower than a few bins. `compat = "praat"` uses Praat's
   rule (both engines, 1e-13 against Praat); the default keeps whole bins.
@@ -979,12 +992,12 @@ than measured: the form of the windowed sinc (Boersma's eq. 22) and the
 Gaussian-minus-edge window with α = 12. Both are in the published paper
 and the manual; their parameters here were chosen by residual.
 
-Notation: sample k is centred at (k + 0.5)/rate, c = t·rate − 0.5,
+Notation: sample k is centered at (k + 0.5)/rate, c = t·rate − 0.5,
 P = rate/floor.
 
 **Pitch (cc).**
 - Frame grid: step 0.25/floor when 0 is given; count
-  floor((duration − 2/floor)/step) + 1, centred (476 of 476 settings).
+  floor((duration − 2/floor)/step) + 1, centered (476 of 476 settings).
 - The correlated segment has M = 2·floor(P/2) − 2 samples (66 of 66) and
   starts at floor((t − 1/floor)·rate − 0.5), not below 0 (144 of 144 ties).
 - r(L) = Σ y(start + j)·y(start + j + L) / sqrt(Σ y(start + j)² ·
@@ -1005,7 +1018,7 @@ P = rate/floor.
   the maximum stops (lag differences up to 9e-6 samples).
 
 **Harmonicity (cc)** with w periods per window.
-- Frame count floor((duration − (w + 1)/floor)/step) + 1, centred (756 of
+- Frame count floor((duration − (w + 1)/floor)/step) + 1, centered (756 of
   756).
 - Segment M = 2·floor(w·P/2) − 2 from floor((t − (w + 1)/(2·floor))·rate −
   0.5); r(L) as above for L up to min(M, floor(M/w) + 2) and 0 beyond; the
@@ -1024,7 +1037,7 @@ length × rate.
 - N = 2·floor(W) samples from ceil(c) − floor(W) (first 199 of 200 frames,
   last 198 of 200; one miss is an exact tie).
 - Weight (exp(−12·p²) − exp(−12)) / (1 − exp(−12)) with
-  p = (i − (N − 1)/2) / ((N + 1)/2): centred on the samples, not on the
+  p = (i − (N − 1)/2) / ((N + 1)/2): centered on the samples, not on the
   frame time, and not zero at the ends (5.6e-7 for N = 550). With the
   agent's own Burg and root finder this reproduces Praat's formants to
   1e-11 Hz, including probes that make the outermost samples dominate;
@@ -1053,8 +1066,8 @@ still misses 18 of 2,912 frames at six unusual settings, all frames whose
 position falls exactly between two samples.
 
 **Resample, precision 1:** linear interpolation between the two
-neighbouring samples (1e-13, 33 settings), 0 for output positions outside
-the first and last sample centres. Not used by any analysis.
+neighboring samples (1e-13, 33 settings), 0 for output positions outside
+the first and last sample centers. Not used by any analysis.
 
 ## Default-mode checks (2026-12-17)
 
@@ -1082,7 +1095,7 @@ experiment:
   dB).
 - Spectrum: N/2 + 1 bins of rate/N, with N the number of samples, or the
   next power of two when "fast" is on (14 of 14; values to 7e-11).
-- Extract part takes the samples whose centres lie in the interval, which
+- Extract part takes the samples whose centers lie in the interval, which
   is the same as rounding both ends (300 of 300).
 - The bandwidth of a root is −ln|z|·rate/π (ratio to Praat's
   1.000000000000 on 726 formants).
@@ -1092,8 +1105,11 @@ experiment:
 Eq. 23 compares each frame's local peak with one value for the whole
 sound, so every frame's voicing depends on the rest of the file. Praat's
 output follows the absolute maximum; praatfan's default uses the 99.99th
-percentile of |x|, which is our own choice. Until now the comparison
-behind that choice was not recorded.
+percentile of |x|, which is our own choice. It was made on 2026-04-22 by
+picking, among a few statistics, the one whose voicing decisions disagreed
+least with the output of the GPL sibling engine on one long recording and
+the fixtures (outputs only; the comparison table was kept in private notes
+and no script was saved). The test below is independent of that engine.
 
 `silence_reference_stability.py` measures the dependence directly. For
 each recording and each candidate statistic it computes the reference
@@ -1136,6 +1152,63 @@ The default stays at the 99.99th percentile (defaults do not change).
 This test records what that choice buys; it does not show that it is the
 best one.
 
+## Second review: searches redone with every candidate scored (2026-12-17)
+
+A second review by the GPL sibling project (which parts, and why; no
+values) pointed at three constants of the clean-directory derivation whose
+searches used grids that could have been aimed, and at searches with no
+saved output. They were redone so that nothing is chosen by hand:
+
+- **The two depths** (`s93_depth_every_integer.py`). With a 10 Hz floor
+  (M = 1598) every integer cap from 1 to 1500 is scored on candidates whose
+  lag is small enough that only the cap matters. "Very accurate": best 700
+  (1.5e-16; 699 and 701 give 6e-9). Standard, first-pass lag ≥ 4: best 70
+  (1.2e-16; 69 and 71 give 7e-5). Standard, lag < 3: best 700. In each
+  group exactly one depth is within a factor 10 of the best.
+- **What switches between them** (`s94_depth_switch_forms.py`). Seven
+  quantities are tried as the predictor at 8, 16, 22.05 and 44.1 kHz, about
+  1800 candidates each. Only the vertex of the parabola through the raw
+  maximum separates the two classes at every rate; the cut lies in
+  (3.33327, 3.33336) samples, and the only fraction p/q with q ≤ 12 in
+  that interval is 10/3 (as a frequency: 3/10 of the sample rate). The
+  refined lag misplaces 1 to 3 candidates at three of the rates.
+- **The last lag in Harmonicity (cc)** (`s95_hnr_last_lag_forms.py`). For
+  72 settings the Lr that reproduces Praat is measured by trying every
+  value from floor(P) − 4 to floor(P) + 6 (one fits each time). Of 2,100
+  generated formulas one fits all 72: min(M, floor(M/w) + 2). The next
+  best fits 64.
+
+The same review reported behavior differences under compat, each checked
+here against Praat before anything was changed:
+
+- **Harmonicity (cc), more than one period per window:** compat marked too
+  few frames silent (6 to 19 of 160 on one speech file at threshold 0.1).
+  `s96_hnr_local_peak.py` reads the local-peak region from Praat's silence
+  decisions with a probe sample and scores 252 generated rules on 48,527
+  frames. Best (3 frames misplaced): floor(P/2) + 1 samples on each side
+  of the frame position, and never more than the M samples already used
+  for Pitch (cc), where M is smaller. After the change 0 to 3 frames per
+  setting differ on three speech files.
+- **Band energy** (`edge_cases.py`, part 4b). For a spectrum made from an
+  odd number of samples the last bin's center is below half the sample
+  rate; the rectangle of that bin runs up to half the sample rate (310
+  bands: 1e-12; cutting at the center loses the bin). A band whose upper
+  end is not above its lower end gives the whole spectrum in Praat,
+  "3000 .. 0" included; compat now does the same.
+- **Queries** (`default_checks.py`, part 2b). Between two frames Praat
+  interpolates in the unit (pitch in mel, ERB, semitones, logHertz;
+  formants in Bark): 1e-13 against 1e-3 to 1e-5 for converting the
+  interpolated Hertz. "Hertz (logarithmic)" answers in Hertz, interpolating
+  the logarithms. Next to an unvoiced frame the answer is the nearer
+  frame's value, undefined when that frame is unvoiced (12/12). Praat
+  refuses "semitones" without a reference. Compat does all four; the
+  default mode keeps Hertz interpolation, the nearest voiced frame and
+  "semitones" = re 100 Hz, and gives "Hertz (logarithmic)" its meaning.
+- **Intensity of a constant signal:** Praat gives −300 dB, compat gave
+  about −200 to −240 (the rounding error of the mean). Compat now
+  subtracts the mean a second time, which leaves exactly zero; speech
+  values are unchanged to the digits shown before.
+
 ## Scripts
 
 All in `scripts/compat/`. They read the dev set from the scratch directory
@@ -1157,6 +1230,8 @@ named in each script (`ROOT`).
 | `edge_cases.py` | pre-emphasis start, formant range, silence, band-energy bin rule, refused settings |
 | `default_checks.py` | very-accurate frames, query units, spectrum size, extract part, bandwidth formula (rows of `docs/provenance.md`) |
 | `silence_reference_stability.py` | voicing stability of six silence references when 10 % of a recording is left out (needs long recordings; not in `run_all.py`) |
+| `spectrogram_grid.py` | Praat's spectrogram grid against the written rules, with alternatives |
+| `../cleanroom/pitch_cc_frames/s93`–`s96` | second-review searches: every integer depth, the depth switch, the last harmonicity lag, the harmonicity local peak |
 | `hnr_cc_edge_repeat.py` | whether Praat repeats its harmonicity (cc) edge frames (not in `run_all.py`) |
 | `../cleanroom/pitch_cc_frames/` | cross-correlation frames, harmonicity (cc) frames, the formant window, from an empty directory |
 | `ac_frame_search.py`, `ac_taper_depth_search.py` | AC frame conventions; eq. 22 taper and depth |

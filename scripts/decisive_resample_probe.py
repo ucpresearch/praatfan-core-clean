@@ -1,4 +1,4 @@
-"""Decisive probe of Praat's Sound: Resample behaviour.
+"""Decisive probe of Praat's Sound: Resample behavior.
 
 Blackbox-only (via parselmouth). Answers Q1–Q6 in the task brief.
 No Praat source code is read.
@@ -62,12 +62,12 @@ def q1_precision_effect():
         diff = float(np.max(np.abs(y - base))) if len(y) == len(base) else float("nan")
         print(f"  {p:>7d} | {maxabs:.4e} | {nnz:>6d} | {diff:.3e}")
     # Measure "support" at each precision: first index where kernel goes to 0
-    # Use p=1 vs p=50 difference to tell if precision is honoured.
+    # Use p=1 vs p=50 difference to tell if precision is honored.
     p1, p50 = results[1], results[50]
     if np.allclose(p1, p50, atol=1e-13):
         print("-> precision IGNORED (p=1 identical to p=50)")
     else:
-        print(f"-> precision HONOURED. p=1 diff from p=50: max={np.max(np.abs(p1 - p50)):.3e}")
+        print(f"-> precision HONORED. p=1 diff from p=50: max={np.max(np.abs(p1 - p50)):.3e}")
 
 
 # ---------------------------------------------------------------------------

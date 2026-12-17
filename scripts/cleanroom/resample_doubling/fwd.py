@@ -1,6 +1,6 @@
-"""Parametrised forward model used by the sweeps (model.py is the final frozen version).
+"""Parametrized forward model used by the sweeps (model.py is the final frozen version).
  buffer of N zeros, x at offset o; real FFT; element gains; spectrum zero-extended to 2N; inverse; out[i] = z[i0 + i].
- Element order (my parametrisation only): e = 0..N-1 = [re0, re1, im1, re2, im2, ..., re_{N/2-1}, im_{N/2-1}, re_{N/2}]
+ Element order (my parametrization only): e = 0..N-1 = [re0, re1, im1, re2, im2, ..., re_{N/2-1}, im_{N/2-1}, re_{N/2}]
  gain(e) = clip((T - e)/U, 0, 1)."""
 import numpy as np
 def taper(N, T, U):

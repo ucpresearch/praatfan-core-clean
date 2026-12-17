@@ -63,7 +63,7 @@ ggplot2.}
 \value{
 With \code{format = "matrix"}, an object of class
 \code{pf_spectrogram}: a list with
-\code{file} (the path as given), \code{times} (frame centres, s), \code{freqs} (Hz),
+\code{file} (the path as given), \code{times} (frame centers, s), \code{freqs} (Hz),
 \code{power} (a \code{length(times)} x \code{length(freqs)} matrix of
 linear power), \code{time_step}, \code{frequency_step} (as used) and
 \code{settings}.  It has \code{plot()}, \code{print()} and

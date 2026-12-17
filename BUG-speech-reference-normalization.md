@@ -87,5 +87,5 @@ burst = speech.copy(); burst[sr*300:sr*300+sr//2] = 0.9    # one 0.5 s event
 v0 = Sound(speech, sr).to_pitch_ac(...).values()
 v1 = Sound(burst,  sr).to_pitch_ac(...).values()
 # BUG: v1 goes unvoiced far from the burst; with reference_peak from the
-# estimator, differences should be confined to the burst neighbourhood.
+# estimator, differences should be confined to the burst neighborhood.
 ```

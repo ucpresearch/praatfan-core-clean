@@ -20,7 +20,7 @@
 //!
 //! These values were found through black-box testing against parselmouth
 //! (revised 2026-11-02, v0.1.15):
-//! - **DP1**: Frames are centred in the sound; their count is
+//! - **DP1**: Frames are centered in the sound; their count is
 //!   floor((n·dx − 6.4/min_pitch) / time_step) + 1, with the duration taken
 //!   as n_samples · (1/sample_rate)
 //! - **DP3**: Window type - the documented Kaiser-20 (β = 20). (Until 0.1.14:
@@ -292,10 +292,10 @@ fn kaiser_window_over(n: usize, half_width: f64, beta: f64) -> Vec<f64> {
 ///
 /// From Praat manual documentation:
 ///
-/// 1. **Frame Timing**: Frames are centred in the sound (see DP1 in the
+/// 1. **Frame Timing**: Frames are centered in the sound (see DP1 in the
 ///    module docs).
 ///
-/// 2. **Sample Extraction**: For each frame, extract samples centred on the
+/// 2. **Sample Extraction**: For each frame, extract samples centered on the
 ///    sample nearest the frame time (sample i sits at (i + 0.5) / sr).
 ///
 /// 3. **DC Removal**: Subtract the mean (DC component) from the samples.
@@ -354,7 +354,7 @@ pub const COMPAT_INTENSITY_BETA: f64 = 20.2392090;
 /// `compat = false` is byte-identical to [`sound_to_intensity_with`].
 /// `compat = true` reproduces Praat's output (black-box against Praat
 /// 6.1.38, see `docs/compat-findings.md`): Kaiser beta 20.2392090; the
-/// arrangement of the frame times and of the centre index that matches
+/// arrangement of the frame times and of the center index that matches
 /// Praat's at exact half-sample ties; digital silence is -300 dB instead
 /// of -inf.
 pub fn sound_to_intensity_compat(
@@ -407,7 +407,7 @@ pub fn sound_to_intensity_compat(
         kaiser_window(window_samples, if compat { COMPAT_INTENSITY_BETA } else { 20.0 })
     };
 
-    // Frame timing (black-box, 2026-11-02): frames are centred in the sound,
+    // Frame timing (black-box, 2026-11-02): frames are centered in the sound,
     // their count set by a span of 6.4 / min_pitch. The duration is taken as
     // n_samples * (1 / sample_rate): at exact frame boundaries only that form
     // reproduced Praat's count.
@@ -418,7 +418,7 @@ pub fn sound_to_intensity_compat(
     let t1 = if compat {
         // Same value in the arrangement that rounds like Praat's output:
         // matches Praat's frame times bit for bit on 70/70 dev files
-        // (scripts/compat/frame_times.py); decides exact-tie centres
+        // (scripts/compat/frame_times.py); decides exact-tie centers
         duration / 2.0 - (n_frames as f64 * time_step) / 2.0 + time_step / 2.0
     } else {
         (duration - (n_frames - 1) as f64 * time_step) / 2.0
@@ -433,14 +433,14 @@ pub fn sound_to_intensity_compat(
 
     // Process each frame (in parallel, order-preserving; bit-identical to a
     // serial loop since each frame's arithmetic is unchanged)
-    // Weight normalisation, identical for every frame
+    // Weight normalization, identical for every frame
     let window_sum: f64 = window.iter().sum();
 
     let frames: Vec<(f64, f64)> = map_frames(n_frames, || vec![0.0; window_samples], |frame_samples, i| {
         // Frame center time
         let t = t1 + i as f64 * time_step;
 
-        // Centre on the sample nearest t; sample i sits at (i + 0.5) / sr.
+        // Center on the sample nearest t; sample i sits at (i + 0.5) / sr.
         let center_sample = if compat {
             // floor(x + 1.5) - 1 rather than floor(x + 0.5): equal in exact
             // arithmetic, but this form reproduces Praat's output at exact
@@ -470,7 +470,13 @@ pub fn sound_to_intensity_compat(
         // This removes any DC offset that would inflate the intensity
         // and ensures we measure only the AC (varying) component
         if subtract_mean {
-            let mean: f64 = frame_samples.iter().sum::<f64>() / frame_samples.len() as f64;
+            let mut mean: f64 = frame_samples.iter().sum::<f64>() / frame_samples.len() as f64;
+            if compat {
+                // A second pass removes the rounding error of the first
+                // mean, so a constant signal leaves exactly zero, as in
+                // Praat's output (-300 dB; scripts/compat/edge_cases.py)
+                mean += frame_samples.iter().map(|s| s - mean).sum::<f64>() / frame_samples.len() as f64;
+            }
             for s in frame_samples.iter_mut() {
                 *s -= mean;
             }

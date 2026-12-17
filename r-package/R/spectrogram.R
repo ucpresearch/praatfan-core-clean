@@ -36,7 +36,7 @@
 #'   ggplot2.
 #' @return With \code{format = "matrix"}, an object of class
 #'   \code{pf_spectrogram}: a list with
-#'   \code{file} (the path as given), \code{times} (frame centres, s), \code{freqs} (Hz),
+#'   \code{file} (the path as given), \code{times} (frame centers, s), \code{freqs} (Hz),
 #'   \code{power} (a \code{length(times)} x \code{length(freqs)} matrix of
 #'   linear power), \code{time_step}, \code{frequency_step} (as used) and
 #'   \code{settings}.  It has \code{plot()}, \code{print()} and
@@ -192,7 +192,7 @@ as.data.frame.pf_spectrogram <- function(x, row.names = NULL, optional = FALSE, 
 
 #' Draw a spectrogram.
 #'
-#' Grey-scale, dark = loud, as Praat paints it.  The power is converted to
+#' Gray-scale, dark = loud, as Praat paints it.  The power is converted to
 #' dB (\code{10 * log10(power)}), given a pre-emphasis of
 #' \code{pre_emphasis} dB per octave (0 dB at 1000 Hz) so that the weaker
 #' high frequencies show, and everything more than \code{dynamic_range} dB
@@ -203,12 +203,12 @@ as.data.frame.pf_spectrogram <- function(x, row.names = NULL, optional = FALSE, 
 #' @param pre_emphasis  dB per octave (default 6; 0 = none).
 #' @param max_db        Level drawn darkest, on the same dB scale; \code{NULL}
 #'   (default) = the loudest point after pre-emphasis.
-#' @param col           Colours from quiet to loud (default grey, white to
+#' @param col           Colors from quiet to loud (default gray, white to
 #'   black).
 #' @param xlab,ylab,main Axis labels and title.
 #' @param smooth        Display smoothing: each cell shows the mean linear
 #'   power of the cells within \code{smooth} frames and bins of it (default
-#'   1, a 3 x 3 neighbourhood; 0 = none).  A fine STFT has isolated, very
+#'   1, a 3 x 3 neighborhood; 0 = none).  A fine STFT has isolated, very
 #'   deep nulls (between harmonics, in noise) that otherwise show as white
 #'   specks.  The data in \code{x} are not changed.
 #' @param useRaster     Draw as a bitmap (default \code{TRUE}; fast, small).
@@ -275,7 +275,7 @@ plot.pf_spectrogram <- function(x, dynamic_range = 50, pre_emphasis = 6,
   out
 }
 
-# Mean of each cell's (2r+1) x (2r+1) neighbourhood, truncated at the edges.
+# Mean of each cell's (2r+1) x (2r+1) neighborhood, truncated at the edges.
 .pf_box_mean <- function(m, r) {
   r <- as.integer(r)
   if (r < 1) return(m)

@@ -1,4 +1,4 @@
-pitch_ac_t: 284 arrangements, 5 distinct behaviours; exact on 70/70 files: 24 arrangements
+pitch_ac_t: 284 arrangements, 5 distinct behaviors; exact on 70/70 files: 24 arrangements
     ((-nf*dt/2 + N*dx/2) + dt/2)
     (((-dx/2 + -nf*dt/2) + (N*dx/2 + x1)) + dt/2)
     ((((N*dx/2 + x1) + -dx/2) + -nf*dt/2) + dt/2)
@@ -6,7 +6,7 @@ pitch_ac_t: 284 arrangements, 5 distinct behaviours; exact on 70/70 files: 24 ar
     (((-nf*dt/2 + N*dx/2) + dt/2) + (-dx/2 + x1))
     (((-dx/2 + x1) + (-nf*dt/2 + N*dx/2)) + dt/2)
     next scores: 69/70 (24), 53/70 (2), 51/70 (2), 0/70 (232)
-pitch_cc_t: 284 arrangements, 11 distinct behaviours; exact on 70/70 files: 24 arrangements
+pitch_cc_t: 284 arrangements, 11 distinct behaviors; exact on 70/70 files: 24 arrangements
     ((-nf*dt/2 + N*dx/2) + dt/2)
     (((-dx/2 + -nf*dt/2) + (N*dx/2 + x1)) + dt/2)
     ((((N*dx/2 + x1) + -dx/2) + -nf*dt/2) + dt/2)
@@ -14,7 +14,7 @@ pitch_cc_t: 284 arrangements, 11 distinct behaviours; exact on 70/70 files: 24 a
     (((-nf*dt/2 + N*dx/2) + dt/2) + (-dx/2 + x1))
     (((-dx/2 + x1) + (-nf*dt/2 + N*dx/2)) + dt/2)
     next scores: 69/70 (24), 53/70 (2), 51/70 (2), 7/70 (16)
-hnr_ac_t: 284 arrangements, 16 distinct behaviours; exact on 70/70 files: 18 arrangements
+hnr_ac_t: 284 arrangements, 16 distinct behaviors; exact on 70/70 files: 18 arrangements
     ((-nf*dt/2 + N*dx/2) + dt/2)
     ((((N*dx/2 + x1) + -dx/2) + -nf*dt/2) + dt/2)
     (((-dx/2 + x1) + dt/2) + (-nf*dt/2 + N*dx/2))
@@ -22,7 +22,7 @@ hnr_ac_t: 284 arrangements, 16 distinct behaviours; exact on 70/70 files: 18 arr
     (((-dx/2 + x1) + (-nf*dt/2 + N*dx/2)) + dt/2)
     ((((-dx/2 + x1) + N*dx/2) + -nf*dt/2) + dt/2)
     next scores: 69/70 (18), 68/70 (2), 67/70 (2), 53/70 (1)
-hnr_cc_t: 284 arrangements, 5 distinct behaviours; exact on 70/70 files: 24 arrangements
+hnr_cc_t: 284 arrangements, 5 distinct behaviors; exact on 70/70 files: 24 arrangements
     ((-nf*dt/2 + N*dx/2) + dt/2)
     (((-dx/2 + -nf*dt/2) + (N*dx/2 + x1)) + dt/2)
     ((((N*dx/2 + x1) + -dx/2) + -nf*dt/2) + dt/2)
@@ -30,7 +30,7 @@ hnr_cc_t: 284 arrangements, 5 distinct behaviours; exact on 70/70 files: 24 arra
     (((-nf*dt/2 + N*dx/2) + dt/2) + (-dx/2 + x1))
     (((-dx/2 + x1) + (-nf*dt/2 + N*dx/2)) + dt/2)
     next scores: 69/70 (24), 53/70 (2), 51/70 (2), 0/70 (232)
-int_t: 284 arrangements, 37 distinct behaviours; exact on 70/70 files: 18 arrangements
+int_t: 284 arrangements, 37 distinct behaviors; exact on 70/70 files: 18 arrangements
     ((-nf*dt/2 + N*dx/2) + dt/2)
     ((((N*dx/2 + x1) + -dx/2) + -nf*dt/2) + dt/2)
     (((-dx/2 + x1) + dt/2) + (-nf*dt/2 + N*dx/2))
@@ -38,7 +38,7 @@ int_t: 284 arrangements, 37 distinct behaviours; exact on 70/70 files: 18 arrang
     (((-dx/2 + x1) + (-nf*dt/2 + N*dx/2)) + dt/2)
     ((((-dx/2 + x1) + N*dx/2) + -nf*dt/2) + dt/2)
     next scores: 69/70 (20), 68/70 (2), 62/70 (2), 61/70 (2)
-fmt_t: 284 arrangements, 19 distinct behaviours; exact on 70/70 files: 5 arrangements
+fmt_t: 284 arrangements, 19 distinct behaviors; exact on 70/70 files: 5 arrangements
     (((n*dx/2 + x1r) + -dx/2) + -(nf-1)*dt/2)
     (((-dx/2 + x1r) + n*dx/2) + -(nf-1)*dt/2)
     ((-(nf-1)*dt/2 + x1r) + (-dx/2 + n*dx/2))

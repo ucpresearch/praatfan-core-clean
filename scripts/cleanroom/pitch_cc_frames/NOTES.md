@@ -2,8 +2,8 @@
 
 Oracle: parselmouth only. References: neither `~/Downloads/boersma-pitchtracking.pdf` nor
 `/tmp/praat.github.io/docs/manual/` exists on this machine, so nothing was read. No other source tree was
-opened. Index convention used below: samples are 0-based, sample k is centred at time (k+0.5)/sr;
-`c = t*sr - 0.5` is a frame's centre in sample-index units; `P = sr/floor` is the longest period in samples.
+opened. Index convention used below: samples are 0-based, sample k is centered at time (k+0.5)/sr;
+`c = t*sr - 0.5` is a frame's center in sample-index units; `P = sr/floor` is the longest period in samples.
 
 "Familiar, not measured" flags are marked **[familiar]**.
 
@@ -60,11 +60,11 @@ opened. Index convention used below: samples are 0-based, sample k is centred at
 - s35/s36: full candidate lists. Praat drops some predicted peaks, and strengths just above 1 come out just
   below 1. s37: a raw local maximum is kept iff raw r[L] > 0.5*voicing_threshold (vt 0, 0.2, 0.45, 0.8).
   s38: refined strength s > 1 is reported as 1/s (2 - s is off by 1e-4 at s = 1.0115).
-- s40/s41: last lags. floor(lag) = M-2 (depth would be 2): Catmull-Rom cubic through the four neighbours
+- s40/s41: last lags. floor(lag) = M-2 (depth would be 2): Catmull-Rom cubic through the four neighbors
   r[M-3..M] fits to 1e-16 (19 candidates); sinc depth 1/2/3, Lagrange cubic, parabolas, linear do not.
   floor(lag) = M-1: Praat's lag sits at M-1 within ~1e-6 and the strength is r[M-1] within ~1e-8; linear
   interpolation is assumed in model.py for that last interval, not separately verified.
-- s42-s44: tried to reproduce Praat's exact lag (its optimiser's stopping point). Textbook Brent started at
+- s42-s44: tried to reproduce Praat's exact lag (its optimizer's stopping point). Textbook Brent started at
   L or at the parabola vertex: 0/426 equal. Brent 'localmin' form on [L-1, L+1] started at the golden-section
   point: at best 247/426 equal to 1e-12 (relative tolerance 3.5e-8). Not solved; dead end. Praat's lag is
   within 3e-6 samples of the true arg max in general (up to 9e-4 on flat peaks of the integer-period signal).
@@ -112,29 +112,29 @@ t1 = (dur - (nf-1)*dt)/2. 476 of 476 settings (s45).
             nl = floor(tau), nr = nl+1, phl = tau-nl, phr = 1-phl, sinc(x) = sin(pi x)/(pi x)
     d == 2: Catmull-Rom cubic through r[nl-1..nl+2]
     d == 1: (linear assumed)
-- lag = arg max of that function near L (Praat's own optimiser stops within ~3e-6 samples of it),
+- lag = arg max of that function near L (Praat's own optimizer stops within ~3e-6 samples of it),
   frequency = sr/lag, strength = r(lag), or 1/r(lag) if r(lag) > 1.
 - candidates above the ceiling stay in the list (ceiling does not change the list, s28).
 
 Residuals
 - strength evaluated at Praat's own lag: <= 4.4e-16 (s13: 5 signal/floor combos, 110..977 candidates
   each, lags 101..M-110; s27: all lags up to M-3, F = 20/50/75, both very_accurate settings).
-- complete prediction including my own maximiser (s39): 45 settings x 4 signals = 180 runs. Candidate
+- complete prediction including my own maximizer (s39): 45 settings x 4 signals = 180 runs. Candidate
   counts equal in all 180; one-to-one match within 1e-3 lag samples in 176 of 180; in the other 4 exactly
   one candidate differs by 0.002..0.09 samples in lag: the interpolated function has two local maxima next
-  to the integer lag and Praat's optimiser lands on the other one (s48; the model evaluated at Praat's lag
+  to the integer lag and Praat's optimizer lands on the other one (s48; the model evaluated at Praat's lag
   equals Praat's strength to 1e-12 in all 4). Strength: max|ds| < 1e-9 with identical sets in 156 of 180
   (integer-period signal 41/45, harmonic 45/45, low-passed noise 44/45, white noise 26/45); worst 2.3e-8
   for raw peaks L <= M-2 and 1.4e-7 for L = M-1. Lag: max |dlag| 9e-6 samples, 9e-4 on flat peaks of the
-  integer-period signal. These residuals all come from where Praat's maximiser stops (unexplained,
+  integer-period signal. These residuals all come from where Praat's maximizer stops (unexplained,
   s42-s44), not from the function.
 
 Unexplained / not done
-- Praat's exact optimiser (stopping point).
+- Praat's exact optimizer (stopping point).
 - Interpolation on the very last lag interval [M-1, M] (assumed linear).
-- Frame intensity: not modelled. Facts seen: every sample of the sound changes every frame's intensity
+- Frame intensity: not modeled. Facts seen: every sample of the sound changes every frame's intensity
   (s02 v1), the frame holding the global peak has intensity 1, and in s07 the local peak looked limited to
-  roughly +-P/2 around the frame centre (one observation, not followed up).
+  roughly +-P/2 around the frame center (one observation, not followed up).
 - Unvoiced candidate strength, path finding: not studied.
 
 ## Q2. Harmonicity (cc)
@@ -148,13 +148,13 @@ Unexplained / not done
 - s51/s52: impulse pairs: segment 1 starts at floor(c - hw) and has M = 2*floor(ppw*P/2) - 2 samples; a pair
   is only 'seen' when one impulse lies in [k-floor(P)+1, ...] (the frame is -200 when the local peak there is 0;
   not studied further).
-- s53 (dead end): generalising Pitch (cc) with the mean over k +- floor(hw): 1e-3 residual for ppw != 1.
+- s53 (dead end): generalizing Pitch (cc) with the mean over k +- floor(hw): 1e-3 residual for ppw != 1.
 - s55: third-impulse profile: for ppw 1.37 the 'mean only' zone ends near k + P, not k + hw.
 - s56: mean over k +- floor(P) fixes ppw <= 1 (ppw 0.5: 2e-10); ppw > 1 still 5e-4. s57: DC offset has no
   effect at any ppw (plain mean); a ramp does.
 - s58 (dead end): brute-force search of the mean window for ppw 2, 3: no exact window (4e-5, 3e-4).
 - s59 (dead end): separate raw-lag extent / candidate range, signal continuing past the frame: 5e-5..2.5e-4.
-- s61-s65 (dead ends): placement at fractional centres (hw was integer, uninformative), derivative profile
+- s61-s65 (dead ends): placement at fractional centers (hw was integer, uninformative), derivative profile
   (error diffuse over the whole frame), mean-edge search (masked by interpolation ripple), 'effective mean
   length' from analytic impulse pairs (inconsistent between configurations: ripple from r(0) at 1e-4).
 - s66: analytic impulse configurations, grid over raw extent: mean k +- floor(P) with raw extent ~M: 6e-8.
@@ -181,7 +181,7 @@ Samples a frame depends on (0-based, k = floor((t - x1)/dx), P = sr/floor):
 
 Value: 10*log10(r/(1-r)), r = strongest candidate of:
   raw r(L) as in Pitch (cc) (segment 1 = M samples from start, segment 2 shifted by L, common mean removed,
-  normalised by both energies) for L = 0..Lr; r(L) = 0 for Lr < L <= M; candidates = local maxima; lag and
+  normalized by both energies) for L = 0..Lr; r(L) = 0 for Lr < L <= M; candidates = local maxima; lag and
   strength by the very-accurate interpolation (depth min(700, M - floor(lag)), mirror at 0, 1/s above 1).
   -200 when there is no candidate with r > 0.
 Check (s71): 6 ppw x 6 (sr, floor) x 2 time steps x 3 signals = 216 runs, silence threshold 0: interior frames
@@ -192,7 +192,7 @@ fully explained. The three candidate-range rules tried (L <= floor(P), L <= Lr-1
 215/216: the upper limit of the candidate range is not determined by these signals.
 
 Unexplained / not done
-- silence threshold behaviour (which frames become -200), the local-peak rule seen in s52.
+- silence threshold behavior (which frames become -200), the local-peak rule seen in s52.
 - edge frames (11 of 216 runs), exotic ppw < 1 beyond the grid and the interior check.
 - upper end of the candidate lag range.
 
@@ -210,7 +210,7 @@ Unexplained / not done
 - s86a: the misfits: one frame with c = 283.0000 (a tie: measured window [151, 416] = floor(c)+1-floor(W) ..
   floor(c)+floor(W), so at an integer c the rule behaves as floor(c)+1, not ceil(c); one tie only), and one
   frame (sr 11000, W 146.3) whose last sample is one further than the rule (unexplained, single case).
-- s82: frame grid nf = floor((dur - 2*wl)/ts) + 1, centred: 108/108. Window shape by a "re-weighted probe"
+- s82: frame grid nf = floor((dur - 2*wl)/ts) + 1, centered: 108/108. Window shape by a "re-weighted probe"
   equivalence (no LPC needed): interior exact (3e-12 Hz) only for
   h[i] = (exp(-12 p^2) - exp(-12)) / (1 - exp(-12)), p = (i - (N-1)/2) / ((N+1)/2), N = 2*floor(W);
   alpha 8..16 except 12, D = N/2, D = (N-1)/2, no edge subtraction, Hann: all off by >= 1 Hz.
@@ -218,13 +218,13 @@ Unexplained / not done
   the probe-shift equivalence does not hold within 10 samples (the LPC order) of the window ends. s84 also
   shows the analysis is scale-invariant (1e-12 .. 1e6: < 1e-12 Hz).
 - s85: own textbook Burg (reflection k = -2 sum(f b)/sum(f^2 + b^2)) + polynomial roots, compared with Praat
-  on full-frame noise and on probes at the very ends, pre-divided by the hypothesised weights so that the end
+  on full-frame noise and on probes at the very ends, pre-divided by the hypothesized weights so that the end
   samples dominate. 4 settings (W = 275, 276.1, 201.3, 106.4): the window above gives <= 1.3e-11 Hz at offsets
   0, 1, 2, 4 and N-K-2..N-K; D = N/2: 7..90 Hz; plain Gaussian (no edge subtraction): 25..700 Hz.
 - s86b: pre-emphasis y[i] = x[i] - exp(-2 pi F/sr) x[i-1] applied before windowing: own Burg vs Praat
   <= 3.6e-12 Hz (4 settings, all frames).
 [familiar] the Gaussian-minus-edge form and alpha = 12 feel familiar; here they are selected by residual among
-the alternatives listed. The window is centred on the sample set (index (N-1)/2), not on the frame time c
+the alternatives listed. The window is centered on the sample set (index (N-1)/2), not on the frame time c
 (c was non-integer in 3 of the 4 settings and the fit is still 1e-12).
 
 ### Result
@@ -237,9 +237,9 @@ the alternatives listed. The window is centred on the sample set (index (N-1)/2)
 ## Q4. Sound "Resample", precision 1 (brief)
 - s90 (81 settings): ny = round(n*new/sr) 81/81 (floor 58, ceil 53); x1 = (dur - (ny-1)/new)/2 81/81;
   xmin 0, xmax = dur 81/81.
-- Upsampling, not exactly x2: output = linear interpolation between the two neighbouring input samples at the
+- Upsampling, not exactly x2: output = linear interpolation between the two neighboring input samples at the
   output time: <= 1e-13 (all 33 such settings). Output points before the first / after the last input sample
-  centre are exactly 0.0 (s91c; no clamp, no extrapolation); a point within rounding of the first centre was
+  center are exactly 0.0 (s91c; no clamp, no extrapolation); a point within rounding of the first center was
   also 0.
 - Exactly x2 (8000->16000, 11025->22050, 16000->32000): NOT linear interpolation. Result is identical for
   precision 1, 2, 50 (max diff 0), global (an impulse gives all 800 outputs nonzero), edge points nonzero.
@@ -249,3 +249,17 @@ the alternatives listed. The window is centred on the sample set (index (N-1)/2)
   linear interpolation of the raw input by 0.1-0.2 on noise of sd 0.1. s92: 'FFT brick-wall low-pass at the new
   Nyquist, then linear interpolation, zero outside' reaches 4e-5 .. 1.3e-3 depending on the padding tried
   (7 paddings x 3 cutoff conventions); padding rule not found. Outside points are 0.
+
+## Added after a second review (2026-12-17, written by the main session, not by the clean-directory agent)
+
+- s26 scored a hand-picked list of depths with a cluster around 700; s93 scores every integer 1..1500 instead.
+- s34 compared one predictor with one printed value (10/3); s94 scores seven predictors at four sample rates
+  and searches the fractions in the measured interval.
+- s67 printed quantities to guess the last harmonicity lag from; s95 measures it per setting and scores 2,100
+  generated formulas.
+- s96 (new): the local-peak region of Harmonicity (cc) frames, which this directory had not derived.
+- s43 tried one specific variant of a bounded minimizer (golden-section start) to see whether Praat's refined
+  lags could tell optimizers apart. Nothing shipped depends on it: the engine uses Brent's method because Boersma (1993), step 3.11,
+  names it, and any maximizer that converges gives the same lag.
+- The three searches above ran in the repository, with the rules already known; they are checks that the
+  rules follow from Praat's output with no hand-aimed grid, not independent rediscoveries.

@@ -10,7 +10,7 @@ def praat(x, old, new, prec=50):
     return y, pos, r.x1, r.dx, s.x1, s.dx
 
 def interp(x, pos, prec):
-    """General model given in the task statement (vectorised by grouping on depth)."""
+    """General model given in the task statement (vectorized by grouping on depth)."""
     x = np.asarray(x, float); n = len(x)
     pos = np.asarray(pos, float)
     out = np.empty(len(pos))

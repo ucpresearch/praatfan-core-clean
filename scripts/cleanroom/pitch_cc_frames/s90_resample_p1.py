@@ -1,5 +1,5 @@
 """s90: Sound 'Resample' with precision 1. Output count, start time, and values compared with rules:
-linear interpolation of the input at the output sample times, with different treatments outside the input centres."""
+linear interpolation of the input at the output sample times, with different treatments outside the input centers."""
 import numpy as np, itertools
 from common import *
 rng = np.random.default_rng(8)
@@ -26,5 +26,5 @@ for sr, new, n in itertools.product((16000, 11025, 8000, 44100), (22050, 16000, 
         res[(sr, new, n)] = (e_in, float(np.max(np.abs(y[out] - lin[out]))) if out.any() else 0.0, float(np.max(np.abs(y[out] - lin0[out]))) if out.any() else 0.0, int(out.sum()), [f"{p:+.3f}:{v/x[0] if p < 0 else v/x[-1]:.6f}" for p, v in zip(pos[out] - np.where(pos[out] < 0, 0, n - 1), y[out])])
 print(f"{tot} (sr, new rate, n) settings")
 for k, v in cnt.items(): print(f"   {k}: {v}/{tot}")
-print("upsampling: max |y - linear interp| inside the input centres; outside: vs clamp to end sample, vs linear towards 0 one sample out; outside points as offset:value/end sample")
+print("upsampling: max |y - linear interp| inside the input centers; outside: vs clamp to end sample, vs linear toward 0 one sample out; outside points as offset:value/end sample")
 for k, v in res.items(): print(f"   {k}: inside {v[0]:.1e} | outside n={v[3]} clamp {v[1]:.1e} zero {v[2]:.1e} | {v[4][:4]}")

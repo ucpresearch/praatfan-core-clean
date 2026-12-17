@@ -19,7 +19,7 @@ pf_read_sound(
 \item{wav}{Path to an audio file.}
 
 \item{start_time, end_time}{Optional: return only the samples whose
-centre time, \code{(i - 0.5) / sample_rate} for the i-th sample,
+center time, \code{(i - 0.5) / sample_rate} for the i-th sample,
 lies in this range (both ends inclusive).}
 
 \item{precision}{\code{"double"} (default, exact) or \code{"single"}

@@ -2,7 +2,7 @@
 % Please edit documentation in R/pipe.R
 \name{.pf_to_json}
 \alias{.pf_to_json}
-\title{Serialise a pipe request to JSON so that every double round-trips}
+\title{Serialize a pipe request to JSON so that every double round-trips}
 \usage{
 .pf_to_json(request)
 }

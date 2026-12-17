@@ -28,14 +28,14 @@
 \item{max_db}{Level drawn darkest, on the same dB scale; \code{NULL}
 (default) = the loudest point after pre-emphasis.}
 
-\item{col}{Colours from quiet to loud (default grey, white to
+\item{col}{Colors from quiet to loud (default gray, white to
 black).}
 
 \item{xlab, ylab, main}{Axis labels and title.}
 
 \item{smooth}{Display smoothing: each cell shows the mean linear
 power of the cells within \code{smooth} frames and bins of it (default
-1, a 3 x 3 neighbourhood; 0 = none).  A fine STFT has isolated, very
+1, a 3 x 3 neighborhood; 0 = none).  A fine STFT has isolated, very
 deep nulls (between harmonics, in noise) that otherwise show as white
 specks.  The data in \code{x} are not changed.}
 
@@ -44,7 +44,7 @@ specks.  The data in \code{x} are not changed.}
 \item{...}{Passed on to \code{\link[graphics]{image}}.}
 }
 \description{
-Grey-scale, dark = loud, as Praat paints it.  The power is converted to
+Gray-scale, dark = loud, as Praat paints it.  The power is converted to
 dB (\code{10 * log10(power)}), given a pre-emphasis of
 \code{pre_emphasis} dB per octave (0 dB at 1000 Hz) so that the weaker
 high frequencies show, and everything more than \code{dynamic_range} dB

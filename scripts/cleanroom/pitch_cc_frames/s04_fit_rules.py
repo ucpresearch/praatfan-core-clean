@@ -1,5 +1,5 @@
 """s04: systematic rule fit for the Pitch(cc) frame support found in s03.
-c = t*sr - 0.5 (frame centre in 0-based sample-index units), P = sr/F.
+c = t*sr - 0.5 (frame center in 0-based sample-index units), P = sr/F.
 Families:  A: R1(c+a) -/+ R2(P+b) + k      B: R1(c -/+ P + a) + k
 and for the length: R(2P+a)+k.
 Reports the number of settings (and frames) each rule fits; frames whose rounding argument is within

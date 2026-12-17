@@ -65,7 +65,7 @@ fn pool() -> std::sync::Arc<rayon::ThreadPool> {
     if let Some((_, stale)) = guard.take() {
         std::mem::forget(stale);
     }
-    // ThreadPoolBuilder::new() honours RAYON_NUM_THREADS.
+    // ThreadPoolBuilder::new() honors RAYON_NUM_THREADS.
     let pool = Arc::new(
         rayon::ThreadPoolBuilder::new()
             .thread_name(|i| format!("praatfan-{i}"))

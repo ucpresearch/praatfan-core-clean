@@ -57,11 +57,11 @@ pub enum Error {
     /// Audio file has unsupported format.
     ///
     /// Returned by the decoder when the bytes are not a container it
-    /// recognises (WAV, FLAC, MP3, OGG, NIST SPHERE), e.g. junk input.
+    /// recognizes (WAV, FLAC, MP3, OGG, NIST SPHERE), e.g. junk input.
     #[error("Unsupported audio format: {0}")]
     UnsupportedFormat(String),
 
-    /// The container was recognised but its codec cannot be decoded
+    /// The container was recognized but its codec cannot be decoded
     /// (e.g. Opus). Carries the codec's short name.
     #[error("the {0} codec is not supported (convert the file to WAV or FLAC)")]
     UnsupportedCodec(String),

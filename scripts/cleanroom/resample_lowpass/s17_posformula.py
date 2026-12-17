@@ -1,5 +1,5 @@
 """Step 17: which floating-point formula for the output position reproduces Praat to rounding level at large n?
-Uses the x1/dx that Praat itself reports for input (s) and output (r).  Family: a few orderings of the same maths."""
+Uses the x1/dx that Praat itself reports for input (s) and output (r).  Family: a few orderings of the same math."""
 import numpy as np, parselmouth
 from parselmouth.praat import call
 from resample_model import *

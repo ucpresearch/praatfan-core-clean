@@ -31,7 +31,7 @@ Scripts are named without their directory: `x.py` is
 | Default settings (75 Hz, 600 Hz, 0.45, 0.03, 0.01, 0.35, 0.14) | doc | Praat manual, Boersma (1993) |
 | AC time step 0.75/floor; CC 0.25/floor | doc (AC), read | `frame_grid_forms.py` |
 | AC window of 3 periods, CC of 2 | doc (AC), read | `frame_grid_forms.py` (margins), s45 |
-| Frame count floor((duration − window)/step) + 1, frames centred | read | `frame_grid_forms.py`, 160 of 160 per analysis |
+| Frame count floor((duration − window)/step) + 1, frames centered | read | `frame_grid_forms.py`, 160 of 160 per analysis |
 | Duration written n·(1/rate), no epsilon in the floor | read | `frame_grid_forms.py` (tie lengths) |
 | Hanning window for AC | doc | Boersma (1993) |
 | Gaussian window for "very accurate" | doc | Boersma (1993), postscript |
@@ -47,13 +47,13 @@ Scripts are named without their directory: `x.py` is
 | Candidates from ceil(rate/ceiling) to floor(rate/floor) | doc (range), read (upper end) | Boersma (1993); `longest_lag.py`. Praat also keeps candidates above the ceiling: `candidate_rules.py` |
 | Without `max_candidates`: 15 voiced plus the unvoiced | own | Praat's 15 include the unvoiced: `candidate_rules.py` |
 | With `max_candidates`: max(n, floor(ceiling/floor)) candidates | read | `candidate_rules.py`, 42 of 42 |
-| Silence reference = 99.99th percentile of \|x\| | own | deliberately not Praat's (the absolute maximum). What the choice buys is measured by `silence_reference_stability.py` |
+| Silence reference = 99.99th percentile of \|x\| | own | deliberately not Praat's (the absolute maximum). Chosen in 2026-04 by least voicing disagreement with the GPL sibling engine's output (no script saved); what the choice buys is measured independently by `silence_reference_stability.py` |
 | Window length rounded, made odd | own | Praat's is even: `window_support.py` |
-| Window centred on round(t·rate) | own | Praat's placement: `center_index_forms.py` |
+| Window centered on round(t·rate) | own | Praat's placement: `center_index_forms.py` |
 | Rounding half away from zero | own | chosen so Python and Rust agree |
 | Samples outside the sound count as zero | own | |
 | Local peak over the central 2·floor(P/2) + 1 samples, Hann-weighted for AC | differs | `local_peak_region.py`: Praat uses 2·floor(P/2) + 2 (AC) and 2·floor(P/2) − 2 (CC) |
-| CC segment of round(P) − 3 samples starting half a window + 1 before the centre | differs | s11, s47: Praat uses 2·floor(P/2) − 2 from floor((t − 1/floor)·rate − 0.5) |
+| CC segment of round(P) − 3 samples starting half a window + 1 before the center | differs | s11, s47: Praat uses 2·floor(P/2) − 2 from floor((t − 1/floor)·rate − 0.5) |
 | CC mean over the whole window | differs | s14, s15: Praat uses the 2·floor(P) samples around t |
 | Query in semitones: 12·log2(f/100) | read | `default_checks.py` |
 | Query in mel: 1127·ln(1 + f/700); in ERB: 21.4·log10(0.00437·f + 1) | own | published scales (O'Shaughnessy 1987; Glasberg & Moore 1990). Praat's output follows 550·ln(1 + f/550) and 11.17·ln((f + 312)/(f + 14680)) + 43 (`default_checks.py`); `compat = "praat"` uses those |
@@ -80,13 +80,13 @@ Scripts are named without their directory: `x.py` is
 |---|---|---|
 | Time step 0.8/floor | doc, read | Praat manual; `frame_grid_forms.py` |
 | Window of 6.4/floor | read | `frame_grid_forms.py` (margin), `int_impulse.py` (support) |
-| Frame count and centred grid | read | `frame_grid_forms.py` |
+| Frame count and centered grid | read | `frame_grid_forms.py` |
 | Kaiser window, β = 20 | doc | the manual's "Kaiser-20". Praat's weights fit β = 20.239: `int_impulse.py` |
 | Mean subtracted: the plain mean of the frame | doc, read | Praat manual; `intensity_mean.py` |
 | Weighted mean square, Σx²w / Σw | read | `int_impulse.py` |
 | Reference 4·10⁻¹⁰ Pa² | doc, read | Praat manual; `markers_and_references.py` |
 | Silence = −inf | own | Praat reports −300 dB: `markers_and_references.py` |
-| Window length rounded, made odd; shape taken at offset/mid; centre round(t·rate − 0.5) | own | Praat's: `window_support.py`, `int_impulse.py` |
+| Window length rounded, made odd; shape taken at offset/mid; center round(t·rate − 0.5) | own | Praat's: `window_support.py`, `int_impulse.py` |
 | Bessel series stops below 1e-17 of the total | own | |
 | Cubic interpolation as the query default | read | `default_checks.py` |
 
@@ -100,14 +100,14 @@ Scripts are named without their directory: `x.py` is
 | Two stages: low-pass in the frequency domain, then sinc interpolation | doc, read | Praat manual "Sound: Resample"; `resample_blackbox.py` |
 | 1000 zeros before the sound; FFT of the next power of two ≥ n + 2000 | read | `resample_pad.py`; `cleanroom/resample_lowpass` s14 |
 | Low-pass cut at bin floor(ratio·nfft/2) | differs | `cleanroom/resample_lowpass` s13: Praat's cut |
-| Output length floor(n·new/old); output m at (m + 0.5)·ratio − 0.5 | differs | `resample_axis_forms.py`: Praat rounds the length and centres the axis |
+| Output length floor(n·new/old); output m at (m + 0.5)·ratio − 0.5 | differs | `resample_axis_forms.py`: Praat rounds the length and centers the axis |
 | Interpolation under a symmetric Hann of half-width depth + 0.5 | differs | `resample_blackbox.py` E1: Praat's taper is eq. 22's |
 | Whole-signal FFT up to 2²⁵ points, blocks beyond | own | |
 | Same-rate test \|old − new\| < 1e-6 | own | |
 | Pre-emphasis α = exp(−2πF·dt), first sample unfiltered | doc, read | Praat manual; `edge_cases.py` |
 | Window = twice the window length | doc, read | Praat manual; `frame_grid_forms.py` |
 | Gaussian, α = 12, edge value subtracted | read | s82, s85 (other α and the plain Gaussian are 1 Hz or more off); older: `scripts/tune_window.py` |
-| Gaussian scaled by mid, zero at the outermost sample; window rounded and made odd; centre round(t·rate) | differs | s85, `window_support.py`: Praat scales by mid + 1 and uses floor(2·window/dx) samples |
+| Gaussian scaled by mid, zero at the outermost sample; window rounded and made odd; center round(t·rate) | differs | s85, `window_support.py`: Praat scales by mid + 1 and uses floor(2·window/dx) samples |
 | Frames over the original duration | differs | `fmt_t1_forms.py`: Praat places them over the resampled sound |
 | Poles = 2 × formants, halves allowed | doc | Praat manual |
 | Burg's recursion | doc | Childers (1978), pp. 252–255 |
@@ -165,7 +165,10 @@ accurate", the query units, the intensity query default, spectrum size,
 choice; the script records how stable voicing is under it and under five
 other statistics when a tenth of a recording is left out (it is more
 stable than Praat's maximum, and the 99.9th percentile is more stable
-still). The original comparison that chose it is not recorded.
+still). The original choice (2026-04-22) minimized frame-level voicing
+disagreement with the output of the GPL sibling engine on one long
+recording and the fixtures; that comparison used outputs only and no
+script of it was saved.
 
 ## Rows marked "differs", in one place
 
@@ -174,12 +177,12 @@ does. `compat = "praat"` covers items 1 to 6; item 7 has no compat
 counterpart.
 
 1. Pitch: local peak region; CC segment, start and mean; refinement by
-   parabola; odd window and its centre; octave anchor; candidates above
+   parabola; odd window and its center; octave anchor; candidates above
    the ceiling.
 2. Harmonicity CC: the 600 Hz ceiling.
-3. Intensity: β, window length and centre; silence value.
+3. Intensity: β, window length and center; silence value.
 4. Formant: resampler length, axis, cut and taper; window length, scale
-   and centre; frames over the original duration.
+   and center; frames over the original duration.
 5. Band energy: whole bins.
 6. Pitch queries in mel and ERB.
 7. Spectrogram (not covered by compat).

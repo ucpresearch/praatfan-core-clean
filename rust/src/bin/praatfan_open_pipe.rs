@@ -34,7 +34,8 @@ ANALYSES (defaults shown):
         octave_jump_cost 0.35, voiced_unvoiced_cost 0.14,
         max_candidates (absent = praatfan's default; n >= 2 = Praat's
         setting, counting the unvoiced candidate), very_accurate false
-        (AC: Gaussian window twice as long; no effect on CC)
+        (AC: Gaussian window twice as long; CC: no effect unless
+        compat is "praat", then every candidate is interpolated deeper)
         → times[], frequencies[] (0 = unvoiced), strengths[]
 
     formant_burg
@@ -72,9 +73,9 @@ ANALYSES (defaults shown):
 
     sound
         dtype "f64le" | "f32le", start_time / end_time (optional: only the
-        samples whose centre time lies in [start_time, end_time])
+        samples whose center time lies in [start_time, end_time])
         → sample_rate, n_samples, first_sample (0-based index in the file),
-          x1 (centre time of that sample, s), dtype, samples_b64 (base64 of
+          x1 (center time of that sample, s), dtype, samples_b64 (base64 of
           n_samples little-endian values in [-1, 1]).
         The decoded audio itself (after channel selection), so callers can
         read any format the engine reads.

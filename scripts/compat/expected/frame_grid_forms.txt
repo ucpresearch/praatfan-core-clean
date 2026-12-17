@@ -2,51 +2,51 @@ pitch AC (unit: 1/floor)
   step / unit, as observed: 0.75 (160 sounds)
   margin / unit: above 2.99250, at most 3.00000
   value with the fewest decimals in that interval: 3; 160 sounds
-  first frame within 1e-9 of: centred 160/160, from the start 1/160, from the end 1/160
+  first frame within 1e-9 of: centered 160/160, from the start 1/160, from the end 1/160
   default engine: same count 160/160, same count and first time 160/160
   exact ties (79 sounds): count reproduced with duration n/sr: 72, n*(1/sr): 79, n/sr + 1e-9: 68, n*(1/sr) + 1e-9: 68
 pitch CC (unit: 1/floor)
   step / unit, as observed: 0.25 (160 sounds)
   margin / unit: above 1.99944, at most 2.00000
   value with the fewest decimals in that interval: 2; 160 sounds
-  first frame within 1e-9 of: centred 160/160, from the start 2/160, from the end 2/160
+  first frame within 1e-9 of: centered 160/160, from the start 2/160, from the end 2/160
   default engine: same count 160/160, same count and first time 160/160
   exact ties (74 sounds): count reproduced with duration n/sr: 72, n*(1/sr): 74, n/sr + 1e-9: 60, n*(1/sr) + 1e-9: 60
 harmonicity AC, 4.5 periods, step 0.01 (unit: 1/floor)
   margin / unit: above 8.99660, at most 9.00227
   value with the fewest decimals in that interval: 9; 160 sounds
-  first frame within 1e-9 of: centred 160/160, from the start 0/160, from the end 0/160
+  first frame within 1e-9 of: centered 160/160, from the start 0/160, from the end 0/160
   default engine: same count 160/160, same count and first time 160/160
   exact ties (90 sounds): count reproduced with duration n/sr: 74, n*(1/sr): 88, n/sr + 1e-9: 83, n*(1/sr) + 1e-9: 83
 harmonicity AC, 3 periods, step 0.01 (unit: 1/floor)
   margin / unit: above 5.98349, at most 6.00000
   value with the fewest decimals in that interval: 6; 160 sounds
-  first frame within 1e-9 of: centred 160/160, from the start 1/160, from the end 1/160
+  first frame within 1e-9 of: centered 160/160, from the start 1/160, from the end 1/160
   default engine: same count 160/160, same count and first time 160/160
   exact ties (84 sounds): count reproduced with duration n/sr: 76, n*(1/sr): 84, n/sr + 1e-9: 77, n*(1/sr) + 1e-9: 77
 harmonicity CC, 1 period, step 0.01 (unit: 1/floor)
   margin / unit: above 1.98980, at most 2.00681
   value with the fewest decimals in that interval: 2; 160 sounds
-  first frame within 1e-9 of: centred 160/160, from the start 0/160, from the end 0/160
+  first frame within 1e-9 of: centered 160/160, from the start 0/160, from the end 0/160
   default engine: same count 160/160, same count and first time 160/160
   exact ties (57 sounds): count reproduced with duration n/sr: 53, n*(1/sr): 57, n/sr + 1e-9: 51, n*(1/sr) + 1e-9: 51
 harmonicity CC, 2 periods, step 0.01 (unit: 1/floor)
   margin / unit: above 2.98776, at most 3.00000
   value with the fewest decimals in that interval: 3; 160 sounds
-  first frame within 1e-9 of: centred 160/160, from the start 2/160, from the end 2/160
+  first frame within 1e-9 of: centered 160/160, from the start 2/160, from the end 2/160
   default engine: same count 160/160, same count and first time 160/160
   exact ties (81 sounds): count reproduced with duration n/sr: 72, n*(1/sr): 81, n/sr + 1e-9: 78, n*(1/sr) + 1e-9: 78
 intensity (unit: 1/minimum pitch)
   step / unit, as observed: 0.8 (160 sounds)
   margin / unit: above 6.39490, at most 6.40000
   value with the fewest decimals in that interval: 6.4; 160 sounds
-  first frame within 1e-9 of: centred 160/160, from the start 1/160, from the end 1/160
+  first frame within 1e-9 of: centered 160/160, from the start 1/160, from the end 1/160
   default engine: same count 160/160, same count and first time 160/160
   exact ties (67 sounds): count reproduced with duration n/sr: 60, n*(1/sr): 67, n/sr + 1e-9: 47, n*(1/sr) + 1e-9: 47
 formant, ceiling = Nyquist (unit: window length)
   step / unit, as observed: 0.25 (160 sounds)
   margin / unit: above 2.00000, at most 2.00000
   value with the fewest decimals in that interval: 2; 160 sounds
-  first frame within 1e-9 of: centred 160/160, from the start 2/160, from the end 2/160
+  first frame within 1e-9 of: centered 160/160, from the start 2/160, from the end 2/160
   default engine: same count 160/160, same count and first time 160/160
   exact ties (54 sounds): count reproduced with duration n/sr: 51, n*(1/sr): 54, n/sr + 1e-9: 54, n*(1/sr) + 1e-9: 54

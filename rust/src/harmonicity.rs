@@ -164,7 +164,7 @@ impl Harmonicity {
     /// resolvable from 1). Both are excluded from the interpolation stencil
     /// rather than mixed into it: a single `NaN` frame would otherwise poison
     /// every query within the stencil, and a -200 frame would drag its
-    /// neighbours 200 dB downward. If every frame in the stencil is a marker,
+    /// neighbors 200 dB downward. If every frame in the stencil is a marker,
     /// that marker is returned verbatim; `Nearest` always returns the raw
     /// frame value.
     pub fn get_value_at_time(
@@ -230,7 +230,7 @@ impl Harmonicity {
 
                 if [y0, y1, y2, y3].iter().any(|&v| is_marker(v)) {
                     // Catmull-Rom weights are negative at the outer taps, so
-                    // dropping frames and renormalising the survivors lets the
+                    // dropping frames and renormalizing the survivors lets the
                     // remaining weights cancel to nearly zero and the quotient
                     // explode. Degrade to the two central frames instead.
                     return Some(self.linear_skipping_markers(i1, i2, frac));
@@ -263,9 +263,9 @@ impl Harmonicity {
         }
         // A marker is present, so there is nothing to interpolate along. Fall
         // back to the frame the query actually sits nearest: that returns the
-        // real reading when the query leans towards it, and returns the marker
-        // when it leans towards the marker — rather than silently borrowing a
-        // neighbour's value for a frame that holds no measurement.
+        // real reading when the query leans toward it, and returns the marker
+        // when it leans toward the marker — rather than silently borrowing a
+        // neighbor's value for a frame that holds no measurement.
         let nearest = if frac < 0.5 { i_lo } else { i_hi };
         self.values[nearest]
     }
@@ -279,7 +279,7 @@ pub const UNDEFINED_HNR: f64 = -200.0;
 
 /// Smallest `periods_per_window` for which the AC estimator is well posed.
 ///
-/// The AC method normalises the signal autocorrelation by the analysis
+/// The AC method normalizes the signal autocorrelation by the analysis
 /// window's own autocorrelation, `r_norm(tau) = (r_x(tau)/r_x(0)) /
 /// (r_w(tau)/r_w(0))`, and searches lags up to `sample_rate/pitch_floor`. The
 /// window is `periods_per_window/pitch_floor` long, so the longest lag
@@ -292,7 +292,7 @@ pub const UNDEFINED_HNR: f64 = -200.0;
 /// (zero to within rounding, and of arbitrary sign) at 1.0. The maximum
 /// correlation observed on conversational speech follows directly: 1.13 at
 /// 3.0 periods per window, 1.76 at 2.0, and 35.9 at 1.0 — the last two being
-/// impossible for a normalised correlation.
+/// impossible for a normalized correlation.
 ///
 /// Praat refuses lower values with a user-visible message ("Number of
 /// periods per window must be at least 3.0"); note that parselmouth's `Sound.to_harmonicity_ac()` wrapper
@@ -797,11 +797,11 @@ mod interpolation_tests {
         Harmonicity::new(Array1::from_vec(times), Array1::from_vec(values.to_vec()), 0.01, 75.0)
     }
 
-    /// A marker frame must not leak into its neighbours' readings. Before this
+    /// A marker frame must not leak into its neighbors' readings. Before this
     /// was fixed a single NaN poisoned every query in the stencil, and the two
     /// backends disagreed on how far the damage spread.
     #[test]
-    fn markers_do_not_poison_neighbours() {
+    fn markers_do_not_poison_neighbors() {
         let h = contour(&[16.57, 16.53, 14.61, f64::NAN, f64::NAN, 10.97, 11.10, 9.45]);
         for interp in [
             HarmonicityInterpolation::Cubic,

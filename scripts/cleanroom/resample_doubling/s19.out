@@ -35,25 +35,25 @@ extra cases
 stereo (2 channels): each channel processed independently?
   max err 8.881784197001252e-16
 
-general case grid, for comparison (old=8000): new, n -> nout, n*new/old, x1*new, centre shift (out centre - in centre)/dx_in
-    11000    20 ->    28     27.500  x1*new=0.250000  dx*new=1.000000000  centre shift 0.000e+00
-    11000    21 ->    29     28.875  x1*new=0.437500  dx*new=1.000000000  centre shift -1.735e-15
-    11000  1000 ->  1375   1375.000  x1*new=0.500000  dx*new=1.000000000  centre shift -5.551e-14
-    12000    20 ->    30     30.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
-    12000    21 ->    32     31.500  x1*new=0.250000  dx*new=1.000000000  centre shift 0.000e+00
-    12000  1000 ->  1500   1500.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
-    15999    20 ->    40     39.998  x1*new=0.498750  dx*new=1.000000000  centre shift 0.000e+00
-    15999    21 ->    42     41.997  x1*new=0.498688  dx*new=1.000000000  centre shift 0.000e+00
-    15999  1000 ->  2000   1999.875  x1*new=0.437500  dx*new=1.000000000  centre shift 0.000e+00
-    16001    20 ->    40     40.002  x1*new=0.501250  dx*new=1.000000000  centre shift 0.000e+00
-    16001    21 ->    42     42.003  x1*new=0.501313  dx*new=1.000000000  centre shift 0.000e+00
-    16001  1000 ->  2000   2000.125  x1*new=0.562500  dx*new=1.000000000  centre shift 0.000e+00
-    24000    20 ->    60     60.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
-    24000    21 ->    63     63.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
-    24000  1000 ->  3000   3000.000  x1*new=0.500000  dx*new=1.000000000  centre shift -5.551e-14
-    32000    20 ->    80     80.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
-    32000    21 ->    84     84.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
-    32000  1000 ->  4000   4000.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
-    16000    20 ->    40     40.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
-    16000    21 ->    42     42.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
-    16000  1000 ->  2000   2000.000  x1*new=0.500000  dx*new=1.000000000  centre shift 0.000e+00
+general case grid, for comparison (old=8000): new, n -> nout, n*new/old, x1*new, center shift (out center - in center)/dx_in
+    11000    20 ->    28     27.500  x1*new=0.250000  dx*new=1.000000000  center shift 0.000e+00
+    11000    21 ->    29     28.875  x1*new=0.437500  dx*new=1.000000000  center shift -1.735e-15
+    11000  1000 ->  1375   1375.000  x1*new=0.500000  dx*new=1.000000000  center shift -5.551e-14
+    12000    20 ->    30     30.000  x1*new=0.500000  dx*new=1.000000000  center shift 0.000e+00
+    12000    21 ->    32     31.500  x1*new=0.250000  dx*new=1.000000000  center shift 0.000e+00
+    12000  1000 ->  1500   1500.000  x1*new=0.500000  dx*new=1.000000000  center shift 0.000e+00
+    15999    20 ->    40     39.998  x1*new=0.498750  dx*new=1.000000000  center shift 0.000e+00
+    15999    21 ->    42     41.997  x1*new=0.498688  dx*new=1.000000000  center shift 0.000e+00
+    15999  1000 ->  2000   1999.875  x1*new=0.437500  dx*new=1.000000000  center shift 0.000e+00
+    16001    20 ->    40     40.002  x1*new=0.501250  dx*new=1.000000000  center shift 0.000e+00
+    16001    21 ->    42     42.003  x1*new=0.501313  dx*new=1.000000000  center shift 0.000e+00
+    16001  1000 ->  2000   2000.125  x1*new=0.562500  dx*new=1.000000000  center shift 0.000e+00
+    24000    20 ->    60     60.000  x1*new=0.500000  dx*new=1.000000000  center shift 0.000e+00
+    24000    21 ->    63     63.000  x1*new=0.500000  dx*new=1.000000000  center shift 0.000e+00
+    24000  1000 ->  3000   3000.000  x1*new=0.500000  dx*new=1.000000000  center shift -5.551e-14
+    32000    20 ->    80     80.000  x1*new=0.500000  dx*new=1.000000000  center shift 0.000e+00
+    32000    21 ->    84     84.000  x1*new=0.500000  dx*new=1.000000000  center shift 0.000e+00
+    32000  1000 ->  4000   4000.000  x1*new=0.500000  dx*new=1.000000000  center shift 0.000e+00
+    16000    20 ->    40     40.000  x1*new=0.500000  dx*new=1.000000000  center shift 0.000e+00
+    16000    21 ->    42     42.000  x1*new=0.500000  dx*new=1.000000000  center shift 0.000e+00
+    16000  1000 ->  2000   2000.000  x1*new=0.500000  dx*new=1.000000000  center shift 0.000e+00

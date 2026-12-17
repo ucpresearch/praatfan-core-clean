@@ -342,7 +342,7 @@ pf_compat <- function(compat = NULL) {
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
-#' Serialise a pipe request to JSON so that every double round-trips
+#' Serialize a pipe request to JSON so that every double round-trips
 #'
 #' \code{digits = NA} writes only 15 significant digits, which changes about
 #' one double in four by an ulp (e.g. a phone midpoint 1.0619687500000001

@@ -45,7 +45,7 @@ if __name__ == "__main__":
     for rec in out:
         sr, F, ts, times, lo, hi, cnt = (rec[k] for k in ("sr", "F", "ts", "times", "lo", "hi", "cnt"))
         P = sr / F
-        c = np.array(times) * sr - 0.5   # frame centre in sample-index units (sample k centred at (k+0.5)/sr)
+        c = np.array(times) * sr - 0.5   # frame center in sample-index units (sample k centered at (k+0.5)/sr)
         print(f"sr {sr} F {F} ts {ts} P {P:.4f} nfr {len(times)} t1 {times[0]:.6f} n {rec['n']}")
         for i in range(len(times)):
             print(f"   t {times[i]:.6f} c {c[i]:.4f} lo {lo[i]} hi {hi[i]} len {hi[i]-lo[i]+1} cnt {cnt[i]} c-lo {c[i]-lo[i]:.4f} hi-c {hi[i]-c[i]:.4f}")

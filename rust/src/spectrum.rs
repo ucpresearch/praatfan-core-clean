@@ -371,17 +371,21 @@ impl Spectrum {
             return self.get_band_energy(f_min, f_max);
         }
         // compat: each bin counts as a rectangle one bin width wide around
-        // its centre, cut at 0 Hz, at the Nyquist frequency and at the
+        // its center, cut at 0 Hz, at the Nyquist frequency and at the
         // band's ends. Read from Praat's output on 301 random bands
         // (scripts/compat/edge_cases.py; docs/compat-findings.md).
-        let f_max = if f_max <= 0.0 { self.f_max } else { f_max };
+        // Praat's output for a band whose upper end is not above its lower
+        // end is the whole spectrum (edge_cases.py, part 4b).
+        let (f_min, f_max) = if f_max <= f_min { (0.0, self.f_max) } else { (f_min, f_max) };
         let n_bins = self.n_bins();
-        let nyquist = (n_bins - 1) as f64 * self.df;
+        // The upper cut is half the sample rate, which for a spectrum of
+        // an odd number of samples lies above the last bin's center.
+        let nyquist = self.f_max;
         let mut energy = 0.0;
         for i in 0..n_bins {
-            let centre = i as f64 * self.df;
-            let low = (centre - 0.5 * self.df).max(0.0).max(f_min);
-            let high = (centre + 0.5 * self.df).min(nyquist).min(f_max);
+            let center = i as f64 * self.df;
+            let low = (center - 0.5 * self.df).max(0.0).max(f_min);
+            let high = (center + 0.5 * self.df).min(nyquist).min(f_max);
             if high > low {
                 energy += 2.0 * (self.real[i].powi(2) + self.imag[i].powi(2)) * (high - low);
             }

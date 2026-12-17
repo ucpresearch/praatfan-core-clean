@@ -1,5 +1,5 @@
 """s91: Resample precision 1 details: (a) the s90 misfits point by point; (b) exact x2; (c) values outside the
-input centres: exactly 0?; (d) downsampling: impulse response extent, and y vs linear interpolation of the input."""
+input centers: exactly 0?; (d) downsampling: impulse response extent, and y vs linear interpolation of the input."""
 import numpy as np
 from common import *
 from s90_resample_p1 import rs
@@ -18,10 +18,10 @@ print("(b) exact x2 upsampling: y vs linear interp, vs linear interp of position
 for sr, new, n in ((8000, 16000, 400), (11025, 22050, 400)):
     imp = np.zeros(n); imp[200] = 1.0; x, y, pos = setup(sr, new, n, imp)
     nz = np.where(np.abs(y) > 1e-12)[0]
-    print(f"   {sr}->{new}: impulse at input 200 -> {len(nz)} nonzero outputs, pos range {pos[nz[0]]:.2f}..{pos[nz[-1]]:.2f}; values near centre: " + " ".join(f"{pos[i]-200:+.2f}:{y[i]:.4f}" for i in range(397, 405)))
+    print(f"   {sr}->{new}: impulse at input 200 -> {len(nz)} nonzero outputs, pos range {pos[nz[0]]:.2f}..{pos[nz[-1]]:.2f}; values near center: " + " ".join(f"{pos[i]-200:+.2f}:{y[i]:.4f}" for i in range(397, 405)))
     for prec in (1, 2, 50):
         y2 = rs(imp, sr, new, prec)[0]; print(f"      precision {prec}: nonzero outputs {int(np.sum(np.abs(y2) > 1e-12))}, max|y_prec - y_1| {np.max(np.abs(y2 - y)):.2e}")
-print("(c) outside the input centres (upsampling, not x2): max |y|")
+print("(c) outside the input centers (upsampling, not x2): max |y|")
 for sr, new, n in ((8000, 48000, 400), (11025, 48000, 1000), (16000, 22050, 1237), (8000, 11000, 400)):
     x, y, pos = setup(sr, new, n); out = (pos < -1e-9) | (pos > n - 1 + 1e-9)
     print(f"   {sr}->{new} n {n}: {int(out.sum())} outside points, max |y| there {np.max(np.abs(y[out])):.1e}; nearest inside points agree with linear: {np.max(np.abs(y[~out] - np.interp(pos[~out], np.arange(n), x))):.1e}")

@@ -20,7 +20,7 @@ without a decoder of their own.
 | key | default | meaning |
 |---|---|---|
 | `dtype` | `"f64le"` | `"f64le"` or `"f32le"`: encoding of `samples_b64`; anything else is an error |
-| `start_time`, `end_time` | absent | return only the samples whose centre time `(i + 0.5) / sample_rate` lies in `[start_time, end_time]`, both ends inclusive (either may be absent; `null` = absent). Non-finite values and `start_time > end_time` are errors |
+| `start_time`, `end_time` | absent | return only the samples whose center time `(i + 0.5) / sample_rate` lies in `[start_time, end_time]`, both ends inclusive (either may be absent; `null` = absent). Non-finite values and `start_time > end_time` are errors |
 
 Every key is optional; unknown keys are errors, as for every analysis. The
 sound is the request's single channel (`channel` for multichannel files), the
@@ -37,7 +37,7 @@ same samples every other analysis in the request sees.
 | `true` | trim the MP3 encoder delay and padding (LAME/Xing header): the samples line up with the original audio, as libsndfile returns them |
 | `false` | keep every decoded sample: an ffmpeg/LAME MP3 comes out 1105 samples late and 1152 samples longer than with `true` |
 | `"praat"` | (open engine, 0.1.18 or later) Praat's start and end: every complete frame of the file followed by at least 8 more bytes, a LAME/Xing header frame included as silence, less the first 625 samples (found black-box, `docs/compat-findings.md`). On a LAME-tagged MP3 this starts 49 samples (MPEG-2) after `false`, or 527 samples of silence before it (MPEG-1); on an untagged one 625 samples after |
-| absent | the engine's default: `true` on the open engine (`"praat"` under `compat: "praat"`), `false` on the GPL engine (each engine's pre-existing behaviour, so no existing result changes) |
+| absent | the engine's default: `true` on the open engine (`"praat"` under `compat: "praat"`), `false` on the GPL engine (each engine's pre-existing behavior, so no existing result changes) |
 
 - It concerns MP3 only. Every other format decodes to the same samples
   either way: Ogg Vorbis is always trimmed by its granule positions; WAV,
@@ -73,7 +73,7 @@ same samples every other analysis in the request sees.
   bit-exact; `f32le` is the same values rounded to single precision
   (lossless for PCM of 24 bits or fewer).
 - `first_sample` is the 0-based index of the first returned sample in the
-  whole sound; `x1` its centre time, `(first_sample + 0.5) / sample_rate`.
+  whole sound; `x1` its center time, `(first_sample + 0.5) / sample_rate`.
 - A range that selects nothing gives `n_samples: 0`, `samples_b64: ""`,
   response `ok: true` (`first_sample` is then where the range would start,
   clamped to the sound's length).

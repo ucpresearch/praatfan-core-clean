@@ -1,4 +1,4 @@
-"""Pure Python and Rust must pick the same samples when a frame centre falls
+"""Pure Python and Rust must pick the same samples when a frame center falls
 exactly on a half sample (any odd-length input at the default grids).
 
 Python's round() is half-to-even, Rust's f64::round half-away-from-zero; until
@@ -20,7 +20,7 @@ def test_pitch_and_hnr_identical_across_backends(trim):
     x, sr = sf.read(FIX, dtype="float64")
     n = len(x) - trim
     if n % 2 == 0:
-        n -= 1                      # odd length -> half-sample frame centres
+        n -= 1                      # odd length -> half-sample frame centers
     x = x[:n]
     out = {}
     for b in ("praatfan", "praatfan_rust"):

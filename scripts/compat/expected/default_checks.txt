@@ -38,7 +38,7 @@
   real parts, ours vs Praat, worst relative difference: 6.8e-11
 == 4. Extract part ==
   round both ends (default engine)   same samples in 300 of 300
-  sample centres inside [a, b]       same samples in 300 of 300
+  sample centers inside [a, b]       same samples in 300 of 300
   floor both ends                    same samples in 74 of 300
   floor start, ceil end              same samples in 80 of 300
   default engine's extract_part: same samples in 300 of 300

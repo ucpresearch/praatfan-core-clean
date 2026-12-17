@@ -165,7 +165,7 @@ class Pitch:
         Returns:
             Pitch value, or None if unvoiced or outside range
         """
-        from ._units import convert_pitch_unit
+        from ._units import convert_pitch_unit, interpolates_in_log
         convert_pitch_unit(100.0, unit, compat)  # an unknown unit fails here, voiced or not
         if self.n_frames == 0:
             return None
@@ -196,7 +196,14 @@ class Pitch:
             f1, f2 = self._frames[i1], self._frames[i2]
 
             # Both frames must be voiced for interpolation
-            if not f1.voiced or not f2.voiced:
+            if compat and (not f1.voiced or not f2.voiced):
+                # Praat's query: the nearer frame's value, undefined when
+                # that frame is unvoiced (read from its output)
+                nearer = f1 if frac < 0.5 else f2
+                if not nearer.voiced:
+                    return None
+                value = nearer.frequency
+            elif not f1.voiced or not f2.voiced:
                 # Fall back to nearest voiced
                 if frac < 0.5 and f1.voiced:
                     value = f1.frequency
@@ -206,6 +213,8 @@ class Pitch:
                     value = f1.frequency
                 else:
                     return None
+            elif interpolates_in_log(unit):
+                return float(np.exp(np.log(f1.frequency) * (1 - frac) + np.log(f2.frequency) * frac))
             elif compat:
                 # Praat's query interpolates the converted values
                 return float(convert_pitch_unit(f1.frequency, unit, True) * (1 - frac)
@@ -354,10 +363,10 @@ def _compute_forward_cross_correlation(samples: np.ndarray, center_sample: int,
         r(τ) = Σ u[i]·v_τ[i] / sqrt(Σ u[i]² · Σ v_τ[i]²),   v_τ[i] = x[a+τ+i]
 
     The segment's placement was measured black-box (2026-11-02) with pairs of
-    unit impulses a fixed lag apart, swept across the frame centre: Praat
+    unit impulses a fixed lag apart, swept across the frame center: Praat
     reports a candidate at that lag only when the first impulse lies in
-    [centre − half_window − 1, centre − 5], at every floor and sample rate
-    tried. So u starts half_window+1 samples before the centre and is
+    [center − half_window − 1, center − 5], at every floor and sample rate
+    tried. So u starts half_window+1 samples before the center and is
     segment_samples long; the lag reach takes v up to the frame's far edge.
 
     Samples are mean-subtracted with the frame mean (Boersma 1993, step 3.2);
@@ -365,7 +374,7 @@ def _compute_forward_cross_correlation(samples: np.ndarray, center_sample: int,
 
     Returns:
         Array r of length max_lag + 2 (indices up to max_lag + 1, needed by
-        the peak finder's right neighbour).
+        the peak finder's right neighbor).
     """
     n_total = len(samples)
     a = center_sample - half_window_samples - 1
@@ -496,7 +505,7 @@ def _compat_cc_correlation(samples: np.ndarray, t: float, sample_rate: float,
     dx = 1.0 / sample_rate
     period = sample_rate / pitch_floor
     half_duration = 0.5 * (periods + 1.0) / pitch_floor
-    centre = int(np.floor((t - 0.5 * dx) / dx))
+    center = int(np.floor((t - 0.5 * dx) / dx))
     start = max(0, int(np.floor((t - half_duration - 0.5 * dx) / dx)))
     segment = 2 * int(np.floor(periods * period / 2.0)) - 2
     r = np.zeros(max(segment, 0) + 1)
@@ -504,16 +513,23 @@ def _compat_cc_correlation(samples: np.ndarray, t: float, sample_rate: float,
         return r, segment
     last_lag = min(segment, int(np.floor(segment / periods)) + 2)
     whole_period = int(np.floor(period))
-    around = samples[max(0, centre - whole_period + 1):max(0, centre + whole_period + 1)]
+    around = samples[max(0, center - whole_period + 1):max(0, center + whole_period + 1)]
     mean = float(np.mean(around)) if len(around) else 0.0
     span = np.zeros(segment + last_lag)
     available = samples[start:start + segment + last_lag]
     span[:len(available)] = available - mean
     fixed = span[:segment]
     fixed_energy = float(np.dot(fixed, fixed))
-    cumulative = np.concatenate(([0.0], np.cumsum(span * span)))
+    # The moving segment's energy as a running sum, one sample in and one
+    # out per lag, in the same order as the Rust engine: for a segment that
+    # is constant after the mean is removed every step is exactly zero, so r
+    # stays exactly flat and no rounding "maximum" appears.
+    squares = span * span
+    shifted_energy = fixed_energy
     for lag in range(last_lag + 1):
-        product = fixed_energy * (cumulative[lag + segment] - cumulative[lag])
+        if lag > 0:
+            shifted_energy += squares[lag + segment - 1] - squares[lag - 1]
+        product = fixed_energy * shifted_energy
         if product > 0.0:
             r[lag] = float(np.dot(fixed, span[lag:lag + segment])) / np.sqrt(product)
     return r, segment
@@ -522,7 +538,7 @@ def _compat_cc_correlation(samples: np.ndarray, t: float, sample_rate: float,
 def _compat_cc_value(r: np.ndarray, lag: float, segment: int, depth: int) -> float:
     """r at a fractional lag: eq. 22 with depth min(depth, segment -
     floor(lag)), lags below 0 mirrored and lags past the segment left out;
-    a cubic through the four neighbours at depth 2, a line at depth 1."""
+    a cubic through the four neighbors at depth 2, a line at depth 1."""
     if lag >= segment:
         return float(r[segment])
     whole = int(np.floor(lag))
@@ -829,7 +845,7 @@ def _viterbi_path(frames: List[PitchFrame], time_step: float,
 
 # Experiments only (scripts/compat/center_index_forms.py): when set, a
 # function (frame time, sample rate, index) -> index that replaces the
-# frame's centre index.
+# frame's center index.
 _center_index_hook = None
 
 
@@ -899,7 +915,7 @@ def sound_to_pitch(
             (6 / floor instead of a 3 / floor Hanning window); frames are
             placed for that longer window.
         compat: Praat compatibility (compat="praat" at the API level;
-            default False keeps praatfan's own behaviour, byte for byte).
+            default False keeps praatfan's own behavior, byte for byte).
             What reproduces the output of Praat 6.1.38 (black-box): an even
             window, the absolute maximum as the silence reference,
             candidates chosen and refined as in _compat_candidates, the
@@ -1010,7 +1026,7 @@ def sound_to_pitch(
         t1 = (duration - (n_frames - 1) * time_step) / 2.0
 
     if compat:
-        # The same centred grid, in the arrangement that matches Praat's
+        # The same centered grid, in the arrangement that matches Praat's
         # frame times bit for bit on 70/70 dev files for pitch and HNR (the
         # forms above: 0/70)
         t1 = duration / 2.0 - (n_frames * time_step) / 2.0 + time_step / 2.0
@@ -1022,6 +1038,10 @@ def sound_to_pitch(
     # praatfan's own design and deliberately not Praat's: Praat's output
     # follows the absolute maximum, which compat mode uses. The percentile
     # keeps a single loud transient from silencing the rest of the file.
+    # The value 99.99 was chosen in 2026-04 by least frame-level voicing
+    # disagreement with the output of a GPL engine on a few files (outputs
+    # only); scripts/compat/silence_reference_stability.py measures it
+    # independently.
     # A caller-supplied reference_peak (speech-scoped, see speech_reference.py)
     # replaces the whole-file statistic entirely.
     if reference_peak is None and compat:
@@ -1094,10 +1114,19 @@ def sound_to_pitch(
         elif compat:
             # Black-box (2026-12-08, unit impulse in faint noise): Praat's CC
             # output is reproduced by a local peak over the segment length,
-            # unweighted, centred on the frame position t * sr - 0.5
+            # unweighted, centered on the frame position t * sr - 0.5
             segment_start = rhalf(t * sample_rate - 0.5 - 0.5 * (cc_segment_samples - 1)) - start_sample
             lo = max(0, segment_start)
             hi = min(window_samples, segment_start + cc_segment_samples)
+            # With more than one period per window (harmonicity) the region
+            # stops growing: floor(P / 2) + 1 samples on each side of the
+            # frame position, read from Praat's silence decisions
+            # (scripts/cleanroom/pitch_cc_frames/s96_hnr_local_peak.py)
+            reach = int(np.floor(0.5 * period_samples)) + 1
+            if 2 * reach <= cc_segment_samples:
+                k = int(np.floor((t - 0.5 / sample_rate) * sample_rate)) - start_sample
+                lo = max(0, k - reach + 1)
+                hi = min(window_samples, k + reach + 1)
             local_peak = np.max(np.abs(frame_samples[lo:hi])) if hi > lo else 0.0
         else:
             local_peak = np.max(np.abs(frame_samples)[central])

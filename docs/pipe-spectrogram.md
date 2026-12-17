@@ -42,7 +42,7 @@ for every analysis. Callers asking for "narrow" vs "wide" band pass a
  "power_b64": "..."}
 ```
 
-- `times` (frame centres, s) and `freqs` (bin centres, Hz) are the
+- `times` (frame centers, s) and `freqs` (bin centers, Hz) are the
   authoritative grid. `time_step`/`frequency_step` echo the steps actually
   used.
 - `power_b64`: base64 (standard alphabet, padded, no line breaks) of
@@ -78,7 +78,7 @@ for every analysis. Callers asking for "narrow" vs "wide" band pass a
 - a time range that selects no frames gives the empty result above.
 
 Cross-build parity (native vs wasm32): the open engine (praatfan-core-clean)
-is bit-identical across builds since 0.1.14 (pure-Rust maths and FFT). Other
+is bit-identical across builds since 0.1.14 (pure-Rust math and FFT). Other
 engines may differ in the last bits between builds; when comparing engines or
 builds generally, use relative tolerances, not equality.
 
@@ -103,7 +103,7 @@ time range.
 ## 4. Embedded-V8 bundle contract (for the R package's `"wasm"` engines)
 
 - wasm-bindgen `--target no-modules`: defines a global `wasm_bindgen`,
-  initialised with `wasm_bindgen.initSync({module: <wasm bytes>})`.
+  initialized with `wasm_bindgen.initSync({module: <wasm bytes>})`.
 - Exports `version()` (the crate version string), `pipe_request_bytes`,
   `pipe_request_samples`.
 - Runs in a bare V8: no `TextEncoder`/`TextDecoder`, `atob`, `console` of its

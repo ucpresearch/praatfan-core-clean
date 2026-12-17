@@ -258,7 +258,7 @@ def test_harmonicity_referenced_runs():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("method", ["ac", "cc"])
-def test_burst_confined_to_neighbourhood(method):
+def test_burst_confined_to_neighborhood(method):
     # Use 60 s (not 600) to keep the test fast; the mechanism is identical.
     speech = _quiet_speech(60.0)
     burst = _with_burst(speech, at_s=30.0, dur_s=0.5, level=0.9)
@@ -285,7 +285,7 @@ def test_burst_confined_to_neighbourhood(method):
 
     # Legacy: the burst changes voicing far from itself (the bug).
     assert int((lc != lb)[far].sum()) > 0
-    # New variant: differences confined to the burst neighbourhood.
+    # New variant: differences confined to the burst neighborhood.
     assert int((rc != rb)[far].sum()) == 0
 
 

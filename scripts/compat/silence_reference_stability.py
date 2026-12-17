@@ -53,7 +53,7 @@ def load(spec):
     return data[:, int(channel) - 1 if channel else 0].astype(np.float64), float(sr)
 
 
-def analyse(sound, reference, method, cache):
+def analyze(sound, reference, method, cache):
     key = (method, float(reference))
     if key not in cache:
         run = sound.to_pitch_ac_referenced if method == "ac" else sound.to_pitch_cc_referenced
@@ -90,13 +90,13 @@ def main(specs):
                 kept_masks.append(keep)
             moved = max(abs(r / full_reference - 1) for r in references)
             for method in ("ac", "cc"):
-                times, base = analyse(sound, full_reference, method, cache)
-                _, rule_off = analyse(sound, 1e-12, method, cache)
+                times, base = analyze(sound, full_reference, method, cache)
+                _, rule_off = analyze(sound, 1e-12, method, cache)
                 acts = 1e4 * np.mean((base > 0) != (rule_off > 0))
                 index = np.minimum((times * sr).astype(int), n - 1)
                 flips, shifts = [], []
                 for reference, keep in zip(references, kept_masks):
-                    _, f0 = analyse(sound, reference, method, cache)
+                    _, f0 = analyze(sound, reference, method, cache)
                     frames = keep[index]
                     flips.append(1e4 * np.sum(((f0 > 0) != (base > 0)) & frames) / np.sum(frames))
                     both = (f0 > 0) & (base > 0) & frames

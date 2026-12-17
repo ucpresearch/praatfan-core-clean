@@ -1,6 +1,6 @@
 """s16: how is the candidate's lag found? Compare Praat's lag (sr/frequency) with
  (i) vertex of the parabola through raw r[L-1], r[L], r[L+1]
- (ii) arg max of the depth-D windowed-sinc interpolation (bounded scalar maximisation in [L-1, L+1]), D in (70, 700 ...)
+ (ii) arg max of the depth-D windowed-sinc interpolation (bounded scalar maximization in [L-1, L+1]), D in (70, 700 ...)
 White and low-passed noise, mid-range lags only."""
 import numpy as np
 from scipy.optimize import minimize_scalar

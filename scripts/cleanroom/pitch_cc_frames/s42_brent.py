@@ -1,6 +1,6 @@
-"""s42: can Praat's exact lag (not just the true maximiser) be reproduced? Praat's lag differs from the true
-arg max by up to ~3e-6 (flat peaks: 9e-4), which looks like a finite-tolerance 1-D optimiser. Try the textbook
-Brent minimiser (Numerical Recipes 'brent', written from the book's description) on -interp with bracket
+"""s42: can Praat's exact lag (not just the true maximizer) be reproduced? Praat's lag differs from the true
+arg max by up to ~3e-6 (flat peaks: 9e-4), which looks like a finite-tolerance 1-D optimizer. Try the textbook
+Brent minimizer (Numerical Recipes 'brent', written from the book's description) on -interp with bracket
 (L-1, start, L+1), start = L or parabola vertex, several tolerances; also golden section. Report max |dlag|."""
 import numpy as np
 from common import *

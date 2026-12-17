@@ -1,4 +1,4 @@
-"""s21: candidates with lag in [2,3): is Praat's lag the maximiser of the model interpolation, and what is
+"""s21: candidates with lag in [2,3): is Praat's lag the maximizer of the model interpolation, and what is
 the model's max value? Also the same for lag in (M-2, M-1)."""
 import numpy as np
 from scipy.optimize import minimize_scalar

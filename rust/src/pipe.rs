@@ -134,7 +134,8 @@ struct PitchParams {
     #[serde(default)]
     max_candidates: Option<usize>,
     /// Praat's "Very accurate": AC uses a Gaussian window of twice the
-    /// length; no effect on CC here.
+    /// length; CC: no effect by default, with compat "praat" the deeper
+    /// interpolation of every candidate.
     #[serde(default)]
     very_accurate: bool,
 }
@@ -261,7 +262,7 @@ fn d_gaussian() -> String { "gaussian".to_string() }
 struct SoundParams {
     #[serde(default = "d_f64le")]
     dtype: String,
-    /// Restrict the returned samples to those whose centre time lies in
+    /// Restrict the returned samples to those whose center time lies in
     /// `[start_time, end_time]`. `null` = absent.
     #[serde(default)]
     start_time: Option<f64>,
@@ -357,7 +358,7 @@ struct SoundResult {
     n_samples: usize,
     /// 0-based index of the first returned sample in the whole sound.
     first_sample: usize,
-    /// Centre time of the first returned sample, s (`(first_sample + 0.5) /
+    /// Center time of the first returned sample, s (`(first_sample + 0.5) /
     /// sample_rate`; the sound starts at 0).
     x1: f64,
     dtype: &'static str,
@@ -847,7 +848,7 @@ fn spectrogram_analysis(
     );
     let all_times = sg.times();
     // A sound shorter than the window has no frames (the library still
-    // centres one; the pipe reports none).
+    // centers one; the pipe reports none).
     let frames: Vec<usize> = if sound.duration() < physical_window {
         Vec::new()
     } else {
@@ -907,7 +908,7 @@ fn sound_samples(sound: &Sound, params: serde_json::Value) -> Result<serde_json:
     let sr = sound.sample_rate();
     let n = sound.n_samples();
     let t = |i: usize| (i as f64 + 0.5) / sr;
-    // First index whose centre time is >= a; the estimate is then corrected
+    // First index whose center time is >= a; the estimate is then corrected
     // so the result is exactly the inclusive range.
     let first_at_or_after = |a: f64| -> usize {
         let mut i = ((a * sr - 0.5).ceil().max(0.0) as usize).min(n);
@@ -1315,7 +1316,7 @@ mod tests {
             bytes.chunks(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
         assert_eq!(got, all, "f64le is bit-exact");
 
-        // a range: samples whose centre time is in [a, b], inclusive
+        // a range: samples whose center time is in [a, b], inclusive
         let (a, b) = (0.5, 0.6);
         let part = &request(&format!(
             r#"[{{"type": "sound", "start_time": {}, "end_time": {}, "dtype": "f32le"}}]"#, a, b))
@@ -1331,7 +1332,7 @@ mod tests {
             assert_eq!(f32::from_le_bytes(c.try_into().unwrap()), all[lo + k] as f32);
         }
 
-        // exact sample-centre bounds are included at both ends
+        // exact sample-center bounds are included at both ends
         let t5 = 5.5 / sr;
         let one = &request(&format!(
             r#"[{{"type": "sound", "start_time": {:?}, "end_time": {:?}}}]"#, t5, t5))["results"][0];

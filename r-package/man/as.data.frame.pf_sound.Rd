@@ -14,7 +14,7 @@
 \item{...}{Ignored.}
 }
 \value{
-A data.frame with \code{file}, \code{time} (the sample's centre,
+A data.frame with \code{file}, \code{time} (the sample's center,
 s, in the file's time) and \code{amplitude}.
 }
 \description{

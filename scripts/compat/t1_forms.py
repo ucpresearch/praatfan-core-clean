@@ -1,4 +1,4 @@
-"""First frame time, bit for bit: every arrangement of the centred-grid
+"""First frame time, bit for bit: every arrangement of the centered-grid
 formula, generated mechanically (docs/compat-findings.md, "Frame times").
 
 Algebraically the first frame time is  dur/2 - (nf - 1)*dt/2  for every
@@ -104,8 +104,8 @@ def main():
         for name, h in hits.items():
             by_score[len(h)].append(name)
         best = max(by_score)
-        behaviours = len({tuple(h) for h in hits.values()})
-        print(f"{key}: {len(hits)} arrangements, {behaviours} distinct behaviours; "
+        behaviors = len({tuple(h) for h in hits.values()})
+        print(f"{key}: {len(hits)} arrangements, {behaviors} distinct behaviors; "
               f"exact on {best}/{len(files)} files: {len(by_score[best])} arrangements")
         for name in sorted(by_score[best], key=len)[:6]:
             print(f"    {name}")

@@ -137,7 +137,7 @@ fm <- pf_formants(files, on_error = "warn")
 attr(fm, "errors")                             # file, error
 ```
 
-Each call is independent, so corpora parallelise per file, e.g.
+Each call is independent, so corpora parallelize per file, e.g.
 `parallel::mclapply(files, pf_formants, mc.cores = 8)` on Linux and macOS,
 then `do.call(rbind, ...)`.
 
@@ -174,7 +174,7 @@ Channels count from 0 here (Praat's channel 1 is `channel = 0`, or
 
 ```r
 sg <- pf_spectrogram("audio.wav")             # wide-band (0.005 s window)
-plot(sg)                                       # grey scale, 50 dB range, +6 dB/octave
+plot(sg)                                       # gray scale, 50 dB range, +6 dB/octave
 plot(pf_spectrogram("audio.wav", "narrow",     # narrow-band (0.025 s): harmonics
                     max_frequency = 3000))
 pf_spectrogram("audio.wav", window_length = 0.01)  # or any window in seconds
@@ -285,7 +285,7 @@ which subprocess runs; this package itself remains MIT either way.
   run analyses in parallel yourself (`parallel::mclapply`, `future`, ...),
   limit its threads with `Sys.setenv(RAYON_NUM_THREADS = 1)` (or cores ÷
   workers) before the first call. Results are identical at any thread count.
-- The `"wasm"` engine runs one thread per call; to use more cores, analyse
+- The `"wasm"` engine runs one thread per call; to use more cores, analyze
   several files at once in separate R processes (PSOCK clusters,
   `future::plan(multisession)`). Each process builds its own engine.
 - Long recordings: an hour of 44.1 kHz audio needs several GB of memory,
@@ -295,7 +295,7 @@ which subprocess runs; this package itself remains MIT either way.
   at pauses, or overlap by a second and drop the overlap, since frames next
   to a cut lose context. Downsampling first (e.g.
   `sox in.wav -r 24000 out.wav`) is safe only for formants. It removes
-  everything above the new Nyquist, so spectral moments (e.g. /s/ centre of
+  everything above the new Nyquist, so spectral moments (e.g. /s/ center of
   gravity), band energies, spectrograms, HNR and intensity change; never mix
   downsampled and original-rate files in one study for those.
 - `pf_uninstall()` removes the installed binary and cached sources.

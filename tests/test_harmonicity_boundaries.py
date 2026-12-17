@@ -181,7 +181,7 @@ class TestUndefinedFramesDoNotPropagate:
     Both markers are excluded from the interpolation stencil. Before this was
     fixed, a single nan frame poisoned every query within +/-2 frames (cubic)
     or +/-1 frame (linear), so the two backends disagreed on the damage radius,
-    and -200 frames dragged their neighbours 200 dB downward.
+    and -200 frames dragged their neighbors 200 dB downward.
     """
 
     @staticmethod
@@ -190,16 +190,16 @@ class TestUndefinedFramesDoNotPropagate:
         return Harmonicity(np.arange(len(values)) * 0.01, values, 0.01, 75.0)
 
     @pytest.mark.parametrize("interpolation", ["cubic", "linear"])
-    def test_nan_frame_does_not_poison_its_neighbours(self, interpolation):
+    def test_nan_frame_does_not_poison_its_neighbors(self, interpolation):
         h = self._contour([16.57, 16.53, 14.61, np.nan, np.nan, 10.97, 11.10, 9.45])
         # Frames either side of the nan gap must read back as themselves.
         assert h.get_value_at_time(0.02, interpolation) == pytest.approx(14.61)
         assert h.get_value_at_time(0.05, interpolation) == pytest.approx(10.97)
 
     @pytest.mark.parametrize("interpolation", ["cubic", "linear"])
-    def test_undefined_marker_does_not_drag_neighbours(self, interpolation):
+    def test_undefined_marker_does_not_drag_neighbors(self, interpolation):
         h = self._contour([16.57, 16.53, 14.61, UNDEFINED_HNR, 10.97, 11.10])
-        # Without exclusion the -200 neighbour pulls this hundreds of dB down.
+        # Without exclusion the -200 neighbor pulls this hundreds of dB down.
         assert h.get_value_at_time(0.02, interpolation) == pytest.approx(14.61)
         assert h.get_value_at_time(0.04, interpolation) == pytest.approx(10.97)
 

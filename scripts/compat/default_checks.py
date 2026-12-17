@@ -84,6 +84,64 @@ def query_units():
         print(f"  our {method:<8} query on Praat-equal frames vs Praat's: max difference {np.max(np.abs(mine - theirs)):.1e} dB")
 
 
+def query_interpolation():
+    """Where a query between two frames interpolates: in Hertz, then
+    converted, or in the unit. And what it answers next to an unvoiced frame."""
+    print("== 2b. Queries between frames ==")
+    rng = np.random.default_rng(22)
+    sr = 16000.0
+    t = np.arange(int(1.2 * sr)) / sr
+    x = 0.1 * np.sin(2 * np.pi * (120 * t + 150 * t * t)) + 0.001 * rng.standard_normal(len(t))
+    x[int(0.5 * sr):int(0.7 * sr)] = 0.0005 * rng.standard_normal(int(0.7 * sr) - int(0.5 * sr))
+    sound = parselmouth.Sound(x, sr)
+    pitch = call(sound, "To Pitch (ac)", 0, 75, 15, "no", 0.03, 0.45, 0.01, 0.35, 0.14, 600)
+    f = pitch.selected_array["frequency"]
+    t0 = pitch.get_time_from_frame_number(1); dt = pitch.time_step
+    scales = {"Hertz": (lambda v: v, lambda v: v),
+              "Hertz (logarithmic)": (np.log, np.exp),
+              "logHertz": (np.log10, lambda v: v),
+              "mel": (lambda v: 550 * np.log(1 + v / 550), lambda v: v),
+              "ERB": (lambda v: 11.17 * np.log((v + 312) / (v + 14680)) + 43, lambda v: v),
+              "semitones re 100 Hz": (lambda v: 12 * np.log2(v / 100), lambda v: v)}
+    pairs = [i for i in range(len(f) - 1) if f[i] > 0 and f[i + 1] > 0][::3]
+    for unit, (forward, back) in scales.items():
+        in_unit = in_hertz = 0.0
+        for i in pairs:
+            for frac in (0.234, 0.5, 0.81):
+                theirs = call(pitch, "Get value at time", t0 + (i + frac) * dt, unit, "Linear")
+                in_unit = max(in_unit, abs(back(forward(f[i]) * (1 - frac) + forward(f[i + 1]) * frac) - theirs))
+                plain = f[i] * (1 - frac) + f[i + 1] * frac
+                in_hertz = max(in_hertz, abs((plain if unit == "Hertz (logarithmic)" else forward(plain)) - theirs))
+        print(f"  pitch in {unit:<20} interpolated in the unit: {in_unit:.1e}; in Hertz, then converted: {in_hertz:.1e}")
+    try:
+        call(pitch, "Get value at time", 0.3, "semitones", "Linear"); print('  unit "semitones" without a reference: accepted')
+    except Exception:
+        print('  unit "semitones" without a reference: refused by Praat')
+    seen = {}
+    for i in range(len(f) - 1):
+        if (f[i] > 0) != (f[i + 1] > 0):
+            for frac in (0.1, 0.3, 0.49, 0.51, 0.7, 0.9):
+                v = call(pitch, "Get value at time", t0 + (i + frac) * dt, "Hertz", "Linear")
+                nearer = f[i] if frac < 0.5 else f[i + 1]
+                got = "undefined" if np.isnan(v) else "the voiced frame's value"
+                want = "the voiced frame's value" if nearer > 0 else "undefined"
+                seen[got == want] = seen.get(got == want, 0) + 1
+    print(f"  next to an unvoiced frame, 'the nearer frame's value, undefined if that frame is unvoiced' holds in "
+          f"{seen.get(True, 0)}/{sum(seen.values())} queries")
+    formant = call(sound, "To Formant (burg)", 0, 5, 5500, 0.025, 50)
+    ft0 = call(formant, "Get time from frame number", 1); fdt = call(formant, "Get time step")
+    in_unit = in_hertz = 0.0
+    for i in range(10, 40):
+        a = call(formant, "Get value at time", 1, ft0 + i * fdt, "Hertz", "Linear"); b = call(formant, "Get value at time", 1, ft0 + (i + 1) * fdt, "Hertz", "Linear")
+        theirs = call(formant, "Get value at time", 1, ft0 + (i + 0.37) * fdt, "Bark", "Linear")
+        bark = lambda v: 7 * np.arcsinh(v / 650)
+        in_unit = max(in_unit, abs(bark(a) * 0.63 + bark(b) * 0.37 - theirs)); in_hertz = max(in_hertz, abs(bark(a * 0.63 + b * 0.37) - theirs))
+    print(f"  formant in Bark             interpolated in the unit: {in_unit:.1e}; in Hertz, then converted: {in_hertz:.1e}")
+    for c in (0.1, 0.3, 0.123456):
+        values = call(parselmouth.Sound(np.full(16000, c), sr), "To Intensity", 100, 0, "yes").values[0]
+        print(f"  intensity of a constant {c}: {values.min():.1f} .. {values.max():.1f} dB")
+
+
 def spectrum_size():
     print("== 3. Spectrum: bins and bin width ==")
     sr = 16000.0
@@ -113,7 +171,7 @@ def extract_part():
     x = 0.1 * RNG.standard_normal(int(sr))
     sound = parselmouth.Sound(x, sr)
     forms = {"round both ends (default engine)": lambda a, b: (math.floor(a * sr + 0.5), math.floor(b * sr + 0.5)),
-             "sample centres inside [a, b]": lambda a, b: (math.ceil(a * sr - 0.5), math.floor(b * sr - 0.5) + 1),
+             "sample centers inside [a, b]": lambda a, b: (math.ceil(a * sr - 0.5), math.floor(b * sr - 0.5) + 1),
              "floor both ends": lambda a, b: (math.floor(a * sr), math.floor(b * sr)),
              "floor start, ceil end": lambda a, b: (math.floor(a * sr), math.ceil(b * sr))}
     hits = {name: 0 for name in forms}
@@ -153,6 +211,7 @@ def bandwidth():
 if __name__ == "__main__":
     very_accurate_frames()
     query_units()
+    query_interpolation()
     spectrum_size()
     extract_part()
     bandwidth()
