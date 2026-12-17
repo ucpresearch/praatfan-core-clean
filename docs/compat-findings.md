@@ -961,6 +961,75 @@ signals, and the AC strengths differ by about 1e-4 at every depth (CC: 3e-6 near
   accepted), a harmonicity time step of 0, and fewer than 3 periods per
   window for harmonicity (ac).
 
+## Cross-correlation frames and the formant window, derived in a clean directory (2026-12-17)
+
+The rules still open after the reads above (which samples a
+cross-correlation frame uses, where harmonicity (cc) puts its frames, the
+exact formant window) were derived again by an agent working in an empty
+directory with parselmouth as its only source: no praatfan code, no
+manual pages and no paper were on that machine. Its scripts, their saved
+output and its notes with the dead ends are in
+`scripts/cleanroom/pitch_cc_frames/` (`NOTES.md`); fifteen of the scripts
+are part of `run_all.py`. The notes mark two things as recalled rather
+than measured: the form of the windowed sinc (Boersma's eq. 22) and the
+Gaussian-minus-edge window with α = 12. Both are in the published paper
+and the manual; their parameters here were chosen by residual.
+
+Notation: sample k is centred at (k + 0.5)/rate, c = t·rate − 0.5,
+P = rate/floor.
+
+**Pitch (cc).**
+- Frame grid: step 0.25/floor when 0 is given; count
+  floor((duration − 2/floor)/step) + 1, centred (476 of 476 settings).
+- The correlated segment has M = 2·floor(P/2) − 2 samples (66 of 66) and
+  starts at floor((t − 1/floor)·rate − 0.5), not below 0 (144 of 144 ties).
+- r(L) = Σ y(start + j)·y(start + j + L) / sqrt(Σ y(start + j)² ·
+  Σ y(start + j + L)²) over j < M, for L = 0..M: no window, the first
+  segment fixed, the second moving forward. y is the sound minus the plain
+  mean of the samples floor(c) − floor(P) + 1 .. floor(c) + floor(P).
+- Candidates are sampled maxima at L = 2..M − 1 above half the voicing
+  threshold. (M − 1 is the largest odd lag not above floor(P) − 3, the
+  rule `cc_lag_limit.py` and `longest_lag.py` found.)
+- Refinement: eq. 22 with depth min(D, M − floor(lag)), lags below 0
+  mirrored; Catmull-Rom when that depth is 2. D is 70, or 700 with "very
+  accurate" and also when the parabola through the three samples peaks
+  below lag 10/3. A refined value s above 1 is reported as 1/s.
+- Check (`s39_final_check.py`, 180 runs): the candidate counts agree in
+  all 180; strengths agree within 1e-9 in 156 (harmonic 45 of 45,
+  low-passed noise 44, whole-period 41, white noise 26); at Praat's own
+  lag the value agrees to 4e-16. What is left is where Praat's search for
+  the maximum stops (lag differences up to 9e-6 samples).
+
+**Harmonicity (cc)** with w periods per window.
+- Frame count floor((duration − (w + 1)/floor)/step) + 1, centred (756 of
+  756).
+- Segment M = 2·floor(w·P/2) − 2 from floor((t − (w + 1)/(2·floor))·rate −
+  0.5); r(L) as above for L up to min(M, floor(M/w) + 2) and 0 beyond; the
+  mean over the same 2·floor(P) samples whatever w is; refinement with
+  depth 700; the value is 10·log10(r/(1 − r)) of the strongest candidate.
+- Check (`s71_hnr_final.py`, 216 runs): frames away from the ends agree
+  within 1e-6 dB in 215.
+- First and last frames are off in 11 of 216 runs, by up to 65 dB. At 0.5
+  periods per window Praat itself does not repeat them: the same sound
+  gives a different first frame from one call to the next
+  (`scripts/compat/hnr_cc_edge_repeat.py`, 0.5 dB between six calls on one
+  setting). Those frames cannot be matched.
+
+**Formant (burg)**, on a sound already at twice the ceiling, W = window
+length × rate.
+- N = 2·floor(W) samples from ceil(c) − floor(W) (first 199 of 200 frames,
+  last 198 of 200; one miss is an exact tie).
+- Weight (exp(−12·p²) − exp(−12)) / (1 − exp(−12)) with
+  p = (i − (N − 1)/2) / ((N + 1)/2): centred on the samples, not on the
+  frame time, and not zero at the ends (5.6e-7 for N = 550). With the
+  agent's own Burg and root finder this reproduces Praat's formants to
+  1e-11 Hz, including probes that make the outermost samples dominate;
+  the forms with N/2 or (N − 1)/2 in the denominator are off by 1 to 90 Hz.
+
+**Resample, precision 1:** linear interpolation between the two
+neighbouring samples (1e-13, 33 settings), 0 for output positions outside
+the first and last sample centres. Not used by any analysis.
+
 ## Scripts
 
 All in `scripts/compat/`. They read the dev set from the scratch directory
@@ -980,6 +1049,8 @@ named in each script (`ROOT`).
 | `longest_lag.py` | the longest lag at which a candidate can sit, AC and CC |
 | `sinc_depth.py` | the eq. 22 depth, swept from 1 to 300 |
 | `edge_cases.py` | pre-emphasis start, formant range, silence, band-energy bin rule, refused settings |
+| `hnr_cc_edge_repeat.py` | whether Praat repeats its harmonicity (cc) edge frames (not in `run_all.py`) |
+| `../cleanroom/pitch_cc_frames/` | cross-correlation frames, harmonicity (cc) frames, the formant window, from an empty directory |
 | `ac_frame_search.py`, `ac_taper_depth_search.py` | AC frame conventions; eq. 22 taper and depth |
 | `cc_frame_search.py`, `cc_conv_search.py` | CC refinement near lag 0; CC frame conventions |
 | `cc_lag_limit.py` | the last lag at which a CC peak counts |

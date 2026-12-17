@@ -1,0 +1,19 @@
+candidates 19
+   catmull-rom: max|err| 9.71e-17 median 2.78e-17
+   lagrange4: max|err| 3.14e-03 median 1.36e-03
+   sinc d2 ext+0: max|err| 3.34e-03 median 2.25e-04
+   sinc d2 ext+1: max|err| 3.34e-03 median 2.25e-04
+   sinc d2 ext+2: max|err| 3.34e-03 median 2.25e-04
+   sinc d2 ext-1: max|err| 6.25e-03 median 4.61e-04
+   sinc d3 ext+1: max|err| 8.25e-03 median 9.17e-04
+   sinc d3 ext+2: max|err| 8.25e-03 median 9.17e-04
+   parab(M-2..M): max|err| 8.47e-03 median 9.14e-04
+   sinc d3 ext+0: max|err| 8.48e-03 median 1.01e-03
+   sinc d1 ext-1: max|err| 1.02e-02 median 1.48e-03
+   sinc d1 ext+0: max|err| 1.02e-02 median 1.48e-03
+   sinc d1 ext+1: max|err| 1.02e-02 median 1.48e-03
+   sinc d1 ext+2: max|err| 1.02e-02 median 1.48e-03
+   parab(M-3..M-1): max|err| 1.02e-02 median 3.01e-03
+   linear: max|err| 1.19e-02 median 4.63e-03
+   sinc d3 ext-1: max|err| 1.32e-02 median 6.25e-04
+   sinc d2 nowindow: max|err| 1.56e-02 median 1.11e-03

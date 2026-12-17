@@ -1,0 +1,18 @@
+== first window sample (frames fit, frames):
+    (199, 200, 'A: ceil(c+0) - round(W-0.5) +0')
+    (199, 200, 'A: ceil(c+0) - round(W+0.5) +1')
+    (199, 200, 'A: ceil(c+0) - floor(W+0) +0')
+    (198, 200, 'A: round(c-0.5) - round(W-0.5) +1')
+    (198, 200, 'A: round(c-0.5) - round(W+0.5) +2')
+    (198, 200, 'A: round(c-0.5) - floor(W+0) +1')
+== last window sample (frames fit, frames):
+    (198, 200, 'A: ceil(c+0) + round(W-0.5) -1')
+    (198, 200, 'A: ceil(c+0) + round(W+0.5) -2')
+    (198, 200, 'A: ceil(c+0) + floor(W+0) -1')
+    (197, 200, 'A: round(c-0.5) + round(W-0.5) +0')
+    (197, 200, 'A: round(c-0.5) + round(W+0.5) -1')
+    (197, 200, 'A: round(c-0.5) + floor(W+0) +0')
+settings used: 40 of 50 (non-contiguous ones dropped: window lengths 0.01 and 0.0077 s)
+W 146.29999999999998 pre 50.0 [(np.float64(200.35), 54, 346, 292), (np.float64(311.45), 165, 457, 292), (np.float64(422.55), 276, 569, 293), (np.float64(533.65), 387, 679, 292)]
+W 146.29999999999998 pre 50.0 [(np.float64(164.325), 18, 310, 292), (np.float64(245.395), 99, 391, 292), (np.float64(326.465), 180, 472, 292), (np.float64(407.535), 261, 553, 292), (np.float64(488.605), 342, 634, 292), (np.float64(569.675), 423, 715, 292)]
+W 146.29999999999998 pre 1000.0 [(np.float64(164.325), 18, 310, 292), (np.float64(245.395), 99, 391, 292), (np.float64(326.465), 180, 472, 292), (np.float64(407.535), 261, 553, 292), (np.float64(488.605), 342, 634, 292), (np.float64(569.675), 423, 715, 292)]

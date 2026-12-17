@@ -1,0 +1,9 @@
+SUMMARY rule P: 215 of 216 runs with interior max|dB| < 1e-6
+SUMMARY rule Lr-1: 215 of 216 runs with interior max|dB| < 1e-6
+SUMMARY rule Lr: 215 of 216 runs with interior max|dB| < 1e-6
+   ppw 0.5: rule P: 35/36, rule Lr-1: 35/36, rule Lr: 35/36
+   ppw 1.0: rule P: 36/36, rule Lr-1: 36/36, rule Lr: 36/36
+   ppw 1.37: rule P: 36/36, rule Lr-1: 36/36, rule Lr: 36/36
+   ppw 2.0: rule P: 36/36, rule Lr-1: 36/36, rule Lr: 36/36
+   ppw 3.0: rule P: 36/36, rule Lr-1: 36/36, rule Lr: 36/36
+   ppw 4.5: rule P: 36/36, rule Lr-1: 36/36, rule Lr: 36/36

@@ -1,0 +1,522 @@
+sr 16000 F 75 ts 0.0101 ceil 7200.0 P 213.3333 contiguous True seeds_agree True
+   c 240.6000 lo 27 hi 453 len 427
+   c 402.2000 lo 188 hi 615 len 428
+   c 563.8000 lo 350 hi 776 len 427
+   c 725.4000 lo 512 hi 938 len 427
+sr 16000 F 75 ts 0.0101 ceil 2000.0 P 213.3333 contiguous True seeds_agree True
+   c 240.6000 lo 27 hi 453 len 427
+   c 402.2000 lo 188 hi 615 len 428
+   c 563.8000 lo 350 hi 776 len 427
+   c 725.4000 lo 512 hi 938 len 427
+sr 16000 F 75 ts 0.00737 ceil 7200.0 P 213.3333 contiguous True seeds_agree True
+   c 247.1600 lo 33 hi 460 len 428
+   c 365.0800 lo 151 hi 578 len 428
+   c 483.0000 lo 269 hi 696 len 428
+   c 600.9200 lo 387 hi 813 len 427
+   c 718.8400 lo 505 hi 931 len 427
+sr 16000 F 75 ts 0.00737 ceil 2000.0 P 213.3333 contiguous True seeds_agree True
+   c 247.1600 lo 33 hi 460 len 428
+   c 365.0800 lo 151 hi 578 len 428
+   c 483.0000 lo 269 hi 696 len 428
+   c 600.9200 lo 387 hi 813 len 427
+   c 718.8400 lo 505 hi 931 len 427
+sr 16000 F 77 ts 0.0101 ceil 7200.0 P 207.7922 contiguous True seeds_agree True
+   c 240.6000 lo 32 hi 447 len 416
+   c 402.2000 lo 194 hi 609 len 416
+   c 563.8000 lo 356 hi 770 len 415
+   c 725.4000 lo 517 hi 932 len 416
+sr 16000 F 77 ts 0.0101 ceil 2000.0 P 207.7922 contiguous True seeds_agree True
+   c 240.6000 lo 32 hi 447 len 416
+   c 402.2000 lo 194 hi 609 len 416
+   c 563.8000 lo 356 hi 770 len 415
+   c 725.4000 lo 517 hi 932 len 416
+sr 16000 F 77 ts 0.00737 ceil 7200.0 P 207.7922 contiguous True seeds_agree True
+   c 247.1600 lo 39 hi 454 len 416
+   c 365.0800 lo 157 hi 572 len 416
+   c 483.0000 lo 275 hi 690 len 416
+   c 600.9200 lo 393 hi 807 len 415
+   c 718.8400 lo 511 hi 925 len 415
+sr 16000 F 77 ts 0.00737 ceil 2000.0 P 207.7922 contiguous True seeds_agree True
+   c 247.1600 lo 39 hi 454 len 416
+   c 365.0800 lo 157 hi 572 len 416
+   c 483.0000 lo 275 hi 690 len 416
+   c 600.9200 lo 393 hi 807 len 415
+   c 718.8400 lo 511 hi 925 len 415
+sr 16000 F 80 ts 0.0101 ceil 7200.0 P 200.0000 contiguous True seeds_agree True
+   c 240.6000 lo 40 hi 440 len 401
+   c 402.2000 lo 202 hi 602 len 401
+   c 563.8000 lo 363 hi 763 len 401
+   c 725.4000 lo 525 hi 925 len 401
+sr 16000 F 80 ts 0.0101 ceil 2000.0 P 200.0000 contiguous True seeds_agree True
+   c 240.6000 lo 40 hi 440 len 401
+   c 402.2000 lo 202 hi 602 len 401
+   c 563.8000 lo 363 hi 763 len 401
+   c 725.4000 lo 525 hi 925 len 401
+sr 16000 F 80 ts 0.00737 ceil 7200.0 P 200.0000 contiguous True seeds_agree True
+   c 247.1600 lo 47 hi 447 len 401
+   c 365.0800 lo 165 hi 565 len 401
+   c 483.0000 lo 282 hi 683 len 402
+   c 600.9200 lo 400 hi 800 len 401
+   c 718.8400 lo 518 hi 918 len 401
+sr 16000 F 80 ts 0.00737 ceil 2000.0 P 200.0000 contiguous True seeds_agree True
+   c 247.1600 lo 47 hi 447 len 401
+   c 365.0800 lo 165 hi 565 len 401
+   c 483.0000 lo 282 hi 683 len 402
+   c 600.9200 lo 400 hi 800 len 401
+   c 718.8400 lo 518 hi 918 len 401
+sr 16000 F 90 ts 0.0101 ceil 7200.0 P 177.7778 contiguous True seeds_agree True
+   c 240.6000 lo 62 hi 417 len 356
+   c 402.2000 lo 224 hi 579 len 356
+   c 563.8000 lo 386 hi 740 len 355
+   c 725.4000 lo 547 hi 902 len 356
+sr 16000 F 90 ts 0.0101 ceil 2000.0 P 177.7778 contiguous True seeds_agree True
+   c 240.6000 lo 62 hi 417 len 356
+   c 402.2000 lo 224 hi 579 len 356
+   c 563.8000 lo 386 hi 740 len 355
+   c 725.4000 lo 547 hi 902 len 356
+sr 16000 F 90 ts 0.00737 ceil 7200.0 P 177.7778 contiguous True seeds_agree True
+   c 188.2000 lo 10 hi 365 len 356
+   c 306.1200 lo 128 hi 483 len 356
+   c 424.0400 lo 246 hi 601 len 356
+   c 541.9600 lo 364 hi 718 len 355
+   c 659.8800 lo 482 hi 836 len 355
+   c 777.8000 lo 600 hi 954 len 355
+sr 16000 F 90 ts 0.00737 ceil 2000.0 P 177.7778 contiguous True seeds_agree True
+   c 188.2000 lo 10 hi 365 len 356
+   c 306.1200 lo 128 hi 483 len 356
+   c 424.0400 lo 246 hi 601 len 356
+   c 541.9600 lo 364 hi 718 len 355
+   c 659.8800 lo 482 hi 836 len 355
+   c 777.8000 lo 600 hi 954 len 355
+sr 16000 F 93 ts 0.0101 ceil 7200.0 P 172.0430 contiguous True seeds_agree True
+   c 240.6000 lo 68 hi 412 len 345
+   c 402.2000 lo 230 hi 574 len 345
+   c 563.8000 lo 391 hi 735 len 345
+   c 725.4000 lo 553 hi 897 len 345
+sr 16000 F 93 ts 0.0101 ceil 2000.0 P 172.0430 contiguous True seeds_agree True
+   c 240.6000 lo 68 hi 412 len 345
+   c 402.2000 lo 230 hi 574 len 345
+   c 563.8000 lo 391 hi 735 len 345
+   c 725.4000 lo 553 hi 897 len 345
+sr 16000 F 93 ts 0.00737 ceil 7200.0 P 172.0430 contiguous True seeds_agree True
+   c 188.2000 lo 16 hi 360 len 345
+   c 306.1200 lo 134 hi 478 len 345
+   c 424.0400 lo 251 hi 596 len 346
+   c 541.9600 lo 369 hi 713 len 345
+   c 659.8800 lo 487 hi 831 len 345
+   c 777.8000 lo 605 hi 949 len 345
+sr 16000 F 93 ts 0.00737 ceil 2000.0 P 172.0430 contiguous True seeds_agree True
+   c 188.2000 lo 16 hi 360 len 345
+   c 306.1200 lo 134 hi 478 len 345
+   c 424.0400 lo 251 hi 596 len 346
+   c 541.9600 lo 369 hi 713 len 345
+   c 659.8800 lo 487 hi 831 len 345
+   c 777.8000 lo 605 hi 949 len 345
+sr 16000 F 100 ts 0.0101 ceil 7200.0 P 160.0000 contiguous True seeds_agree True
+   c 159.8000 lo 0 hi 319 len 320
+   c 321.4000 lo 161 hi 481 len 321
+   c 483.0000 lo 323 hi 643 len 321
+   c 644.6000 lo 484 hi 804 len 321
+   c 806.2000 lo 646 hi 966 len 321
+sr 16000 F 100 ts 0.0101 ceil 2000.0 P 160.0000 contiguous True seeds_agree True
+   c 159.8000 lo 0 hi 319 len 320
+   c 321.4000 lo 161 hi 481 len 321
+   c 483.0000 lo 323 hi 643 len 321
+   c 644.6000 lo 484 hi 804 len 321
+   c 806.2000 lo 646 hi 966 len 321
+sr 16000 F 100 ts 0.00737 ceil 7200.0 P 160.0000 contiguous True seeds_agree True
+   c 188.2000 lo 28 hi 348 len 321
+   c 306.1200 lo 146 hi 466 len 321
+   c 424.0400 lo 264 hi 584 len 321
+   c 541.9600 lo 381 hi 701 len 321
+   c 659.8800 lo 499 hi 819 len 321
+   c 777.8000 lo 617 hi 937 len 321
+sr 16000 F 100 ts 0.00737 ceil 2000.0 P 160.0000 contiguous True seeds_agree True
+   c 188.2000 lo 28 hi 348 len 321
+   c 306.1200 lo 146 hi 466 len 321
+   c 424.0400 lo 264 hi 584 len 321
+   c 541.9600 lo 381 hi 701 len 321
+   c 659.8800 lo 499 hi 819 len 321
+   c 777.8000 lo 617 hi 937 len 321
+sr 16000 F 110.5 ts 0.0101 ceil 7200.0 P 144.7964 contiguous True seeds_agree True
+   c 159.8000 lo 15 hi 303 len 289
+   c 321.4000 lo 176 hi 465 len 290
+   c 483.0000 lo 338 hi 627 len 290
+   c 644.6000 lo 499 hi 788 len 290
+   c 806.2000 lo 661 hi 950 len 290
+sr 16000 F 110.5 ts 0.0101 ceil 2000.0 P 144.7964 contiguous True seeds_agree True
+   c 159.8000 lo 15 hi 303 len 289
+   c 321.4000 lo 176 hi 465 len 290
+   c 483.0000 lo 338 hi 627 len 290
+   c 644.6000 lo 499 hi 788 len 290
+   c 806.2000 lo 661 hi 950 len 290
+sr 16000 F 110.5 ts 0.00737 ceil 7200.0 P 144.7964 contiguous True seeds_agree True
+   c 188.2000 lo 43 hi 332 len 290
+   c 306.1200 lo 161 hi 450 len 290
+   c 424.0400 lo 279 hi 568 len 290
+   c 541.9600 lo 397 hi 685 len 289
+   c 659.8800 lo 515 hi 803 len 289
+   c 777.8000 lo 633 hi 921 len 289
+sr 16000 F 110.5 ts 0.00737 ceil 2000.0 P 144.7964 contiguous True seeds_agree True
+   c 188.2000 lo 43 hi 332 len 290
+   c 306.1200 lo 161 hi 450 len 290
+   c 424.0400 lo 279 hi 568 len 290
+   c 541.9600 lo 397 hi 685 len 289
+   c 659.8800 lo 515 hi 803 len 289
+   c 777.8000 lo 633 hi 921 len 289
+sr 16000 F 125 ts 0.0101 ceil 7200.0 P 128.0000 contiguous True seeds_agree True
+   c 159.8000 lo 31 hi 287 len 257
+   c 321.4000 lo 193 hi 449 len 257
+   c 483.0000 lo 355 hi 611 len 257
+   c 644.6000 lo 516 hi 772 len 257
+   c 806.2000 lo 678 hi 934 len 257
+sr 16000 F 125 ts 0.0101 ceil 2000.0 P 128.0000 contiguous True seeds_agree True
+   c 159.8000 lo 31 hi 287 len 257
+   c 321.4000 lo 193 hi 449 len 257
+   c 483.0000 lo 355 hi 611 len 257
+   c 644.6000 lo 516 hi 772 len 257
+   c 806.2000 lo 678 hi 934 len 257
+sr 16000 F 125 ts 0.00737 ceil 7200.0 P 128.0000 contiguous True seeds_agree True
+   c 129.2400 lo 1 hi 257 len 257
+   c 247.1600 lo 119 hi 375 len 257
+   c 365.0800 lo 237 hi 493 len 257
+   c 483.0000 lo 355 hi 611 len 257
+   c 600.9200 lo 472 hi 728 len 257
+   c 718.8400 lo 590 hi 846 len 257
+   c 836.7600 lo 708 hi 964 len 257
+sr 16000 F 125 ts 0.00737 ceil 2000.0 P 128.0000 contiguous True seeds_agree True
+   c 129.2400 lo 1 hi 257 len 257
+   c 247.1600 lo 119 hi 375 len 257
+   c 365.0800 lo 237 hi 493 len 257
+   c 483.0000 lo 355 hi 611 len 257
+   c 600.9200 lo 472 hi 728 len 257
+   c 718.8400 lo 590 hi 846 len 257
+   c 836.7600 lo 708 hi 964 len 257
+sr 16000 F 83.3 ts 0.0101 ceil 7200.0 P 192.0768 contiguous True seeds_agree True
+   c 240.6000 lo 48 hi 432 len 385
+   c 402.2000 lo 210 hi 594 len 385
+   c 563.8000 lo 371 hi 755 len 385
+   c 725.4000 lo 533 hi 917 len 385
+sr 16000 F 83.3 ts 0.0101 ceil 2000.0 P 192.0768 contiguous True seeds_agree True
+   c 240.6000 lo 48 hi 432 len 385
+   c 402.2000 lo 210 hi 594 len 385
+   c 563.8000 lo 371 hi 755 len 385
+   c 725.4000 lo 533 hi 917 len 385
+sr 16000 F 83.3 ts 0.00737 ceil 7200.0 P 192.0768 contiguous True seeds_agree True
+   c 247.1600 lo 55 hi 439 len 385
+   c 365.0800 lo 173 hi 557 len 385
+   c 483.0000 lo 290 hi 675 len 386
+   c 600.9200 lo 408 hi 792 len 385
+   c 718.8400 lo 526 hi 910 len 385
+sr 16000 F 83.3 ts 0.00737 ceil 2000.0 P 192.0768 contiguous True seeds_agree True
+   c 247.1600 lo 55 hi 439 len 385
+   c 365.0800 lo 173 hi 557 len 385
+   c 483.0000 lo 290 hi 675 len 386
+   c 600.9200 lo 408 hi 792 len 385
+   c 718.8400 lo 526 hi 910 len 385
+sr 16000 F 61 ts 0.0101 ceil 7200.0 P 262.2951 contiguous True seeds_agree True
+   c 321.4000 lo 59 hi 583 len 525
+   c 483.0000 lo 220 hi 744 len 525
+   c 644.6000 lo 382 hi 906 len 525
+sr 16000 F 61 ts 0.0101 ceil 2000.0 P 262.2951 contiguous True seeds_agree True
+   c 321.4000 lo 59 hi 583 len 525
+   c 483.0000 lo 220 hi 744 len 525
+   c 644.6000 lo 382 hi 906 len 525
+sr 16000 F 61 ts 0.00737 ceil 7200.0 P 262.2951 contiguous True seeds_agree True
+   c 306.1200 lo 43 hi 568 len 526
+   c 424.0400 lo 161 hi 686 len 526
+   c 541.9600 lo 279 hi 803 len 525
+   c 659.8800 lo 397 hi 921 len 525
+sr 16000 F 61 ts 0.00737 ceil 2000.0 P 262.2951 contiguous True seeds_agree True
+   c 306.1200 lo 43 hi 568 len 526
+   c 424.0400 lo 161 hi 686 len 526
+   c 541.9600 lo 279 hi 803 len 525
+   c 659.8800 lo 397 hi 921 len 525
+sr 22050 F 75 ts 0.0101 ceil 9922.5 P 294.0000 contiguous True seeds_agree True
+   c 330.4425 lo 36 hi 624 len 589
+   c 553.1475 lo 259 hi 847 len 589
+   c 775.8525 lo 481 hi 1069 len 589
+   c 998.5575 lo 704 hi 1292 len 589
+sr 22050 F 75 ts 0.0101 ceil 2756.2 P 294.0000 contiguous True seeds_agree True
+   c 330.4425 lo 36 hi 624 len 589
+   c 553.1475 lo 259 hi 847 len 589
+   c 775.8525 lo 481 hi 1069 len 589
+   c 998.5575 lo 704 hi 1292 len 589
+sr 22050 F 75 ts 0.00737 ceil 9922.5 P 294.0000 contiguous True seeds_agree True
+   c 339.4830 lo 45 hi 633 len 589
+   c 501.9915 lo 207 hi 795 len 589
+   c 664.5000 lo 370 hi 958 len 589
+   c 827.0085 lo 533 hi 1121 len 589
+   c 989.5170 lo 695 hi 1283 len 589
+sr 22050 F 75 ts 0.00737 ceil 2756.2 P 294.0000 contiguous True seeds_agree True
+   c 339.4830 lo 45 hi 633 len 589
+   c 501.9915 lo 207 hi 795 len 589
+   c 664.5000 lo 370 hi 958 len 589
+   c 827.0085 lo 533 hi 1121 len 589
+   c 989.5170 lo 695 hi 1283 len 589
+sr 22050 F 93 ts 0.0101 ceil 9922.5 P 237.0968 contiguous True seeds_agree True
+   c 330.4425 lo 93 hi 567 len 475
+   c 553.1475 lo 316 hi 790 len 475
+   c 775.8525 lo 538 hi 1012 len 475
+   c 998.5575 lo 761 hi 1235 len 475
+sr 22050 F 93 ts 0.0101 ceil 2756.2 P 237.0968 contiguous True seeds_agree True
+   c 330.4425 lo 93 hi 567 len 475
+   c 553.1475 lo 316 hi 790 len 475
+   c 775.8525 lo 538 hi 1012 len 475
+   c 998.5575 lo 761 hi 1235 len 475
+sr 22050 F 93 ts 0.00737 ceil 9922.5 P 237.0968 contiguous True seeds_agree True
+   c 258.2288 lo 21 hi 495 len 475
+   c 420.7373 lo 183 hi 657 len 475
+   c 583.2458 lo 346 hi 820 len 475
+   c 745.7542 lo 508 hi 982 len 475
+   c 908.2627 lo 671 hi 1145 len 475
+   c 1070.7713 lo 833 hi 1307 len 475
+sr 22050 F 93 ts 0.00737 ceil 2756.2 P 237.0968 contiguous True seeds_agree True
+   c 258.2288 lo 21 hi 495 len 475
+   c 420.7373 lo 183 hi 657 len 475
+   c 583.2458 lo 346 hi 820 len 475
+   c 745.7542 lo 508 hi 982 len 475
+   c 908.2627 lo 671 hi 1145 len 475
+   c 1070.7713 lo 833 hi 1307 len 475
+sr 22050 F 110.5 ts 0.0101 ceil 9922.5 P 199.5475 contiguous True seeds_agree True
+   c 219.0900 lo 19 hi 418 len 400
+   c 441.7950 lo 242 hi 640 len 399
+   c 664.5000 lo 464 hi 863 len 400
+   c 887.2050 lo 687 hi 1086 len 400
+   c 1109.9100 lo 910 hi 1308 len 399
+sr 22050 F 110.5 ts 0.0101 ceil 2756.2 P 199.5475 contiguous True seeds_agree True
+   c 219.0900 lo 19 hi 418 len 400
+   c 441.7950 lo 242 hi 640 len 399
+   c 664.5000 lo 464 hi 863 len 400
+   c 887.2050 lo 687 hi 1086 len 400
+   c 1109.9100 lo 910 hi 1308 len 399
+sr 22050 F 110.5 ts 0.00737 ceil 9922.5 P 199.5475 contiguous True seeds_agree True
+   c 258.2288 lo 58 hi 457 len 400
+   c 420.7373 lo 221 hi 619 len 399
+   c 583.2458 lo 383 hi 782 len 400
+   c 745.7542 lo 546 hi 944 len 399
+   c 908.2627 lo 708 hi 1107 len 400
+   c 1070.7713 lo 871 hi 1269 len 399
+sr 22050 F 110.5 ts 0.00737 ceil 2756.2 P 199.5475 contiguous True seeds_agree True
+   c 258.2288 lo 58 hi 457 len 400
+   c 420.7373 lo 221 hi 619 len 399
+   c 583.2458 lo 383 hi 782 len 400
+   c 745.7542 lo 546 hi 944 len 399
+   c 908.2627 lo 708 hi 1107 len 400
+   c 1070.7713 lo 871 hi 1269 len 399
+sr 11025 F 75 ts 0.0101 ceil 4961.2 P 147.0000 contiguous True seeds_agree True
+   c 166.4712 lo 19 hi 313 len 295
+   c 277.8237 lo 130 hi 424 len 295
+   c 389.1762 lo 242 hi 536 len 295
+   c 500.5288 lo 353 hi 647 len 295
+sr 11025 F 75 ts 0.0101 ceil 1378.1 P 147.0000 contiguous True seeds_agree True
+   c 166.4712 lo 19 hi 313 len 295
+   c 277.8237 lo 130 hi 424 len 295
+   c 389.1762 lo 242 hi 536 len 295
+   c 500.5288 lo 353 hi 647 len 295
+sr 11025 F 75 ts 0.00737 ceil 4961.2 P 147.0000 contiguous True seeds_agree True
+   c 170.9915 lo 23 hi 317 len 295
+   c 252.2458 lo 105 hi 399 len 295
+   c 333.5000 lo 186 hi 480 len 295
+   c 414.7542 lo 267 hi 561 len 295
+   c 496.0085 lo 349 hi 643 len 295
+sr 11025 F 75 ts 0.00737 ceil 1378.1 P 147.0000 contiguous True seeds_agree True
+   c 170.9915 lo 23 hi 317 len 295
+   c 252.2458 lo 105 hi 399 len 295
+   c 333.5000 lo 186 hi 480 len 295
+   c 414.7542 lo 267 hi 561 len 295
+   c 496.0085 lo 349 hi 643 len 295
+sr 11025 F 93 ts 0.0101 ceil 4961.2 P 118.5484 contiguous True seeds_agree True
+   c 166.4712 lo 47 hi 284 len 238
+   c 277.8237 lo 159 hi 395 len 237
+   c 389.1762 lo 270 hi 507 len 238
+   c 500.5288 lo 381 hi 618 len 238
+sr 11025 F 93 ts 0.0101 ceil 1378.1 P 118.5484 contiguous True seeds_agree True
+   c 166.4712 lo 47 hi 284 len 238
+   c 277.8237 lo 159 hi 395 len 237
+   c 389.1762 lo 270 hi 507 len 238
+   c 500.5288 lo 381 hi 618 len 238
+sr 11025 F 93 ts 0.00737 ceil 4961.2 P 118.5484 contiguous True seeds_agree True
+   c 130.3644 lo 11 hi 248 len 238
+   c 211.6186 lo 93 hi 329 len 237
+   c 292.8729 lo 174 hi 410 len 237
+   c 374.1271 lo 255 hi 492 len 238
+   c 455.3814 lo 336 hi 573 len 238
+   c 536.6356 lo 418 hi 654 len 237
+sr 11025 F 93 ts 0.00737 ceil 1378.1 P 118.5484 contiguous True seeds_agree True
+   c 130.3644 lo 11 hi 248 len 238
+   c 211.6186 lo 93 hi 329 len 237
+   c 292.8729 lo 174 hi 410 len 237
+   c 374.1271 lo 255 hi 492 len 238
+   c 455.3814 lo 336 hi 573 len 238
+   c 536.6356 lo 418 hi 654 len 237
+sr 11025 F 110.5 ts 0.0101 ceil 4961.2 P 99.7738 contiguous True seeds_agree True
+   c 110.7950 lo 11 hi 209 len 199
+   c 222.1475 lo 122 hi 321 len 200
+   c 333.5000 lo 233 hi 432 len 200
+   c 444.8525 lo 345 hi 543 len 199
+   c 556.2050 lo 456 hi 655 len 200
+sr 11025 F 110.5 ts 0.0101 ceil 1378.1 P 99.7738 contiguous True seeds_agree True
+   c 110.7950 lo 11 hi 209 len 199
+   c 222.1475 lo 122 hi 321 len 200
+   c 333.5000 lo 233 hi 432 len 200
+   c 444.8525 lo 345 hi 543 len 199
+   c 556.2050 lo 456 hi 655 len 200
+sr 11025 F 110.5 ts 0.00737 ceil 4961.2 P 99.7738 contiguous True seeds_agree True
+   c 130.3644 lo 30 hi 229 len 200
+   c 211.6186 lo 111 hi 310 len 200
+   c 292.8729 lo 193 hi 391 len 199
+   c 374.1271 lo 274 hi 473 len 200
+   c 455.3814 lo 355 hi 554 len 200
+   c 536.6356 lo 436 hi 635 len 200
+sr 11025 F 110.5 ts 0.00737 ceil 1378.1 P 99.7738 contiguous True seeds_agree True
+   c 130.3644 lo 30 hi 229 len 200
+   c 211.6186 lo 111 hi 310 len 200
+   c 292.8729 lo 193 hi 391 len 199
+   c 374.1271 lo 274 hi 473 len 200
+   c 455.3814 lo 355 hi 554 len 200
+   c 536.6356 lo 436 hi 635 len 200
+sr 8000 F 75 ts 0.0101 ceil 3600.0 P 106.6667 contiguous True seeds_agree True
+   c 121.8000 lo 15 hi 227 len 213
+   c 202.6000 lo 95 hi 308 len 214
+   c 283.4000 lo 176 hi 389 len 214
+   c 364.2000 lo 257 hi 470 len 214
+sr 8000 F 75 ts 0.0101 ceil 1000.0 P 106.6667 contiguous True seeds_agree True
+   c 121.8000 lo 15 hi 227 len 213
+   c 202.6000 lo 95 hi 308 len 214
+   c 283.4000 lo 176 hi 389 len 214
+   c 364.2000 lo 257 hi 470 len 214
+sr 8000 F 75 ts 0.00737 ceil 3600.0 P 106.6667 contiguous True seeds_agree True
+   c 125.0800 lo 18 hi 231 len 214
+   c 184.0400 lo 77 hi 290 len 214
+   c 243.0000 lo 136 hi 349 len 214
+   c 301.9600 lo 195 hi 407 len 213
+   c 360.9200 lo 254 hi 466 len 213
+sr 8000 F 75 ts 0.00737 ceil 1000.0 P 106.6667 contiguous True seeds_agree True
+   c 125.0800 lo 18 hi 231 len 214
+   c 184.0400 lo 77 hi 290 len 214
+   c 243.0000 lo 136 hi 349 len 214
+   c 301.9600 lo 195 hi 407 len 213
+   c 360.9200 lo 254 hi 466 len 213
+sr 8000 F 93 ts 0.0101 ceil 3600.0 P 86.0215 contiguous True seeds_agree True
+   c 121.8000 lo 35 hi 207 len 173
+   c 202.6000 lo 116 hi 288 len 173
+   c 283.4000 lo 197 hi 369 len 173
+   c 364.2000 lo 278 hi 450 len 173
+sr 8000 F 93 ts 0.0101 ceil 1000.0 P 86.0215 contiguous True seeds_agree True
+   c 121.8000 lo 35 hi 207 len 173
+   c 202.6000 lo 116 hi 288 len 173
+   c 283.4000 lo 197 hi 369 len 173
+   c 364.2000 lo 278 hi 450 len 173
+sr 8000 F 93 ts 0.00737 ceil 3600.0 P 86.0215 contiguous True seeds_agree True
+   c 95.6000 lo 9 hi 181 len 173
+   c 154.5600 lo 68 hi 240 len 173
+   c 213.5200 lo 127 hi 299 len 173
+   c 272.4800 lo 186 hi 358 len 173
+   c 331.4400 lo 245 hi 417 len 173
+   c 390.4000 lo 304 hi 476 len 173
+sr 8000 F 93 ts 0.00737 ceil 1000.0 P 86.0215 contiguous True seeds_agree True
+   c 95.6000 lo 9 hi 181 len 173
+   c 154.5600 lo 68 hi 240 len 173
+   c 213.5200 lo 127 hi 299 len 173
+   c 272.4800 lo 186 hi 358 len 173
+   c 331.4400 lo 245 hi 417 len 173
+   c 390.4000 lo 304 hi 476 len 173
+sr 8000 F 110.5 ts 0.0101 ceil 3600.0 P 72.3982 contiguous True seeds_agree True
+   c 81.4000 lo 9 hi 153 len 145
+   c 162.2000 lo 89 hi 234 len 146
+   c 243.0000 lo 170 hi 315 len 146
+   c 323.8000 lo 251 hi 395 len 145
+   c 404.6000 lo 332 hi 476 len 145
+sr 8000 F 110.5 ts 0.0101 ceil 1000.0 P 72.3982 contiguous True seeds_agree True
+   c 81.4000 lo 9 hi 153 len 145
+   c 162.2000 lo 89 hi 234 len 146
+   c 243.0000 lo 170 hi 315 len 146
+   c 323.8000 lo 251 hi 395 len 145
+   c 404.6000 lo 332 hi 476 len 145
+sr 8000 F 110.5 ts 0.00737 ceil 3600.0 P 72.3982 contiguous True seeds_agree True
+   c 95.6000 lo 23 hi 167 len 145
+   c 154.5600 lo 82 hi 226 len 145
+   c 213.5200 lo 141 hi 285 len 145
+   c 272.4800 lo 200 hi 344 len 145
+   c 331.4400 lo 259 hi 403 len 145
+   c 390.4000 lo 318 hi 462 len 145
+sr 8000 F 110.5 ts 0.00737 ceil 1000.0 P 72.3982 contiguous True seeds_agree True
+   c 95.6000 lo 23 hi 167 len 145
+   c 154.5600 lo 82 hi 226 len 145
+   c 213.5200 lo 141 hi 285 len 145
+   c 272.4800 lo 200 hi 344 len 145
+   c 331.4400 lo 259 hi 403 len 145
+   c 390.4000 lo 318 hi 462 len 145
+sr 44100 F 75 ts 0.0101 ceil 19845.0 P 588.0000 contiguous True seeds_agree True
+   c 657.8850 lo 69 hi 1245 len 1177
+   c 1103.2950 lo 515 hi 1691 len 1177
+   c 1548.7050 lo 960 hi 2136 len 1177
+   c 1994.1150 lo 1406 hi 2582 len 1177
+sr 44100 F 75 ts 0.0101 ceil 5512.5 P 588.0000 contiguous True seeds_agree True
+   c 657.8850 lo 69 hi 1245 len 1177
+   c 1103.2950 lo 515 hi 1691 len 1177
+   c 1548.7050 lo 960 hi 2136 len 1177
+   c 1994.1150 lo 1406 hi 2582 len 1177
+sr 44100 F 75 ts 0.00737 ceil 19845.0 P 588.0000 contiguous True seeds_agree True
+   c 675.9660 lo 87 hi 1263 len 1177
+   c 1000.9830 lo 412 hi 1588 len 1177
+   c 1326.0000 lo 738 hi 1914 len 1177
+   c 1651.0170 lo 1063 hi 2239 len 1177
+   c 1976.0340 lo 1388 hi 2564 len 1177
+sr 44100 F 75 ts 0.00737 ceil 5512.5 P 588.0000 contiguous True seeds_agree True
+   c 675.9660 lo 87 hi 1263 len 1177
+   c 1000.9830 lo 412 hi 1588 len 1177
+   c 1326.0000 lo 738 hi 1914 len 1177
+   c 1651.0170 lo 1063 hi 2239 len 1177
+   c 1976.0340 lo 1388 hi 2564 len 1177
+sr 44100 F 93 ts 0.0101 ceil 19845.0 P 474.1935 contiguous True seeds_agree True
+   c 657.8850 lo 183 hi 1131 len 949
+   c 1103.2950 lo 629 hi 1577 len 949
+   c 1548.7050 lo 1074 hi 2022 len 949
+   c 1994.1150 lo 1519 hi 2468 len 950
+sr 44100 F 93 ts 0.0101 ceil 5512.5 P 474.1935 contiguous True seeds_agree True
+   c 657.8850 lo 183 hi 1131 len 949
+   c 1103.2950 lo 629 hi 1577 len 949
+   c 1548.7050 lo 1074 hi 2022 len 949
+   c 1994.1150 lo 1519 hi 2468 len 950
+sr 44100 F 93 ts 0.00737 ceil 19845.0 P 474.1935 contiguous True seeds_agree True
+   c 513.4575 lo 39 hi 987 len 949
+   c 838.4745 lo 364 hi 1312 len 949
+   c 1163.4915 lo 689 hi 1637 len 949
+   c 1488.5085 lo 1014 hi 1962 len 949
+   c 1813.5255 lo 1339 hi 2287 len 949
+   c 2138.5425 lo 1664 hi 2612 len 949
+sr 44100 F 93 ts 0.00737 ceil 5512.5 P 474.1935 contiguous True seeds_agree True
+   c 513.4575 lo 39 hi 987 len 949
+   c 838.4745 lo 364 hi 1312 len 949
+   c 1163.4915 lo 689 hi 1637 len 949
+   c 1488.5085 lo 1014 hi 1962 len 949
+   c 1813.5255 lo 1339 hi 2287 len 949
+   c 2138.5425 lo 1664 hi 2612 len 949
+sr 44100 F 110.5 ts 0.0101 ceil 19845.0 P 399.0950 contiguous True seeds_agree True
+   c 435.1800 lo 36 hi 834 len 799
+   c 880.5900 lo 481 hi 1279 len 799
+   c 1326.0000 lo 926 hi 1725 len 800
+   c 1771.4100 lo 1372 hi 2170 len 799
+   c 2216.8200 lo 1817 hi 2615 len 799
+sr 44100 F 110.5 ts 0.0101 ceil 5512.5 P 399.0950 contiguous True seeds_agree True
+   c 435.1800 lo 36 hi 834 len 799
+   c 880.5900 lo 481 hi 1279 len 799
+   c 1326.0000 lo 926 hi 1725 len 800
+   c 1771.4100 lo 1372 hi 2170 len 799
+   c 2216.8200 lo 1817 hi 2615 len 799
+sr 44100 F 110.5 ts 0.00737 ceil 19845.0 P 399.0950 contiguous True seeds_agree True
+   c 513.4575 lo 114 hi 912 len 799
+   c 838.4745 lo 439 hi 1237 len 799
+   c 1163.4915 lo 764 hi 1562 len 799
+   c 1488.5085 lo 1089 hi 1887 len 799
+   c 1813.5255 lo 1414 hi 2212 len 799
+   c 2138.5425 lo 1739 hi 2537 len 799
+sr 44100 F 110.5 ts 0.00737 ceil 5512.5 P 399.0950 contiguous True seeds_agree True
+   c 513.4575 lo 114 hi 912 len 799
+   c 838.4745 lo 439 hi 1237 len 799
+   c 1163.4915 lo 764 hi 1562 len 799
+   c 1488.5085 lo 1089 hi 1887 len 799
+   c 1813.5255 lo 1414 hi 2212 len 799
+   c 2138.5425 lo 1739 hi 2537 len 799

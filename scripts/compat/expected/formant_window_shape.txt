@@ -1,0 +1,10 @@
+frame grid nf = floor((dur - 2*wl)/ts)+1, centred: fits 108 of 108
+hypothesis: max residual (Hz) over 3 settings x 8 offsets; residual at offset 0 (outermost samples) per setting
+   gauss alpha=12.5 D=(N+1)/2 edge_subtracted=True: max 4.99e+01 | offset-0 residuals ['4.1e+01', '1.1e+01', '1.1e+01'] | interior max 2.4e+01
+   gauss alpha=12 D=N/2 edge_subtracted=True: max 5.05e+01 | offset-0 residuals ['3.2e+01', '1.9e+01', '6.0e+00'] | interior max 9.0e+00
+   gauss alpha=11 D=(N-1)/2 edge_subtracted=True: max 5.67e+01 | offset-0 residuals ['3.1e+01', '2.4e+01', '8.2e+00'] | interior max 3.4e+01
+   gauss alpha=11.5 D=N/2 edge_subtracted=True: max 5.77e+01 | offset-0 residuals ['4.5e+01', '1.4e+01', '3.9e+00'] | interior max 1.7e+01
+   gauss alpha=12 D=(N+1)/2 edge_subtracted=True: max 6.49e+01 | offset-0 residuals ['5.5e+01', '5.9e+00', '1.3e+00'] | interior max 3.0e-12
+   gauss alpha=11 D=N/2 edge_subtracted=True: max 7.15e+01 | offset-0 residuals ['5.7e+01', '7.5e+00', '1.2e+01'] | interior max 3.9e+01
+   gauss alpha=12.5 D=N/2 edge_subtracted=True: max 7.40e+01 | offset-0 residuals ['1.8e+01', '2.5e+01', '1.5e+01'] | interior max 3.3e+01
+   gauss alpha=11.5 D=(N-1)/2 edge_subtracted=True: max 7.53e+01 | offset-0 residuals ['1.9e+01', '2.9e+01', '2.3e+00'] | interior max 1.5e+01

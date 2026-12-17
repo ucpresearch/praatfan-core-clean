@@ -1,0 +1,24 @@
+sr 11000 wl 0.025 W 275.00 N 550 c 549.500 first 275
+    edge-subtracted, D=(N+1)/2: full-frame noise 9.1e-13 | o=0: 2.3e-12 | o=1: 2.7e-12 | o=2: 5.5e-12 | o=4: 1.1e-12 | o=524: 9.1e-13 | o=525: 3.2e-12 | o=526: 1.8e-12
+    edge-subtracted, D=N/2: full-frame noise 1.6e+00 | o=0: 8.9e+01 | o=1: inf | o=2: 6.7e+01 | o=4: 8.6e+00 | o=524: 5.8e+00 | o=525: 1.0e+01 | o=526: 2.1e+01
+    edge-subtracted, D=(N-1)/2: full-frame noise 3.1e+00 | (zero weights at the ends: probe test not applicable)
+    plain gauss, D=(N+1)/2: full-frame noise 4.7e-03 | o=0: inf | o=1: 7.2e+02 | o=2: inf | o=4: 1.2e+02 | o=524: inf | o=525: inf | o=526: inf
+    plain gauss, D=(N-1)/2: full-frame noise 3.1e+00 | o=0: inf | o=1: 7.3e+02 | o=2: inf | o=4: 1.2e+02 | o=524: inf | o=525: inf | o=526: inf
+sr 11000 wl 0.0251 W 276.10 N 552 c 469.430 first 194
+    edge-subtracted, D=(N+1)/2: full-frame noise 6.4e-12 | o=0: 1.8e-12 | o=1: 1.3e-11 | o=2: 6.4e-12 | o=4: 1.8e-12 | o=526: 4.5e-12 | o=527: 1.4e-12 | o=528: 2.7e-12
+    edge-subtracted, D=N/2: full-frame noise 2.8e+00 | o=0: 6.7e+01 | o=1: 2.7e+01 | o=2: 2.9e+01 | o=4: 1.1e+01 | o=526: 1.2e+01 | o=527: 1.4e+01 | o=528: 3.7e+01
+    edge-subtracted, D=(N-1)/2: full-frame noise 5.3e+00 | (zero weights at the ends: probe test not applicable)
+    plain gauss, D=(N+1)/2: full-frame noise 2.4e-02 | o=0: 3.1e+02 | o=1: 5.7e+02 | o=2: 4.1e+02 | o=4: 2.0e+02 | o=526: 2.0e+02 | o=527: 2.1e+02 | o=528: 3.2e+02
+    plain gauss, D=(N-1)/2: full-frame noise 5.3e+00 | o=0: 3.1e+02 | o=1: 5.7e+02 | o=2: 4.1e+02 | o=4: 2.0e+02 | o=526: 1.9e+02 | o=527: 2.0e+02 | o=528: 3.2e+02
+sr 10000 wl 0.02013 W 201.30 N 402 c 450.500 first 250
+    edge-subtracted, D=(N+1)/2: full-frame noise 1.8e-12 | o=0: 2.7e-12 | o=1: 1.4e-12 | o=2: 1.3e-12 | o=4: 9.1e-13 | o=376: 1.8e-12 | o=377: 2.7e-12 | o=378: 2.0e-12
+    edge-subtracted, D=N/2: full-frame noise 1.4e+00 | o=0: 3.5e+01 | o=1: 2.0e+01 | o=2: 1.3e+01 | o=4: 8.0e+00 | o=376: 1.1e+01 | o=377: 1.3e+01 | o=378: 2.6e+01
+    edge-subtracted, D=(N-1)/2: full-frame noise 2.9e+00 | (zero weights at the ends: probe test not applicable)
+    plain gauss, D=(N+1)/2: full-frame noise 3.8e-03 | o=0: 3.4e+02 | o=1: 2.1e+02 | o=2: 1.6e+02 | o=4: 1.0e+02 | o=376: 1.5e+02 | o=377: inf | o=378: inf
+    plain gauss, D=(N-1)/2: full-frame noise 2.9e+00 | o=0: 3.4e+02 | o=1: 2.1e+02 | o=2: 1.5e+02 | o=4: 1.0e+02 | o=376: 1.4e+02 | o=377: inf | o=378: inf
+sr 8000 wl 0.0133 W 106.40 N 212 c 246.540 first 141
+    edge-subtracted, D=(N+1)/2: full-frame noise 1.1e-12 | o=0: 9.1e-13 | o=1: 9.1e-13 | o=2: 9.1e-13 | o=4: 9.1e-13 | o=186: 9.1e-13 | o=187: 2.3e-12 | o=188: 8.5e-13
+    edge-subtracted, D=N/2: full-frame noise 2.8e+00 | o=0: 4.4e+01 | o=1: 2.4e+01 | o=2: 1.3e+01 | o=4: 6.8e+00 | o=186: 1.9e+01 | o=187: 2.3e+01 | o=188: 3.6e+01
+    edge-subtracted, D=(N-1)/2: full-frame noise 5.6e+00 | (zero weights at the ends: probe test not applicable)
+    plain gauss, D=(N+1)/2: full-frame noise 2.4e-03 | o=0: 1.5e+02 | o=1: 1.1e+02 | o=2: 6.1e+01 | o=4: 2.9e+01 | o=186: 1.0e+02 | o=187: 1.2e+02 | o=188: 1.9e+02
+    plain gauss, D=(N-1)/2: full-frame noise 5.6e+00 | o=0: 1.5e+02 | o=1: 1.0e+02 | o=2: 5.5e+01 | o=4: 2.5e+01 | o=186: 9.2e+01 | o=187: 1.2e+02 | o=188: 1.8e+02

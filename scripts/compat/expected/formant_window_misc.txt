@@ -1,0 +1,22 @@
+(a) frames not matching first = ceil(c) - floor(W) [-1 with pre-emphasis], last = ceil(c) + floor(W) - 1:
+   sr 11000 wl 0.0133 ts 0.0101 frame 2/4 c 422.5500 W 146.300: measured [276,569] predicted [276,568] contiguous True n 735
+   sr 11000 wl 0.01 ts 0.0101 frame 2/4 c 386.5500 W 110.000: measured [276,548] predicted [276,496] contiguous False n 663
+   sr 11000 wl 0.01 ts 0.00737 frame 2/6 c 290.4650 W 110.000: measured [180,405] predicted [180,400] contiguous False n 663
+   sr 11000 wl 0.01 ts 0.00737 frame 3/6 c 371.5350 W 110.000: measured [259,481] predicted [261,481] contiguous False n 663
+   sr 11000 wl 0.0077 ts 0.0101 frame 2/4 c 361.0500 W 84.700: measured [208,445] predicted [277,445] contiguous False n 612
+   sr 11000 wl 0.0077 ts 0.00737 frame 3/6 c 346.0350 W 84.700: measured [247,430] predicted [262,430] contiguous False n 612
+   sr 10000 wl 0.0133 ts 0.0101 frame 1/4 c 283.0000 W 133.000: measured [150,416] predicted [149,415] contiguous True n 668
+   sr 10000 wl 0.01 ts 0.0101 frame 2/4 c 351.5000 W 100.000: measured [222,451] predicted [251,451] contiguous False n 603
+   sr 10000 wl 0.0077 ts 0.0101 frame 2/4 c 328.5000 W 77.000: measured [251,448] predicted [251,405] contiguous False n 557
+   sr 10000 wl 0.0077 ts 0.00737 frame 2/6 c 241.1500 W 77.000: measured [164,341] predicted [164,318] contiguous False n 557
+   sr 10000 wl 0.0077 ts 0.00737 frame 3/6 c 314.8500 W 77.000: measured [221,391] predicted [237,391] contiguous False n 557
+   sr 8000 wl 0.01 ts 0.00737 frame 1/6 c 152.5600 W 80.000: measured [70,232] predicted [72,232] contiguous False n 483
+   sr 8000 wl 0.01 ts 0.00737 frame 4/6 c 329.4400 W 80.000: measured [249,424] predicted [249,409] contiguous False n 483
+   sr 8000 wl 0.0077 ts 0.0101 frame 1/4 c 182.1000 W 61.600: measured [97,243] predicted [121,243] contiguous False n 446
+   sr 8000 wl 0.0077 ts 0.0101 frame 2/4 c 262.9000 W 61.600: measured [164,323] predicted [201,323] contiguous False n 446
+   sr 8000 wl 0.0077 ts 0.00737 frame 3/6 c 251.9800 W 61.600: measured [173,312] predicted [190,312] contiguous False n 446
+(b) pre-emphasis
+   sr 11000 wl 0.025 pre 50.0: 5 frames, max |dHz| own Burg vs Praat 1.8e-12
+   sr 10000 wl 0.02013 pre 50.0: 7 frames, max |dHz| own Burg vs Praat 1.8e-12
+   sr 8000 wl 0.0133 pre 300.0: 5 frames, max |dHz| own Burg vs Praat 1.8e-12
+   sr 11000 wl 0.0251 pre 1.0: 5 frames, max |dHz| own Burg vs Praat 3.6e-12

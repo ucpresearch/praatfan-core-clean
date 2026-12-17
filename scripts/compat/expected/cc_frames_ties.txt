@@ -1,0 +1,17 @@
+tie frames: 160  worst fit of the best (start,k): 4.440892098500626e-16
+start at exact ties: {'start = c-P': 62, 'start = c-P-1': 82}
+k at exact ties: {'k = c': 85, 'k = c-1': 75}
+   start expr floor(t*sr - 0.5 - sr/F): fits 121 of 144
+   start expr floor((t - 1/F)*sr - 0.5): fits 142 of 144
+   start expr floor((t - 1/F - 0.5/sr)*sr): fits 143 of 144
+   start expr floor((t - 1/F - 0.5/sr)/(1/sr)): fits 144 of 144
+   start expr floor((t - 0.5/sr)/(1/sr) - (1/F)/(1/sr)): fits 125 of 144
+   start expr ceil(t*sr - 0.5 - sr/F) - 1: fits 102 of 144
+   start expr ceil((t - 1/F - 0.5/sr)/(1/sr)) - 1: fits 103 of 144
+   start expr round((t - 1/F)*sr) - 1: fits 142 of 144
+   start expr round((t - 1/F)/(1/sr)) - 1: fits 143 of 144
+   k expr floor(t*sr - 0.5): fits 152 of 160
+   k expr floor((t - 0.5/sr)*sr): fits 156 of 160
+   k expr floor((t - 0.5/sr)/(1/sr)): fits 160 of 160
+   k expr round(t*sr) - 1: fits 152 of 160
+   k expr ceil(t*sr - 0.5) - 1 ... +1 if int: fits 65 of 160

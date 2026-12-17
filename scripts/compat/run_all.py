@@ -36,6 +36,21 @@ RUNS = [
     ("resample_lowpass_verify", "cleanroom/resample_lowpass/s15_verify.py", [], False),
     ("resample_lowpass_size_offset", "cleanroom/resample_lowpass/s14_NF_offset.py", [], False),
     ("resample_lowpass_cut", "cleanroom/resample_lowpass/s13_Jrule.py", [], False),
+    ("cc_frames_grid", "cleanroom/pitch_cc_frames/s45_grid_and_edges.py", [], False),
+    ("cc_frames_ties", "cleanroom/pitch_cc_frames/s47_ties.py", [], False),
+    ("cc_frames_segments", "cleanroom/pitch_cc_frames/s11_segments.py", [], False),
+    ("cc_frames_low_lag_depth", "cleanroom/pitch_cc_frames/s34_lowlag_parabola.py", [], False),
+    ("cc_frames_top_lag", "cleanroom/pitch_cc_frames/s41_top_lag_formulas.py", [], False),
+    ("cc_frames_final", "cleanroom/pitch_cc_frames/s39_final_check.py", [], False),
+    ("hnr_cc_grid", "cleanroom/pitch_cc_frames/s30_hnr_frames.py", [], False),
+    ("hnr_cc_zero_r", "cleanroom/pitch_cc_frames/s70_hnr_zero_r.py", [], False),
+    ("hnr_cc_final", "cleanroom/pitch_cc_frames/s71_hnr_final.py", [], False),
+    ("formant_window_support", "cleanroom/pitch_cc_frames/s80_formant_support.py", [], False),
+    ("formant_window_support_fit", "cleanroom/pitch_cc_frames/s81_formant_support_fit.py", [], False),
+    ("formant_window_shape", "cleanroom/pitch_cc_frames/s82_formant_window.py", [], False),
+    ("formant_window_edges", "cleanroom/pitch_cc_frames/s85_formant_burg_edge.py", [], False),
+    ("formant_window_misc", "cleanroom/pitch_cc_frames/s86_formant_misc.py", [], False),
+    ("resample_precision_1", "cleanroom/pitch_cc_frames/s90_resample_p1.py", [], False),
     ("frame_grid_forms", "compat/frame_grid_forms.py", [], False),
     ("markers_and_references", "compat/markers_and_references.py", [], False),
     ("local_peak_region", "compat/local_peak_region.py", [], False),
@@ -74,6 +89,11 @@ RUNS = [
 ]
 
 
+# Runs whose per-setting lines include frames that Praat itself does not
+# repeat from call to call (scripts/compat/hnr_cc_edge_repeat.py): only the
+# lines that start with these prefixes are compared.
+KEEP_LINES = {"hnr_cc_final": ("SUMMARY", "ppw")}
+
 def main():
     args = sys.argv[1:]
     update = "--update" in args
@@ -100,6 +120,8 @@ def main():
                              capture_output=True, text=True)
         took = time.time() - t0
         out = run.stdout
+        if name in KEEP_LINES:
+            out = "".join(line + "\n" for line in out.splitlines() if line.lstrip().startswith(KEEP_LINES[name]))
         saved = os.path.join(EXPECTED, name + ".txt")
         if run.returncode != 0:
             bad += 1
