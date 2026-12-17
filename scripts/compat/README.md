@@ -47,3 +47,12 @@ a difference. A full run takes about an hour.
 
 `center_index_forms.py` uses a hook in `src/praatfan/pitch.py`
 (`_center_index_hook`) that exists only for it.
+
+## Retired searches
+
+`center_index_forms.py cc ...` and `cc_frame_search.py` instrumented the
+compat cross-correlation path as it was up to commit a49b41b. That path was
+replaced by the rules derived in `scripts/cleanroom/pitch_cc_frames/`, so
+they no longer run against the current engine. `run_all.py --list` shows
+them as retired; their saved outputs stay in `expected/`, and checking out
+a49b41b repeats them.

@@ -74,12 +74,9 @@ RUNS = [
     ("center_index_ac_75", "compat/center_index_forms.py", ["ac", "12", "75"], True),
     ("center_index_ac_77", "compat/center_index_forms.py", ["ac", "12", "77"], True),
     ("center_index_ac_110", "compat/center_index_forms.py", ["ac", "12", "110"], True),
-    ("center_index_cc_75", "compat/center_index_forms.py", ["cc", "12", "75"], True),
-    ("center_index_cc_110", "compat/center_index_forms.py", ["cc", "12", "110"], True),
     ("ac_frame_search", "compat/ac_frame_search.py", [], True),
     ("ac_tail_lags", "compat/ac_tail_lags.py", [], True),
     ("ac_taper_depth_search", "compat/ac_taper_depth_search.py", [], True),
-    ("cc_frame_search", "compat/cc_frame_search.py", [], True),
     ("cc_conv_search", "compat/cc_conv_search.py", [], True),
     ("hnr_frame_search", "compat/hnr_frame_search.py", [], True),
     ("int_frame_search", "compat/int_frame_search.py", [], True),
@@ -89,6 +86,17 @@ RUNS = [
     ("score_rust_default", "compat/score.py", ["rust_base"], True),
 ]
 
+
+# Searches that instrumented the compat cross-correlation path as it was up
+# to commit a49b41b. That path was replaced by the rules derived in
+# scripts/cleanroom/pitch_cc_frames (the cc_frames_* runs above), so these no
+# longer run against the current engine. Their saved outputs in expected/
+# are the record; check out a49b41b to repeat them.
+RETIRED = [
+    ("center_index_cc_75", "compat/center_index_forms.py", ["cc", "12", "75"], True),
+    ("center_index_cc_110", "compat/center_index_forms.py", ["cc", "12", "110"], True),
+    ("cc_frame_search", "compat/cc_frame_search.py", [], True),
+]
 
 # Runs whose per-setting lines include frames that Praat itself does not
 # repeat from call to call (scripts/compat/hnr_cc_edge_repeat.py): only the
@@ -102,6 +110,8 @@ def main():
     if "--list" in args:
         for name, script, a, dev in RUNS:
             print(f"{name:30s} {script} {' '.join(a)}{'   [dev set]' if dev else ''}")
+        for name, script, a, dev in RETIRED:
+            print(f"{name:30s} {script} {' '.join(a)}   [retired: reproduces at commit a49b41b]")
         return 0
     os.makedirs(EXPECTED, exist_ok=True)
     have_dev = os.path.isdir(DEVSET)

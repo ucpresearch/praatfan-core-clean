@@ -920,20 +920,24 @@ analysis at 20 depths from 1 to 300, on five harmonic complexes with
 vibrato and noise (periods that are not whole samples), against Praat's
 strongest candidate in each frame.
 
-| depth | AC median dF (Hz) | CC median dF (Hz) |
-|---|---|---|
-| 60 | 9.6e-4 | 1.3e-3 |
-| 68 | 3.0e-4 | 5.6e-4 |
-| 69 | 2.0e-4 | 4.0e-4 |
-| **70** | **1.0e-4** | **2.3e-4** |
-| 71 | 2.1e-4 | 3.9e-4 |
-| 72 | 2.9e-4 | 5.4e-4 |
-| 80 | 9.2e-4 | 1.2e-3 |
+| depth | AC median dF (Hz) | CC median dF (Hz) | CC median strength difference |
+|---|---|---|---|
+| 60 | 9.6e-4 | 3.8e-4 | 1.6e-6 |
+| 68 | 3.0e-4 | 5.7e-5 | 2.0e-7 |
+| 69 | 2.0e-4 | 2.7e-5 | 9.0e-8 |
+| **70** | **1.0e-4** | **4.5e-7** | **1.1e-15** |
+| 71 | 2.1e-4 | 2.5e-5 | 8.2e-8 |
+| 72 | 2.9e-4 | 4.8e-5 | 1.7e-7 |
+| 80 | 9.2e-4 | 2.0e-4 | 6.4e-7 |
 
-The error falls to a single minimum at 70 for both methods and rises on
-both sides. It does not reach zero there: about 1e-4 Hz is left on these
-signals, and the AC strengths differ by about 1e-4 at every depth (CC: 3e-6 near
-70), so something other than the depth accounts for that.
+The error has a single minimum at 70 for both methods and rises on both
+sides. For CC (numbers after the frame rules of the next sections were
+applied) depth 70 reproduces Praat's strengths to rounding, and 69 or 71
+do not. For AC about 1e-4 Hz and 1e-4 in strength are left at every
+depth, so something other than the depth accounts for that. The sweep's
+grid was chosen by us and includes 68 to 72; the clean-directory
+derivation below found 70 without being given it (its `s13`: 4e-16 at
+70, 1e-4 at 69 and 71).
 
 ## Edge cases, read from Praat (2026-12-17)
 
