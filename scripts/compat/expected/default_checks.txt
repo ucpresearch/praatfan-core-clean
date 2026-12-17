@@ -1,0 +1,47 @@
+== 1. Pitch (ac), very accurate: frames ==
+  the frames leave (5.9893, 6.0221] periods of the floor free
+  default engine: same count and first time in 120 of 120
+== 2. Query units ==
+  pitch in semitones re 100 Hz  12 log2(f / 100)                               max difference 1.0e-04
+  pitch in mel                  1127 ln(1 + f / 700)  [default engine]         max difference 1.4e+02
+  pitch in mel                  2595 log10(1 + f / 700)                        max difference 1.4e+02
+  pitch in mel                  550 ln(1 + f / 550)                            max difference 2.0e-04
+  pitch in mel                  1000 log2(1 + f / 1000)                        max difference 1.1e+02
+  pitch in ERB                  21.4 log10(0.00437 f + 1)  [default engine]    max difference 4.9e-01
+  pitch in ERB                  11.17 ln((f + 312) / (f + 14680)) + 43         max difference 8.9e-06
+  formant in Bark             7 asinh(f / 650)  [default engine]             max difference 5.1e-07
+  formant in Bark             13 atan(0.00076 f) + 3.5 atan((f / 7500)^2)    max difference 1.8e-01
+  formant in Bark             26.81 f / (1960 + f) - 0.53                    max difference 1.9e-01
+  intensity query without a method vs Nearest  max difference 4.0e-03
+  intensity query without a method vs Linear   max difference 8.3e-04
+  intensity query without a method vs Cubic    max difference 0.0e+00
+  intensity query without a method vs Sinc70   max difference 1.1e-03
+  our nearest  query on Praat-equal frames vs Praat's: max difference 2.0e-11 dB
+  our linear   query on Praat-equal frames vs Praat's: max difference 2.0e-11 dB
+  our cubic    query on Praat-equal frames vs Praat's: max difference 2.0e-11 dB
+== 3. Spectrum: bins and bin width ==
+  n  1000 fast True : Praat 513 bins of 15.625000 Hz; ours 513
+  n  1000 fast False: Praat 501 bins of 16.000000 Hz; ours 501
+  n  1023 fast True : Praat 513 bins of 15.625000 Hz; ours 513
+  n  1023 fast False: Praat 512 bins of 15.640274 Hz; ours 512
+  n  1024 fast True : Praat 513 bins of 15.625000 Hz; ours 513
+  n  1024 fast False: Praat 513 bins of 15.625000 Hz; ours 513
+  n  1025 fast True : Praat 1025 bins of 7.812500 Hz; ours 1025
+  n  1025 fast False: Praat 513 bins of 15.609756 Hz; ours 513
+  n  3000 fast True : Praat 2049 bins of 3.906250 Hz; ours 2049
+  n  3000 fast False: Praat 1501 bins of 5.333333 Hz; ours 1501
+  n  4096 fast True : Praat 2049 bins of 3.906250 Hz; ours 2049
+  n  4096 fast False: Praat 2049 bins of 3.906250 Hz; ours 2049
+  n  4099 fast True : Praat 4097 bins of 1.953125 Hz; ours 4097
+  n  4099 fast False: Praat 2050 bins of 3.903391 Hz; ours 2050
+  bins = N/2 + 1 and width = rate/N with N = n (fast off) or the next power of two (fast on), and ours the same: 14 of 14
+  real parts, ours vs Praat, worst relative difference: 6.8e-11
+== 4. Extract part ==
+  round both ends (default engine)   same samples in 300 of 300
+  sample centres inside [a, b]       same samples in 300 of 300
+  floor both ends                    same samples in 74 of 300
+  floor start, ceil end              same samples in 80 of 300
+  default engine's extract_part: same samples in 300 of 300
+== 5. Formant bandwidth ==
+  Praat's bandwidth / (-ln|z| * rate / pi) over 726 formants with equal frequency: 1.000000000000 .. 1.000000000000
+  (-ln|z| * rate / (2 pi) would give 2)

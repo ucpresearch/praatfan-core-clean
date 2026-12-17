@@ -1052,6 +1052,31 @@ position falls exactly between two samples.
 neighbouring samples (1e-13, 33 settings), 0 for output positions outside
 the first and last sample centres. Not used by any analysis.
 
+## Default-mode checks (2026-12-17)
+
+`docs/provenance.md` lists what backs each rule of the default mode.
+`default_checks.py` reads from Praat the rules in it that had no recorded
+experiment:
+
+- Pitch with "very accurate": the frames leave 6 periods of the floor
+  free (bounded to (5.989, 6.022]); the default engine has the same count
+  and first time on 120 of 120 sounds.
+- Pitch queries: semitones are 12·log2(f/100). In mel and ERB Praat's
+  output follows 550·ln(1 + f/550) and 11.17·ln((f + 312)/(f + 14680)) +
+  43 (2e-4 and 9e-6); praatfan's queries use 1127·ln(1 + f/700) and
+  21.4·log10(0.00437·f + 1), which are other published scales and are off
+  by up to 140 mel and 0.5 ERB. Formants in Bark are 7·asinh(f/650) in
+  both.
+- Intensity queries interpolate cubically when no method is named; our
+  nearest, linear and cubic queries equal Praat's on equal frames (2e-11
+  dB).
+- Spectrum: N/2 + 1 bins of rate/N, with N the number of samples, or the
+  next power of two when "fast" is on (14 of 14; values to 7e-11).
+- Extract part takes the samples whose centres lie in the interval, which
+  is the same as rounding both ends (300 of 300).
+- The bandwidth of a root is −ln|z|·rate/π (ratio to Praat's
+  1.000000000000 on 726 formants).
+
 ## Scripts
 
 All in `scripts/compat/`. They read the dev set from the scratch directory
@@ -1071,6 +1096,7 @@ named in each script (`ROOT`).
 | `longest_lag.py` | the longest lag at which a candidate can sit, AC and CC |
 | `sinc_depth.py` | the eq. 22 depth, swept from 1 to 300 |
 | `edge_cases.py` | pre-emphasis start, formant range, silence, band-energy bin rule, refused settings |
+| `default_checks.py` | very-accurate frames, query units, spectrum size, extract part, bandwidth formula (rows of `docs/provenance.md`) |
 | `hnr_cc_edge_repeat.py` | whether Praat repeats its harmonicity (cc) edge frames (not in `run_all.py`) |
 | `../cleanroom/pitch_cc_frames/` | cross-correlation frames, harmonicity (cc) frames, the formant window, from an empty directory |
 | `ac_frame_search.py`, `ac_taper_depth_search.py` | AC frame conventions; eq. 22 taper and depth |

@@ -61,6 +61,7 @@ RUNS = [
     ("longest_lag", "compat/longest_lag.py", [], False),
     ("sinc_depth", "compat/sinc_depth.py", [], False),
     ("edge_cases", "compat/edge_cases.py", [], False),
+    ("default_checks", "compat/default_checks.py", [], False),
     ("window_lengths", "compat/window_lengths.py", ["fmt", "ac", "cc", "hnr", "int"], False),
     ("cc_lag_limit", "compat/cc_lag_limit.py", [], False),
     ("int_impulse", "compat/int_impulse.py", [], False),
