@@ -64,11 +64,11 @@ def _sinc_at(r, x, depth=DEPTH):
     """Boersma (1993) eq. 22: windowed sinc over `depth` points on each side,
     taper denominators phi_l + N / phi_r + N, negative lags mirrored."""
     i0 = int(np.floor(x))
-    phl = x - i0
+    fraction_left = x - i0
     i = np.arange(i0 - depth + 1, i0 + depth + 1)
     v = r[np.minimum(np.abs(i), len(r) - 1)]
     phi = x - i
-    den = np.where(i <= i0, phl + depth, (1.0 - phl) + depth)
+    den = np.where(i <= i0, fraction_left + depth, (1.0 - fraction_left) + depth)
     return float(np.sum(v * np.sinc(phi) * (0.5 + 0.5 * np.cos(np.pi * np.abs(phi) / den))))
 
 
@@ -114,15 +114,15 @@ def _select(c, max_candidates):
     return c
 
 
-def _sinc_ac(r, r_w, min_lag, max_lag, sr, max_candidates=15, *a, **k):
+def _sinc_ac(r, window_autocorrelation, min_lag, max_lag, sr, max_candidates=15, *a, **k):
     if "A" in FLAGS:
         min_lag = 2
-    c, mx = _oac(r, r_w, min_lag, max_lag, sr, 10 ** 6, *a, **k)
+    c, mx = _oac(r, window_autocorrelation, min_lag, max_lag, sr, 10 ** 6, *a, **k)
     if "S" in FLAGS:
-        n = min(len(r), len(r_w))
-        rn = np.array([(r[l] / r[0]) / (r_w[l] / r_w[0]) if r_w[l] > 0 and r[0] > 0 else 0.0
+        n = min(len(r), len(window_autocorrelation))
+        normalized_correlation = np.array([(r[l] / r[0]) / (window_autocorrelation[l] / window_autocorrelation[0]) if window_autocorrelation[l] > 0 and r[0] > 0 else 0.0
                        for l in range(n)])
-        c = _refine(rn, c, sr)
+        c = _refine(normalized_correlation, c, sr)
     return _select(list(c), max_candidates), mx
 
 
@@ -197,39 +197,39 @@ def _acorr_stash(samples, max_lag):
 def _eq22(r, tau, N):
     """r: values at grid lags 0..len-1 (grid units); tau in grid units."""
     nl = int(np.floor(tau))
-    phl = tau - nl
-    phr = 1.0 - phl
+    fraction_left = tau - nl
+    fraction_right = 1.0 - fraction_left
     n = np.arange(1, N + 1)
     il = np.abs(nl + 1 - n)                       # nr - n = nl + 1 - n, mirrored
     ir = nl + n
     ir = np.where(ir < len(r), ir, len(r) - 1)
-    a = phl + n - 1
-    b = phr + n - 1
-    left = r[il] * np.sinc(a) * (0.5 + 0.5 * np.cos(np.pi * a / (phl + N)))
-    right = r[ir] * np.sinc(b) * (0.5 + 0.5 * np.cos(np.pi * b / (phr + N)))
+    a = fraction_left + n - 1
+    b = fraction_right + n - 1
+    left = r[il] * np.sinc(a) * (0.5 + 0.5 * np.cos(np.pi * a / (fraction_left + N)))
+    right = r[ir] * np.sinc(b) * (0.5 + 0.5 * np.cos(np.pi * b / (fraction_right + N)))
     return float(left.sum() + right.sum())
 
 
-def _eq22_ac(r, r_w, min_lag, max_lag, sr, max_candidates=15, *a, **k):
-    c0, mx = _oac(r, r_w, min_lag, max_lag, sr, 10 ** 6, *a, **k)
-    if id(r) not in _half or id(r_w) not in _half:
+def _eq22_ac(r, window_autocorrelation, min_lag, max_lag, sr, max_candidates=15, *a, **k):
+    c0, mx = _oac(r, window_autocorrelation, min_lag, max_lag, sr, 10 ** 6, *a, **k)
+    if id(r) not in _half or id(window_autocorrelation) not in _half:
         return _select(list(c0), max_candidates), mx
     rh, n = _half[id(r)]
-    wh, _ = _half[id(r_w)]
+    wh, _ = _half[id(window_autocorrelation)]
     if rh[0] <= 0:
         return [], 0.0
     L = min(len(rh), len(wh))
     with np.errstate(divide="ignore", invalid="ignore"):
-        rn = np.where(wh[:L] > 0, (rh[:L] / rh[0]) / (wh[:L] / wh[0]), 0.0)
+        normalized_correlation = np.where(wh[:L] > 0, (rh[:L] / rh[0]) / (wh[:L] / wh[0]), 0.0)
     half_window = n / 2.0                         # in samples
     lo_lag = 2 * (2 if "A" in FLAGS else min_lag)  # grid units (half samples)
     hi_lag = 2 * max_lag
     cands = []
     for m in range(max(1, lo_lag), min(hi_lag, L - 2) + 1):
-        if rn[m] > rn[m - 1] and rn[m] > rn[m + 1]:
+        if normalized_correlation[m] > normalized_correlation[m - 1] and normalized_correlation[m] > normalized_correlation[m + 1]:
             Nmax = int(np.ceil(2 * half_window)) - m - 1   # (nl + N) * dt/2 < half window
             N = max(1, min(500, Nmax))
-            res = _minimize(lambda x: -_eq22(rn, x, N), bounds=(m - 1.0, m + 1.0),
+            res = _minimize(lambda x: -_eq22(normalized_correlation, x, N), bounds=(m - 1.0, m + 1.0),
                             method="bounded", options={"xatol": 1e-10})
             lag = res.x / 2.0
             if lag > 0:

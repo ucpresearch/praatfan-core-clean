@@ -37,18 +37,18 @@ def wsinc_fftconv(samples, old_rate, new_rate, precision=50):
     n_in = len(samples)
     n_out = int(math.floor(n_in * new_rate / old_rate))
     step = max(old_rate / new_rate, 1.0)
-    n_half = (precision + 0.5) * step
+    window_half_width = (precision + 0.5) * step
     ratio = old_rate / new_rate
 
     # Build FIR kernel on a DENSE grid (one tap per input sample).
-    # Kernel support: ±n_half input samples.
-    half_int = int(math.ceil(n_half))
+    # Kernel support: ±window_half_width input samples.
+    half_int = int(math.ceil(window_half_width))
     kernel_len = 2 * half_int + 1
     kernel_idx = np.arange(-half_int, half_int + 1, dtype=np.float64)
     # phi = kernel_idx (kernel at integer offsets from peak)
     sinc_vals = np.sinc(kernel_idx / step)
-    window = 0.5 + 0.5 * np.cos(np.pi * kernel_idx / n_half)
-    window *= (np.abs(kernel_idx) <= n_half).astype(np.float64)
+    window = 0.5 + 0.5 * np.cos(np.pi * kernel_idx / window_half_width)
+    window *= (np.abs(kernel_idx) <= window_half_width).astype(np.float64)
     kernel = sinc_vals * window / step
 
     # FFT convolve. Result length = n_in + kernel_len - 1; center-align.

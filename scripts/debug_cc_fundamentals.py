@@ -141,15 +141,15 @@ def compute_ac_normalized(frame, min_lag, max_lag):
         if lag < len(windowed):
             r_a[lag] = np.sum(windowed[:len(windowed)-lag] * windowed[lag:])
 
-    r_w = np.zeros(max_lag + 1)
+    window_autocorrelation = np.zeros(max_lag + 1)
     for lag in range(max_lag + 1):
         if lag < len(window):
-            r_w[lag] = np.sum(window[:len(window)-lag] * window[lag:])
+            window_autocorrelation[lag] = np.sum(window[:len(window)-lag] * window[lag:])
 
     r_norm = np.zeros(max_lag + 1)
     for lag in range(max_lag + 1):
-        if r_a[0] > 0 and r_w[0] > 0 and r_w[lag] > 0:
-            r_norm[lag] = (r_a[lag] / r_a[0]) / (r_w[lag] / r_w[0])
+        if r_a[0] > 0 and window_autocorrelation[0] > 0 and window_autocorrelation[lag] > 0:
+            r_norm[lag] = (r_a[lag] / r_a[0]) / (window_autocorrelation[lag] / window_autocorrelation[0])
 
     return r_norm
 

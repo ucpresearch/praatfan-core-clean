@@ -12,9 +12,9 @@ FL, CE = 75.0, 600.0
 
 
 def sinc_sym(r, x, depth=70):
-    i0 = int(np.floor(x)); d = min(depth, i0, len(r) - 2 - i0); phl = x - i0
+    i0 = int(np.floor(x)); d = min(depth, i0, len(r) - 2 - i0); fraction_left = x - i0
     i = np.arange(i0 - d + 1, i0 + d + 1); phi = x - i
-    den = np.where(i <= i0, phl + d, (1 - phl) + d)
+    den = np.where(i <= i0, fraction_left + d, (1 - fraction_left) + d)
     return float(np.sum(r[i] * np.sinc(phi) * (0.5 + 0.5 * np.cos(np.pi * np.abs(phi) / den))))
 
 
@@ -34,11 +34,11 @@ def cc(x, sr, t, o):
     else:
         mu = 0.0
     y = x[a:a + L + maxlag] - mu
-    u = y[:L]; eu = u @ u
+    u = y[:L]; fixed_energy = u @ u
     r = np.zeros(maxlag)
     for k in range(maxlag):
-        v = y[k:k + L]; ev = v @ v
-        r[k] = (u @ v) / np.sqrt(eu * ev) if eu > 0 and ev > 0 else 0.0
+        v = y[k:k + L]; shifted_energy = v @ v
+        r[k] = (u @ v) / np.sqrt(fixed_energy * shifted_energy) if fixed_energy > 0 and shifted_energy > 0 else 0.0
     return r
 
 

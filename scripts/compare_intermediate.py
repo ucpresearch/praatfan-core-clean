@@ -25,28 +25,28 @@ def burg_lpc(samples, order):
     a = np.zeros(order + 1)
     a[0] = 1.0
 
-    ef = samples.copy()
-    eb = samples.copy()
+    forward_error = samples.copy()
+    backward_error = samples.copy()
 
     for k in range(1, order + 1):
         num = 0.0
         den = 0.0
         for i in range(k, n):
-            num += ef[i] * eb[i - 1]
-            den += ef[i] ** 2 + eb[i - 1] ** 2
+            num += forward_error[i] * backward_error[i - 1]
+            den += forward_error[i] ** 2 + backward_error[i - 1] ** 2
 
         if den < 1e-30:
             break
 
         reflection = -2.0 * num / den
 
-        ef_new = np.zeros(n)
-        eb_new = np.zeros(n)
+        forward_error_new = np.zeros(n)
+        backward_error_new = np.zeros(n)
         for i in range(k, n):
-            ef_new[i] = ef[i] + reflection * eb[i - 1]
-            eb_new[i] = eb[i - 1] + reflection * ef[i]
-        ef = ef_new
-        eb = eb_new
+            forward_error_new[i] = forward_error[i] + reflection * backward_error[i - 1]
+            backward_error_new[i] = backward_error[i - 1] + reflection * forward_error[i]
+        forward_error = forward_error_new
+        backward_error = backward_error_new
 
         a_new = np.zeros(order + 1)
         a_new[0] = 1.0

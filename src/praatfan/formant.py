@@ -325,16 +325,16 @@ def _burg_lpc(samples: np.ndarray, order: int) -> np.ndarray:
     a[0] = 1.0
 
     # Forward and backward prediction errors
-    ef = samples.copy()
-    eb = samples.copy()
+    forward_error = samples.copy()
+    backward_error = samples.copy()
 
     for k in range(1, order + 1):
         # Compute reflection coefficient
         num = 0.0
         den = 0.0
         for i in range(k, n):
-            num += ef[i] * eb[i - 1]
-            den += ef[i] ** 2 + eb[i - 1] ** 2
+            num += forward_error[i] * backward_error[i - 1]
+            den += forward_error[i] ** 2 + backward_error[i - 1] ** 2
 
         if den < 1e-30:
             break
@@ -342,13 +342,13 @@ def _burg_lpc(samples: np.ndarray, order: int) -> np.ndarray:
         reflection = -2.0 * num / den
 
         # Update prediction errors
-        ef_new = np.zeros(n)
-        eb_new = np.zeros(n)
+        forward_error_new = np.zeros(n)
+        backward_error_new = np.zeros(n)
         for i in range(k, n):
-            ef_new[i] = ef[i] + reflection * eb[i - 1]
-            eb_new[i] = eb[i - 1] + reflection * ef[i]
-        ef = ef_new
-        eb = eb_new
+            forward_error_new[i] = forward_error[i] + reflection * backward_error[i - 1]
+            backward_error_new[i] = backward_error[i - 1] + reflection * forward_error[i]
+        forward_error = forward_error_new
+        backward_error = backward_error_new
 
         # Update LPC coefficients (Levinson recursion)
         a_new = np.zeros(order + 1)
@@ -381,16 +381,16 @@ def _eval_polynomial(a: np.ndarray, z: complex) -> tuple:
     # Horner's method for polynomial evaluation
     # P(z) = z^p + a[1]*z^{p-1} + ... + a[p]
     # Rewrite as: P(z) = (...((z + a[1])*z + a[2])*z + ...)*z + a[p]
-    p_val = 1.0  # coefficient of z^p
-    dp_val = 0.0  # derivative
+    value = 1.0  # coefficient of z^p
+    derivative = 0.0  # derivative
 
     for i in range(1, order + 1):
         # Update derivative: d/dz[P*z + c] = P + z*dP
-        dp_val = p_val + z * dp_val
+        derivative = value + z * derivative
         # Update polynomial: P*z + c
-        p_val = p_val * z + a[i]
+        value = value * z + a[i]
 
-    return (p_val, dp_val)
+    return (value, derivative)
 
 
 def _polish_root(a: np.ndarray, z: complex, max_iter: int = 10, tol: float = 1e-10) -> complex:
@@ -409,12 +409,12 @@ def _polish_root(a: np.ndarray, z: complex, max_iter: int = 10, tol: float = 1e-
         Refined root
     """
     for _ in range(max_iter):
-        p_val, dp_val = _eval_polynomial(a, z)
+        value, derivative = _eval_polynomial(a, z)
 
-        if abs(dp_val) < 1e-30:
+        if abs(derivative) < 1e-30:
             break
 
-        delta = p_val / dp_val
+        delta = value / derivative
         z = z - delta
 
         if abs(delta) < tol * abs(z):
@@ -641,9 +641,9 @@ def _double_compat(samples: np.ndarray) -> np.ndarray:
     real_gain[1:half] = gain[1:nfft - 1:2]
     imag_gain[1:half] = gain[2:nfft - 1:2]
     real_gain[half] = gain[nfft - 1]
-    wide = np.zeros(nfft + 1, dtype=np.complex128)
-    wide[:half + 1] = real_gain * spectrum.real + 1j * (imag_gain * spectrum.imag)
-    doubled = np.fft.irfft(wide, 2 * nfft) * 2.0
+    extended_spectrum = np.zeros(nfft + 1, dtype=np.complex128)
+    extended_spectrum[:half + 1] = real_gain * spectrum.real + 1j * (imag_gain * spectrum.imag)
+    doubled = np.fft.irfft(extended_spectrum, 2 * nfft) * 2.0
     first = 2 * _LOWPASS_LEADING_ZEROS
     return np.array(doubled[first:first + 2 * count], dtype=np.float64)
 
@@ -664,26 +664,26 @@ def _out_pos(m: int, ratio: float, x0: Optional[float]) -> float:
 
 
 def _interpolate(src: np.ndarray, src_off: int, n_in: int, m0: int, m1: int,
-                 ratio: float, n_half: float, x0: Optional[float] = None) -> np.ndarray:
+                 ratio: float, window_half_width: float, x0: Optional[float] = None) -> np.ndarray:
     """Stage 2 for outputs ``m0..m1``: pure-sinc Hann-windowed interpolation.
     ``src`` holds input samples ``src_off .. src_off + len(src)`` of a signal of
     ``n_in`` samples and must cover every tap of every requested output."""
     if x0 is not None:
         return _interpolate_eq22(src, src_off, n_in, m0, m1, ratio,
-                                 int(round(n_half - 0.5)), x0)
-    inv_n_half = 1.0 / n_half
+                                 int(round(window_half_width - 0.5)), x0)
+    inv_window_half_width = 1.0 / window_half_width
     out = np.empty(m1 - m0, dtype=np.float64)
     for m in range(m0, m1):
         x = _out_pos(m, ratio, x0)
-        low = max(0, int(math.ceil(x - n_half)))
-        high = min(n_in - 1, int(math.floor(x + n_half)))
+        low = max(0, int(math.ceil(x - window_half_width)))
+        high = min(n_in - 1, int(math.floor(x + window_half_width)))
         if high < low:
             out[m - m0] = 0.0
             continue
         k = np.arange(low, high + 1, dtype=np.float64)
         phi = k - x
         s = np.sinc(phi)
-        w = 0.5 + 0.5 * np.cos(np.pi * phi * inv_n_half)
+        w = 0.5 + 0.5 * np.cos(np.pi * phi * inv_window_half_width)
         out[m - m0] = np.dot(src[low - src_off:high + 1 - src_off], s * w)
     return out
 
@@ -692,30 +692,30 @@ def _interpolate_eq22(src: np.ndarray, src_off: int, n_in: int, m0: int, m1: int
                       ratio: float, depth: int, x0: float) -> np.ndarray:
     """compat="praat" stage 2: Boersma (1993) eq. 22 with depth N = precision
     (Praat manual, "Sound: Resample": sinc interpolation "with a depth equal
-    to Precision"). For output position x with i0 = floor(x) and phl = x - i0,
+    to Precision"). For output position x with i0 = floor(x) and fraction_left = x - i0,
     taps i0-N+1 .. i0+N, weight sinc(d) * (0.5 + 0.5 cos(pi |d| / den)),
-    d = x - i, den = phl + N for taps at or left of x and (1 - phl) + N to the
+    d = x - i, den = fraction_left + N for taps at or left of x and (1 - fraction_left) + N to the
     right. Black-box (scripts/compat/resample_blackbox.py, E1): Praat's
     upsampled impulse responses match this to 3e-13 at precision 5/10/50."""
     out = np.empty(m1 - m0, dtype=np.float64)
     for m in range(m0, m1):
         x = _out_pos(m, ratio, x0)
         i0 = int(math.floor(x))
-        phl = x - i0
+        fraction_left = x - i0
         # Near the ends the depth shrinks so that no tap falls outside the
         # signal; depth 2 is a Catmull-Rom cubic, 1 linear, 0 the end sample
         # (black-box: upsampled impulses next to both ends, E5).
-        d_eff = min(depth, i0 + 1, n_in - 1 - i0)
-        if d_eff <= 0:
+        usable_depth = min(depth, i0 + 1, n_in - 1 - i0)
+        if usable_depth <= 0:
             out[m - m0] = src[(0 if x < 0.5 * n_in else n_in - 1) - src_off]
             continue
-        if d_eff == 1:
+        if usable_depth == 1:
             j = i0 - src_off
-            out[m - m0] = src[j] * (1.0 - phl) + src[j + 1] * phl
+            out[m - m0] = src[j] * (1.0 - fraction_left) + src[j + 1] * fraction_left
             continue
-        if d_eff == 2:
+        if usable_depth == 2:
             j = i0 - src_off
-            t = phl
+            t = fraction_left
             t2 = t * t
             t3 = t2 * t
             out[m - m0] = 0.5 * (src[j - 1] * (-t3 + 2.0 * t2 - t)
@@ -723,12 +723,11 @@ def _interpolate_eq22(src: np.ndarray, src_off: int, n_in: int, m0: int, m1: int
                                  + src[j + 1] * (-3.0 * t3 + 4.0 * t2 + t)
                                  + src[j + 2] * (t3 - t2))
             continue
-        depth_m = d_eff
-        low = i0 - depth_m + 1
-        high = i0 + depth_m
+        low = i0 - usable_depth + 1
+        high = i0 + usable_depth
         k = np.arange(low, high + 1, dtype=np.float64)
         d = x - k
-        den = np.where(d >= 0.0, phl + depth_m, (1.0 - phl) + depth_m)
+        den = np.where(d >= 0.0, fraction_left + usable_depth, (1.0 - fraction_left) + usable_depth)
         w = np.sinc(d) * (0.5 + 0.5 * np.cos(np.pi * np.abs(d) / den))
         out[m - m0] = np.dot(src[low - src_off:high + 1 - src_off], w)
     return out
@@ -792,7 +791,7 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
     else:
         n_out = int(math.floor(n * new_rate / old_rate))
     ratio = old_rate / new_rate
-    n_half = precision + 0.5
+    window_half_width = precision + 0.5
     samples = np.asarray(samples, dtype=np.float64)
     x0 = None
     if compat:
@@ -801,7 +800,7 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
 
     # Upsampling: no stage 1.
     if new_rate > old_rate:
-        return _interpolate(samples, 0, n, 0, n_out, ratio, n_half, x0)
+        return _interpolate(samples, 0, n, 0, n_out, ratio, window_half_width, x0)
 
     # Stage 1: FFT brick-wall LPF at source rate, whole-signal when it fits.
     rate_ratio = new_rate / old_rate
@@ -809,13 +808,13 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
     if whole_nfft <= max_whole_nfft:
         filtered = _lowpass_block(samples, rate_ratio, whole_nfft,
                                   compat=compat)
-        return _interpolate(filtered, 0, n, 0, n_out, ratio, n_half, x0)
+        return _interpolate(filtered, 0, n, 0, n_out, ratio, window_half_width, x0)
 
     # Chunked (long signals): each block lowpasses ``core`` samples plus
     # ``overlap`` of context per side and interpolates the outputs whose
     # positions fall in its core. Same blocks and arithmetic as
     # ``resample_two_stage_with`` in rust/src/formant.rs.
-    if not overlap > n_half + 1.0:
+    if not overlap > window_half_width + 1.0:
         raise ValueError("resample overlap must exceed the kernel half-width")
     nfft = _lowpass_fft_size(core + 2 * overlap)
     out = np.empty(n_out, dtype=np.float64)
@@ -834,7 +833,7 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
         if m1 > m0:
             block = _lowpass_block(samples[a:b], rate_ratio, nfft,
                                    compat=compat)
-            out[m0:m1] = _interpolate(block, a, n, m0, m1, ratio, n_half, x0)
+            out[m0:m1] = _interpolate(block, a, n, m0, m1, ratio, window_half_width, x0)
         m0 = m1
         start = end
     return out
@@ -859,23 +858,23 @@ def _resample_wsinc(samples: np.ndarray, old_rate: float, new_rate: float,
     n_in = len(samples)
     n_out = int(math.floor(n_in * new_rate / old_rate))
     step = max(old_rate / new_rate, 1.0)
-    n_half = (precision + 0.5) * step
+    window_half_width = (precision + 0.5) * step
     ratio = old_rate / new_rate
     inv_step = 1.0 / step
-    inv_n_half = 1.0 / n_half
+    inv_window_half_width = 1.0 / window_half_width
 
     out = np.empty(n_out, dtype=np.float64)
     for m in range(n_out):
         x = (m + 0.5) * ratio - 0.5
-        low = max(0, int(math.ceil(x - n_half)))
-        high = min(n_in - 1, int(math.floor(x + n_half)))
+        low = max(0, int(math.ceil(x - window_half_width)))
+        high = min(n_in - 1, int(math.floor(x + window_half_width)))
         if high < low:
             out[m] = 0.0
             continue
         k = np.arange(low, high + 1, dtype=np.float64)
         phi = k - x
         s = np.sinc(phi * inv_step)
-        w = 0.5 + 0.5 * np.cos(np.pi * phi * inv_n_half)
+        w = 0.5 + 0.5 * np.cos(np.pi * phi * inv_window_half_width)
         out[m] = np.dot(samples[low:high + 1], s * w) * inv_step
     return out
 
@@ -938,7 +937,7 @@ def sound_to_formant_burg(
         samples = original_samples.copy()
         sample_rate = original_rate
     # compat: time of sample 0 on the centred axis (see _resample)
-    x1r = (len(original_samples) / original_rate - (len(samples) - 1) / sample_rate) / 2.0
+    resampled_first_time = (len(original_samples) / original_rate - (len(samples) - 1) / sample_rate) / 2.0
 
     # Step 2: Pre-emphasis
     # x'[i] = x[i] - α × x[i-1]
@@ -989,7 +988,7 @@ def sound_to_formant_burg(
             n_frames = 1
         # This arrangement reproduces Praat's frame times bit for bit (70/70
         # dev-set files; algebraically equal forms match 32-53/70).
-        t1 = x1r + 0.5 * (len(samples) * dx - dx - (n_frames - 1) * time_step)
+        t1 = resampled_first_time + 0.5 * (len(samples) * dx - dx - (n_frames - 1) * time_step)
     else:
         n_frames = int(np.floor((duration - physical_window_duration) / time_step)) + 1
         if n_frames < 1:
@@ -1010,7 +1009,7 @@ def sound_to_formant_burg(
             # Praat's output: (t - x1) * sr differs from it by an ulp at exact
             # integer positions, which every fourth frame hits when the
             # step is 68.75 samples (2026-12-09: 409/409 tie frames).
-            start_sample = int(np.floor((t - x1r) / dx)) - half_window + 1
+            start_sample = int(np.floor((t - resampled_first_time) / dx)) - half_window + 1
         else:
             center_sample = rhalf(t * sample_rate)
             start_sample = center_sample - half_window

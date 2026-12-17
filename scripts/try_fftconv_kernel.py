@@ -46,9 +46,9 @@ def resample_polyphase(samples, old_rate, new_rate, precision=50):
     half_len = precision * step
     k = np.arange(-half_len, half_len + 1, dtype=np.float64)
     sinc_vals = np.sinc(k / step)
-    n_half = (precision + 0.5) * step
-    window = np.where(np.abs(k) <= n_half,
-                      0.5 + 0.5 * np.cos(np.pi * k / n_half), 0.0)
+    window_half_width = (precision + 0.5) * step
+    window = np.where(np.abs(k) <= window_half_width,
+                      0.5 + 0.5 * np.cos(np.pi * k / window_half_width), 0.0)
     h = L * sinc_vals * window / step  # L gain for the zero-insertion upsampling
 
     y_full = ss.upfirdn(h, samples, up=L, down=M)

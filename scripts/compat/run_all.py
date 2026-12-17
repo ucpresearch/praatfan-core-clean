@@ -42,6 +42,8 @@ RUNS = [
     ("candidate_rules", "compat/candidate_rules.py", [], False),
     ("hnr_ceiling", "compat/hnr_ceiling.py", [], False),
     ("window_support", "compat/window_support.py", [], False),
+    ("intensity_mean", "compat/intensity_mean.py", [], False),
+    ("longest_lag", "compat/longest_lag.py", [], False),
     ("window_lengths", "compat/window_lengths.py", ["fmt", "ac", "cc", "hnr", "int"], False),
     ("cc_lag_limit", "compat/cc_lag_limit.py", [], False),
     ("int_impulse", "compat/int_impulse.py", [], False),

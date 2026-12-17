@@ -1,0 +1,27 @@
+rate 16000, floor 100: the unit sample reaches 1025 frames; sum of relative weights 0.997738
+   offset   no subtraction   subtracted     plain mean     weighted mean
+    -512.5   6.414264e-11   9.518784e-07   9.518784e-07   6.414264e-11
+    -511.5   6.414264e-11   9.518784e-07   9.518784e-07   6.414264e-11
+    -509.5   1.265376e-10   9.519407e-07   9.519407e-07   1.265376e-10
+    -384.5   4.406030e-06   5.349248e-06   5.349248e-06   4.406011e-06
+    -256.5   2.465509e-04   2.470216e-04   2.470216e-04   2.464901e-04
+      -0.5   3.527547e-03   3.521615e-03   3.521615e-03   3.515103e-03
+   largest relative difference over all 1025 frames: plain mean 5.25e-15, weighted mean 1.00e+00
+rate 22050, floor 77: the unit sample reaches 1833 frames; sum of relative weights 1.000000
+   offset   no subtraction   subtracted     plain mean     weighted mean
+    -916.0   3.881031e-11   2.976676e-07   2.976676e-07   3.881031e-11
+    -915.0   4.761287e-11   2.976764e-07   2.976764e-07   4.761287e-11
+    -913.0   6.821840e-11   2.976970e-07   2.976970e-07   6.821840e-11
+    -687.0   2.587501e-06   2.882307e-06   2.882307e-06   2.587495e-06
+    -458.0   1.411678e-04   1.413114e-04   1.413114e-04   1.411479e-04
+      -0.0   1.971021e-03   1.969168e-03   1.969168e-03   1.967136e-03
+   largest relative difference over all 1833 frames: plain mean 5.96e-15, weighted mean 1.00e+00
+rate 8000, floor 131: the unit sample reaches 391 frames; sum of relative weights 1.000000
+   offset   no subtraction   subtracted     plain mean     weighted mean
+    -195.0   2.504474e-10   6.541284e-06   6.541284e-06   2.504474e-10
+    -194.0   5.262984e-10   6.541559e-06   6.541559e-06   5.262984e-10
+    -192.0   1.558604e-09   6.542586e-06   6.542586e-06   1.558604e-09
+    -147.0   1.147390e-05   1.795624e-05   1.795624e-05   1.147377e-05
+     -98.0   6.494239e-04   6.526431e-04   6.526431e-04   6.490022e-04
+      +0.0   9.242520e-03   9.201785e-03   9.201785e-03   9.157096e-03
+   largest relative difference over all 391 frames: plain mean 5.75e-15, weighted mean 1.00e+00

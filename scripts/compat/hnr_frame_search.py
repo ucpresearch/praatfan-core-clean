@@ -30,16 +30,16 @@ def frame_r(x, sr, t, o):
     while nfft < 2 * n:
         nfft *= 2
     ac = lambda v: np.fft.irfft(np.abs(np.fft.rfft(v, nfft)) ** 2, nfft)[:n]
-    r = ac(seg * w); rw = ac(w)
+    r = ac(seg * w); window_autocorrelation = ac(w)
     if r[0] <= 0:
         return None
     with np.errstate(divide="ignore", invalid="ignore"):
-        rn = np.where(rw > 0, (r / r[0]) / (rw / rw[0]), 0.0)
+        normalized_correlation = np.where(window_autocorrelation > 0, (r / r[0]) / (window_autocorrelation / window_autocorrelation[0]), 0.0)
     max_lag = int(np.floor(sr / MINP))
     best = 0.0
     for m in range(2, max_lag + 1):
-        if rn[m] > rn[m - 1] and rn[m] > rn[m + 1]:
-            _, h = P._brent_max(lambda q: P._sinc_eq22(rn, q), m - 1.0, m + 1.0)
+        if normalized_correlation[m] > normalized_correlation[m - 1] and normalized_correlation[m] > normalized_correlation[m + 1]:
+            _, h = P._brent_max(lambda q: P._sinc_eq22(normalized_correlation, q), m - 1.0, m + 1.0)
             best = max(best, h)
     return best
 

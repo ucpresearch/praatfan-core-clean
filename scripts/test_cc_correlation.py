@@ -130,17 +130,17 @@ if voiced_frames:
             r_ac[lag] = np.sum(windowed[:len(windowed)-lag] * windowed[lag:])
 
     # Window autocorrelation for normalization
-    r_w = np.zeros(max_lag + 1)
+    window_autocorrelation = np.zeros(max_lag + 1)
     for lag in range(max_lag + 1):
         if lag < len(window):
-            r_w[lag] = np.sum(window[:len(window)-lag] * window[lag:])
+            window_autocorrelation[lag] = np.sum(window[:len(window)-lag] * window[lag:])
 
     # Find peak in normalized AC
     best_lag_ac = 0
     best_r_ac = 0
     for lag in range(min_lag, min(max_lag + 1, len(r_ac) - 1)):
-        if r_ac[0] > 0 and r_w[0] > 0 and r_w[lag] > 0:
-            r_norm = (r_ac[lag] / r_ac[0]) / (r_w[lag] / r_w[0])
+        if r_ac[0] > 0 and window_autocorrelation[0] > 0 and window_autocorrelation[lag] > 0:
+            r_norm = (r_ac[lag] / r_ac[0]) / (window_autocorrelation[lag] / window_autocorrelation[0])
             if r_norm > best_r_ac:
                 best_r_ac = r_norm
                 best_lag_ac = lag
@@ -265,9 +265,9 @@ if voiced_frames:
     best_r_7 = 0
 
     for lag in range(min_lag, min(max_lag + 1, len(r_ac) - 1)):
-        if r_ac[0] > 0 and r_w[lag] > 0:
+        if r_ac[0] > 0 and window_autocorrelation[lag] > 0:
             # Alternative normalization
-            r_norm = r_ac[lag] / np.sqrt(r_w[lag] * r_ac[0])
+            r_norm = r_ac[lag] / np.sqrt(window_autocorrelation[lag] * r_ac[0])
             if r_norm > best_r_7:
                 best_r_7 = r_norm
                 best_lag_7 = lag
@@ -295,8 +295,8 @@ if voiced_frames:
                 r_fcc = 0
 
             # Also show AC normalized value
-            if r_ac[0] > 0 and r_w[0] > 0 and r_w[lag] > 0:
-                r_ac_norm = (r_ac[lag] / r_ac[0]) / (r_w[lag] / r_w[0])
+            if r_ac[0] > 0 and window_autocorrelation[0] > 0 and window_autocorrelation[lag] > 0:
+                r_ac_norm = (r_ac[lag] / r_ac[0]) / (window_autocorrelation[lag] / window_autocorrelation[0])
             else:
                 r_ac_norm = 0
 

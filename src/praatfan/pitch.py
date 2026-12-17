@@ -329,8 +329,8 @@ def _compute_autocorrelation(samples: np.ndarray, max_lag: int) -> np.ndarray:
         fft_size *= 2
 
     # FFT, power spectrum, IFFT
-    X = np.fft.rfft(samples, n=fft_size)
-    power = X.real ** 2 + X.imag ** 2
+    spectrum = np.fft.rfft(samples, n=fft_size)
+    power = spectrum.real ** 2 + spectrum.imag ** 2
     r_full = np.fft.irfft(power, n=fft_size)
 
     # Extract lags 0..max_lag
@@ -376,19 +376,19 @@ def _compute_forward_cross_correlation(samples: np.ndarray, center_sample: int,
     if src_end > src_start:
         ext[src_start - a:src_end - a] = samples[src_start:src_end] - mean
     u = ext[:segment_samples]
-    eu = float(np.dot(u, u))
+    fixed_energy = float(np.dot(u, u))
     r = np.zeros(max_lag + 2)
-    if eu <= 0.0 or segment_samples <= 0:
+    if fixed_energy <= 0.0 or segment_samples <= 0:
         return r
     # v_τ for τ = 0..max_lag+1 as rows of a strided view
     views = np.lib.stride_tricks.sliding_window_view(ext, segment_samples)
     num = views @ u
     sq = ext * ext
     cum = np.concatenate(([0.0], np.cumsum(sq)))
-    ev = cum[segment_samples:segment_samples + max_lag + 2] - cum[:max_lag + 2]
+    shifted_energy = cum[segment_samples:segment_samples + max_lag + 2] - cum[:max_lag + 2]
     for lag in range(1, max_lag + 2):
-        if ev[lag] > 0.0:
-            r[lag] = num[lag] / np.sqrt(eu * ev[lag])
+        if shifted_energy[lag] > 0.0:
+            r[lag] = num[lag] / np.sqrt(fixed_energy * shifted_energy[lag])
     return r
 
 
@@ -413,14 +413,14 @@ def _sinc_eq22(r: np.ndarray, x: float, depth: int = COMPAT_SINC_DEPTH,
     i0 = int(np.floor(x))
     if not mirror:
         depth = max(1, min(depth, i0, len(r) - 2 - i0))
-    phl = x - i0
+    fraction_left = x - i0
     i = np.arange(i0 - depth + 1, i0 + depth + 1)
     # Past the end: r[last], which on AC is exactly 0 (the window ends at
     # zero), i.e. zero padding (black-box 2026-12-09: same as zeros vs
     # Praat; cutting at half the window is worse).
     v = r[np.minimum(np.abs(i), len(r) - 1)]
     phi = x - i
-    den = np.where(i <= i0, phl + depth, (1.0 - phl) + depth)
+    den = np.where(i <= i0, fraction_left + depth, (1.0 - fraction_left) + depth)
     return float(np.sum(v * np.sinc(phi) * (0.5 + 0.5 * np.cos(np.pi * np.abs(phi) / den))))
 
 
@@ -481,7 +481,7 @@ def _brent_max(f, a: float, b: float, tol: float = 1e-10, max_iter: int = 100):
     return x, -fx
 
 
-def _compat_candidates(rn: np.ndarray, max_lag: int, sample_rate: float, n_keep: int,
+def _compat_candidates(normalized_correlation: np.ndarray, max_lag: int, sample_rate: float, n_keep: int,
                       voicing_threshold: float, octave_cost: float,
                       pitch_floor: float, pitch_ceiling: float, mirror: bool = True,
                       top_lag: Optional[int] = None):
@@ -491,17 +491,18 @@ def _compat_candidates(rn: np.ndarray, max_lag: int, sample_rate: float, n_keep:
     bonus, the n_keep best kept, then those above the ceiling dropped.
     top_lag (CC): the last lag at which a sampled maximum counts.
     Returns [(frequency, height)] by decreasing height."""
-    cands = []
-    top = min(max_lag if top_lag is None else top_lag, len(rn) - 2)
+    candidates = []
+    top = min(max_lag if top_lag is None else top_lag, len(normalized_correlation) - 2)
     for m in range(2, top + 1):
-        if rn[m] > rn[m - 1] and rn[m] > rn[m + 1]:
-            lag, h = _brent_max(lambda q: _sinc_eq22(rn, q, mirror=mirror), m - 1.0, m + 1.0)
+        if (normalized_correlation[m] > normalized_correlation[m - 1]
+                and normalized_correlation[m] > normalized_correlation[m + 1]):
+            lag, h = _brent_max(lambda q: _sinc_eq22(normalized_correlation, q, mirror=mirror), m - 1.0, m + 1.0)
             if h > 0.5 * voicing_threshold and lag > 0:
-                cands.append((sample_rate / lag, h))
-    cands.sort(key=lambda c: -(c[1] + octave_cost * np.log2(c[0] / pitch_floor)))
-    cands = [c for c in cands[:n_keep] if c[0] <= pitch_ceiling]
-    cands.sort(key=lambda c: -c[1])
-    return cands
+                candidates.append((sample_rate / lag, h))
+    candidates.sort(key=lambda c: -(c[1] + octave_cost * np.log2(c[0] / pitch_floor)))
+    candidates = [c for c in candidates[:n_keep] if c[0] <= pitch_ceiling]
+    candidates.sort(key=lambda c: -c[1])
+    return candidates
 
 
 def _find_cc_peaks(r: np.ndarray, min_lag: int, max_lag: int,
@@ -558,7 +559,7 @@ def _find_cc_peaks(r: np.ndarray, min_lag: int, max_lag: int,
     return candidates[:max_candidates], max_raw
 
 
-def _find_autocorrelation_peaks(r: np.ndarray, r_w: np.ndarray,
+def _find_autocorrelation_peaks(r: np.ndarray, window_autocorrelation: np.ndarray,
                                  min_lag: int, max_lag: int,
                                  sample_rate: float,
                                  max_candidates: int = 15,
@@ -570,7 +571,7 @@ def _find_autocorrelation_peaks(r: np.ndarray, r_w: np.ndarray,
 
     Args:
         r: Raw autocorrelation of windowed signal
-        r_w: Autocorrelation of window function
+        window_autocorrelation: Autocorrelation of window function
         min_lag: Minimum lag (1/ceiling in samples)
         max_lag: Maximum lag (1/floor in samples)
         sample_rate: Sample rate
@@ -585,7 +586,7 @@ def _find_autocorrelation_peaks(r: np.ndarray, r_w: np.ndarray,
     autocorrelation r at the peak, and max_raw is the maximum raw r_norm
     value over the lag range.
     """
-    if max_lag >= len(r) or max_lag >= len(r_w):
+    if max_lag >= len(r) or max_lag >= len(window_autocorrelation):
         return [], 0.0
 
     r_0 = r[0]
@@ -595,8 +596,8 @@ def _find_autocorrelation_peaks(r: np.ndarray, r_w: np.ndarray,
     # Compute normalized autocorrelation array
     r_norm = np.zeros(max_lag + 1)
     for lag in range(max_lag + 1):
-        if r_w[lag] > 0 and r_w[0] > 0:
-            r_norm[lag] = (r[lag] / r_0) / (r_w[lag] / r_w[0])
+        if window_autocorrelation[lag] > 0 and window_autocorrelation[0] > 0:
+            r_norm[lag] = (r[lag] / r_0) / (window_autocorrelation[lag] / window_autocorrelation[0])
         else:
             r_norm[lag] = 0
 
@@ -889,10 +890,10 @@ def sound_to_pitch(
     if method == "ac":
         window = _gaussian_window(window_samples) if gaussian else _hanning_window(window_samples)
         # compat: every lag the window supports (eq. 22 reaches past max_lag)
-        r_w = _compute_window_autocorrelation(window, window_samples - 1 if compat else max_lag)
+        window_autocorrelation = _compute_window_autocorrelation(window, window_samples - 1 if compat else max_lag)
     else:
         window = None
-        r_w = None
+        window_autocorrelation = None
 
     # Frame timing
     if frame_timing == "left":
@@ -997,9 +998,9 @@ def sound_to_pitch(
             # Black-box (2026-12-08, unit impulse in faint noise): Praat's CC
             # output is reproduced by a local peak over the segment length,
             # unweighted, centred on the frame position t * sr - 0.5
-            seg0 = rhalf(t * sample_rate - 0.5 - 0.5 * (cc_segment_samples - 1)) - start_sample
-            lo = max(0, seg0)
-            hi = min(window_samples, seg0 + cc_segment_samples)
+            segment_start = rhalf(t * sample_rate - 0.5 - 0.5 * (cc_segment_samples - 1)) - start_sample
+            lo = max(0, segment_start)
+            hi = min(window_samples, segment_start + cc_segment_samples)
             local_peak = np.max(np.abs(frame_samples[lo:hi])) if hi > lo else 0.0
         else:
             local_peak = np.max(np.abs(frame_samples)[central])
@@ -1011,19 +1012,21 @@ def sound_to_pitch(
             windowed = frame_samples * window
             if compat:
                 r = _compute_autocorrelation(windowed, window_samples - 1)
-                raw_ac_max = 0.0
+                max_correlation = 0.0
                 peaks = []
                 if r[0] > 0:
                     with np.errstate(divide="ignore", invalid="ignore"):
-                        rn = np.where(r_w > 0, (r / r[0]) / (r_w / r_w[0]), 0.0)
+                        normalized_correlation = np.where(
+                            window_autocorrelation > 0,
+                            (r / r[0]) / (window_autocorrelation / window_autocorrelation[0]), 0.0)
                     if min_lag <= max_lag:
-                        raw_ac_max = min(1.0, float(np.max(rn[min_lag:max_lag + 1])))
-                    peaks = _compat_candidates(rn, max_lag, sample_rate, n_voiced,
+                        max_correlation = min(1.0, float(np.max(normalized_correlation[min_lag:max_lag + 1])))
+                    peaks = _compat_candidates(normalized_correlation, max_lag, sample_rate, n_voiced,
                                               voicing_threshold, octave_cost,
                                               pitch_floor, pitch_ceiling)
             else:
                 r = _compute_autocorrelation(windowed, max_lag)
-                peaks, raw_ac_max = _find_autocorrelation_peaks(r, r_w, min_lag, max_lag, sample_rate,
+                peaks, max_correlation = _find_autocorrelation_peaks(r, window_autocorrelation, min_lag, max_lag, sample_rate,
                                                      max_candidates=n_voiced,
                                                      local_intensity=local_intensity,
                                                      apply_intensity_adjustment=apply_intensity_adjustment)
@@ -1035,22 +1038,22 @@ def sound_to_pitch(
                                                    frame_mean,
                                                    max_lag + COMPAT_SINC_DEPTH if compat else max_lag)
             if compat:
-                rr = np.asarray(r, dtype=float)
-                raw_ac_max = (min(1.0, float(np.max(rr[min_lag:max_lag + 1])))
-                              if min_lag <= max_lag and len(rr) > min_lag else 0.0)
+                correlation = np.asarray(r, dtype=float)
+                max_correlation = (min(1.0, float(np.max(correlation[min_lag:max_lag + 1])))
+                              if min_lag <= max_lag and len(correlation) > min_lag else 0.0)
                 # Black-box (2026-12-09, tones of integer period swept past
                 # the floor at 36 rate/floor settings): a CC peak counts only
                 # if its sampled maximum lies at or below the largest odd lag
                 # <= floor(sr/floor) - 3.
-                cc_top = max_lag - 3
-                if cc_top % 2 == 0:
-                    cc_top -= 1
-                peaks = _compat_candidates(rr, max_lag, sample_rate, n_voiced,
+                last_candidate_lag = max_lag - 3
+                if last_candidate_lag % 2 == 0:
+                    last_candidate_lag -= 1
+                peaks = _compat_candidates(correlation, max_lag, sample_rate, n_voiced,
                                           voicing_threshold, octave_cost,
                                           pitch_floor, pitch_ceiling, mirror=False,
-                                          top_lag=cc_top)
+                                          top_lag=last_candidate_lag)
             else:
-                peaks, raw_ac_max = _find_cc_peaks(r, min_lag, max_lag, sample_rate, n_voiced)
+                peaks, max_correlation = _find_cc_peaks(r, min_lag, max_lag, sample_rate, n_voiced)
 
         # Create candidates list
         candidates = []
@@ -1086,7 +1089,7 @@ def sound_to_pitch(
         # Sort by strength (highest first)
         candidates.sort(key=lambda c: c.strength, reverse=True)
 
-        frames.append(PitchFrame(t, candidates, local_intensity, raw_ac_max))
+        frames.append(PitchFrame(t, candidates, local_intensity, max_correlation))
 
     # Apply Viterbi path finding to resolve octave errors
     _viterbi_path(frames, time_step, octave_jump_cost, voiced_unvoiced_cost)

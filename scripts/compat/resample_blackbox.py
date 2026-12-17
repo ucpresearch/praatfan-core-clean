@@ -32,8 +32,8 @@ def resample(x, fs, to, prec):
 
 
 def eq22_weight(d, N, pos):
-    phl = pos - np.floor(pos)
-    den = np.where(d >= 0, phl + N, (1 - phl) + N)
+    fraction_left = pos - np.floor(pos)
+    den = np.where(d >= 0, fraction_left + N, (1 - fraction_left) + N)
     return np.sinc(d) * (0.5 + 0.5 * np.cos(np.pi * np.abs(d) / den))
 
 

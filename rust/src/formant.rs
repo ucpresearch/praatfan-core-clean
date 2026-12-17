@@ -45,7 +45,7 @@ use crate::sound::Sound;
 // Resampler stage-2 kernel: shared, immutable, built once per process.
 // =============================================================================
 //
-// `resample_two_stage_with` looks up `kernel[j] = sinc(phi_j) · Hann(phi_j/n_half)`
+// `resample_two_stage_with` looks up `kernel[j] = sinc(phi_j) · Hann(phi_j/window_half_width)`
 // on a fractional-phase grid. The table values depend only on the precision
 // and oversampling factor, both compile-time constants in our pipeline. Build
 // it lazily on first use and share read-only across threads — avoids the
@@ -55,8 +55,8 @@ use crate::sound::Sound;
 // configurations where N workers each `mmap`'d their own table simultaneously).
 //
 // **Catmull-Rom cubic interpolation**: each tap reads four adjacent table
-// entries `kernel[ti-1, ti, ti+1, ti+2]` and evaluates a cubic that passes
-// through `kernel[ti]` at frac=0 and `kernel[ti+1]` at frac=1, with tangents
+// entries `kernel[table_index-1, table_index, table_index+1, table_index+2]` and evaluates a cubic that passes
+// through `kernel[table_index]` at frac=0 and `kernel[table_index+1]` at frac=1, with tangents
 // derived from the outer two points. Linear interp between table entries
 // gives sample-level error `O((1/OVERSAMPLE)² · max|k''|)` ≈ 2.5e-6 worst
 // case at OVERSAMPLE=2048 — well above f64 noise. Cubic gives
@@ -64,9 +64,9 @@ use crate::sound::Sound;
 // floor. The cubic's coefficients are precomputed per table index and laid
 // out so one output sample's taps are adjacent in memory (`ResampleTable`).
 //
-// Table padding: 1 prefix entry (zero) so `kernel[ti-1]` is in-bounds when
-// `ti=1`; 2 suffix entries (zero) so `kernel[ti+2]` is in-bounds at the
-// rightmost ti. Sinc·Hann is mathematically zero outside `±n_half` so
+// Table padding: 1 prefix entry (zero) so `kernel[table_index-1]` is in-bounds when
+// `table_index=1`; 2 suffix entries (zero) so `kernel[table_index+2]` is in-bounds at the
+// rightmost table_index. Sinc·Hann is mathematically zero outside `±window_half_width` so
 // zero-padding is the correct boundary continuation.
 //
 // `RESAMPLE_PRECISION` and `RESAMPLE_OVERSAMPLE` together determine the table
@@ -76,48 +76,48 @@ const RESAMPLE_PRECISION: usize = 50;
 const RESAMPLE_OVERSAMPLE: usize = 2048;
 
 /// Number of zero-padding entries before the real kernel values.
-/// Catmull-Rom needs `kernel[ti-1]`; the smallest in-range `ti` is 1 (when
-/// the input phase is exactly `-n_half`), so one prefix slot suffices.
-const RESAMPLE_KERNEL_PREFIX: usize = 1;
+/// Catmull-Rom needs `kernel[table_index-1]`; the smallest in-range `table_index` is 1 (when
+/// the input phase is exactly `-window_half_width`), so one prefix slot suffices.
+const KERNEL_GUARD_ENTRIES: usize = 1;
 
 fn build_resample_kernel(precision: usize, oversample: usize) -> Vec<f64> {
-    let n_half = (precision as f64) + 0.5;
-    let inv_n_half = 1.0 / n_half;
+    let window_half_width = (precision as f64) + 0.5;
+    let inv_window_half_width = 1.0 / window_half_width;
     // Number of real (nonzero) entries the table covers, indexed 0..real_count.
-    // phi values run `j*inv_os - n_half` for j in 0..real_count, so phi covers
-    // [-n_half, +n_half] inclusive (real_count = OVERSAMPLE*(2*precision+1)+1).
+    // phi values run `j*inv_os - window_half_width` for j in 0..real_count, so phi covers
+    // [-window_half_width, +window_half_width] inclusive (real_count = OVERSAMPLE*(2*precision+1)+1).
     let real_count = oversample * (2 * precision + 1) + 1;
-    let table_len = RESAMPLE_KERNEL_PREFIX + real_count + 2; // 2 suffix entries for ti+2
+    let table_len = KERNEL_GUARD_ENTRIES + real_count + 2; // 2 suffix entries for table_index+2
     let mut kernel = vec![0.0f64; table_len];
     let inv_os = 1.0 / oversample as f64;
     let pi = std::f64::consts::PI;
     for j in 0..real_count {
-        let phi = (j as f64) * inv_os - n_half;
+        let phi = (j as f64) * inv_os - window_half_width;
         let s = if phi.abs() < 1e-12 {
             1.0
         } else {
-            let pa = pi * phi;
-            libm::sin(pa) / pa
+            let pi_phi = pi * phi;
+            libm::sin(pi_phi) / pi_phi
         };
-        let w = 0.5 + 0.5 * libm::cos(pi * phi * inv_n_half);
-        kernel[RESAMPLE_KERNEL_PREFIX + j] = s * w;
+        let w = 0.5 + 0.5 * libm::cos(pi * phi * inv_window_half_width);
+        kernel[KERNEL_GUARD_ENTRIES + j] = s * w;
     }
     kernel
 }
 
 /// The stage-2 kernel re-laid-out for the inner loop.
 ///
-/// For each table index `ti`, the inner loop needs the Catmull-Rom
-/// coefficients built from `kernel[ti-1..=ti+2]`. The taps of one output
-/// sample step `ti` by `OVERSAMPLE`, so in the flat table they are 16 KB
+/// For each table index `table_index`, the inner loop needs the Catmull-Rom
+/// coefficients built from `kernel[table_index-1..=table_index+2]`. The taps of one output
+/// sample step `table_index` by `OVERSAMPLE`, so in the flat table they are 16 KB
 /// apart and every tap is a cache miss (measured ~9 ns/tap on a 10-minute
-/// file). Here the coefficients are precomputed once per `ti`, with the same
-/// arithmetic as before, and stored at row `ti % OVERSAMPLE`, column
-/// `ti / OVERSAMPLE`: one output's taps are then adjacent in memory. The
+/// file). Here the coefficients are precomputed once per `table_index`, with the same
+/// arithmetic as before, and stored at row `table_index % OVERSAMPLE`, column
+/// `table_index / OVERSAMPLE`: one output's taps are then adjacent in memory. The
 /// values read and the per-tap arithmetic are unchanged, so the resampled
 /// signal is bit-identical to the flat-table form.
 struct ResampleTable {
-    /// `[k0, a, b, c]` per `ti` (see the Horner form in `resample_two_stage_with`).
+    /// `[kernel_0, a, b, c]` per `table_index` (see the Horner form in `resample_two_stage_with`).
     coeffs: Vec<[f64; 4]>,
     n_cols: usize,
 }
@@ -127,28 +127,28 @@ impl ResampleTable {
         let kernel = build_resample_kernel(precision, RESAMPLE_OVERSAMPLE);
         let n_cols = kernel.len() / RESAMPLE_OVERSAMPLE + 1;
         let mut coeffs = vec![[0.0f64; 4]; RESAMPLE_OVERSAMPLE * n_cols];
-        // Valid ti: km1 = kernel[ti-1] and k2 = kernel[ti+2] must be in range.
-        for ti in 1..kernel.len() - 2 {
-            let km1 = kernel[ti - 1];
-            let k0 = kernel[ti];
-            let k1 = kernel[ti + 1];
-            let k2 = kernel[ti + 2];
-            let a = k1 - km1;
-            let b = 2.0 * km1 - 5.0 * k0 + 4.0 * k1 - k2;
-            let c = 3.0 * k0 - 3.0 * k1 + k2 - km1;
-            coeffs[Self::slot(ti, n_cols)] = [k0, a, b, c];
+        // Valid table_index: kernel_before = kernel[table_index-1] and kernel_2 = kernel[table_index+2] must be in range.
+        for table_index in 1..kernel.len() - 2 {
+            let kernel_before = kernel[table_index - 1];
+            let kernel_0 = kernel[table_index];
+            let kernel_1 = kernel[table_index + 1];
+            let kernel_2 = kernel[table_index + 2];
+            let a = kernel_1 - kernel_before;
+            let b = 2.0 * kernel_before - 5.0 * kernel_0 + 4.0 * kernel_1 - kernel_2;
+            let c = 3.0 * kernel_0 - 3.0 * kernel_1 + kernel_2 - kernel_before;
+            coeffs[Self::slot(table_index, n_cols)] = [kernel_0, a, b, c];
         }
         Self { coeffs, n_cols }
     }
 
     #[inline(always)]
-    fn slot(ti: usize, n_cols: usize) -> usize {
-        (ti % RESAMPLE_OVERSAMPLE) * n_cols + ti / RESAMPLE_OVERSAMPLE
+    fn slot(table_index: usize, n_cols: usize) -> usize {
+        (table_index % RESAMPLE_OVERSAMPLE) * n_cols + table_index / RESAMPLE_OVERSAMPLE
     }
 
     #[inline(always)]
-    fn at(&self, ti: usize) -> &[f64; 4] {
-        &self.coeffs[Self::slot(ti, self.n_cols)]
+    fn at(&self, table_index: usize) -> &[f64; 4] {
+        &self.coeffs[Self::slot(table_index, self.n_cols)]
     }
 }
 
@@ -514,13 +514,13 @@ pub(crate) fn gaussian_window(n: usize) -> Vec<f64> {
 ///
 /// # Algorithm (Childers 1978, pp. 252-255)
 ///
-/// 1. Initialize forward error ef = backward error eb = input signal
+/// 1. Initialize forward_error = backward_error = input signal
 /// 2. For each order k from 1 to p:
 ///    a. Compute reflection coefficient:
-///       r[k] = -2 × Σ(ef[i] × eb[i-1]) / Σ(ef[i]² + eb[i-1]²)
+///       r[k] = -2 × Σ(forward_error[i] × backward_error[i-1]) / Σ(forward_error[i]² + backward_error[i-1]²)
 ///    b. Update prediction errors:
-///       ef'[i] = ef[i] + r[k] × eb[i-1]
-///       eb'[i] = eb[i-1] + r[k] × ef[i]
+///       forward_error'[i] = forward_error[i] + r[k] × backward_error[i-1]
+///       backward_error'[i] = backward_error[i-1] + r[k] × forward_error[i]
 ///    c. Update LPC coefficients via Levinson recursion
 ///
 /// # Arguments
@@ -545,8 +545,8 @@ fn burg_lpc(samples: &[f64], order: usize) -> Vec<f64> {
 
     // Initialize forward and backward prediction errors to the input signal
     // These will be updated iteratively as we compute higher-order coefficients
-    let mut ef: Vec<f64> = samples.to_vec();
-    let mut eb: Vec<f64> = samples.to_vec();
+    let mut forward_error: Vec<f64> = samples.to_vec();
+    let mut backward_error: Vec<f64> = samples.to_vec();
 
     // Iterate through each order
     for k in 1..=order {
@@ -555,12 +555,12 @@ fn burg_lpc(samples: &[f64], order: usize) -> Vec<f64> {
         // =====================================================================
         // The reflection coefficient minimizes the sum of forward and backward
         // prediction error energies. Formula from Burg (1968):
-        //   r[k] = -2 × Σ(ef[i] × eb[i-1]) / Σ(ef[i]² + eb[i-1]²)
+        //   r[k] = -2 × Σ(forward_error[i] × backward_error[i-1]) / Σ(forward_error[i]² + backward_error[i-1]²)
         let mut num = 0.0; // Numerator: cross-correlation
         let mut den = 0.0; // Denominator: sum of energies
         for i in k..n {
-            num += ef[i] * eb[i - 1];
-            den += ef[i] * ef[i] + eb[i - 1] * eb[i - 1];
+            num += forward_error[i] * backward_error[i - 1];
+            den += forward_error[i] * forward_error[i] + backward_error[i - 1] * backward_error[i - 1];
         }
 
         // Avoid division by zero (can happen with silent input)
@@ -573,16 +573,16 @@ fn burg_lpc(samples: &[f64], order: usize) -> Vec<f64> {
         // =====================================================================
         // Step 2: Update prediction errors using lattice filter structure
         // =====================================================================
-        let mut ef_new = vec![0.0; n];
-        let mut eb_new = vec![0.0; n];
+        let mut forward_error_new = vec![0.0; n];
+        let mut backward_error_new = vec![0.0; n];
         for i in k..n {
-            // Forward error: current ef plus reflection × previous backward error
-            ef_new[i] = ef[i] + reflection * eb[i - 1];
-            // Backward error: previous backward error plus reflection × current ef
-            eb_new[i] = eb[i - 1] + reflection * ef[i];
+            // Forward error: current forward_error plus reflection × previous backward error
+            forward_error_new[i] = forward_error[i] + reflection * backward_error[i - 1];
+            // Backward error: previous backward error plus reflection × current forward_error
+            backward_error_new[i] = backward_error[i - 1] + reflection * forward_error[i];
         }
-        ef = ef_new;
-        eb = eb_new;
+        forward_error = forward_error_new;
+        backward_error = backward_error_new;
 
         // =====================================================================
         // Step 3: Update LPC coefficients using Levinson-Durbin recursion
@@ -629,19 +629,19 @@ fn eval_polynomial(a: &[f64], z: Complex64) -> (Complex64, Complex64) {
     }
 
     // Horner's method: evaluate polynomial and derivative simultaneously
-    // p_val accumulates the polynomial value
-    // dp_val accumulates the derivative
-    let mut p_val = Complex64::new(1.0, 0.0); // Start with leading coefficient (1)
-    let mut dp_val = Complex64::new(0.0, 0.0); // Derivative starts at 0
+    // value accumulates the polynomial value
+    // derivative accumulates the derivative
+    let mut value = Complex64::new(1.0, 0.0); // Start with leading coefficient (1)
+    let mut derivative = Complex64::new(0.0, 0.0); // Derivative starts at 0
 
     for coeff in a.iter().skip(1) {
         // Update derivative first: d/dz[P×z + c] = P + z×dP
-        dp_val = p_val + z * dp_val;
+        derivative = value + z * derivative;
         // Update polynomial: P×z + c
-        p_val = p_val * z + Complex64::new(*coeff, 0.0);
+        value = value * z + Complex64::new(*coeff, 0.0);
     }
 
-    (p_val, dp_val)
+    (value, derivative)
 }
 
 /// Polish a polynomial root using Newton-Raphson iteration.
@@ -665,15 +665,15 @@ fn eval_polynomial(a: &[f64], z: Complex64) -> (Complex64, Complex64) {
 /// Refined root estimate.
 fn polish_root(a: &[f64], mut z: Complex64, max_iter: usize, tol: f64) -> Complex64 {
     for _ in 0..max_iter {
-        let (p_val, dp_val) = eval_polynomial(a, z);
+        let (value, derivative) = eval_polynomial(a, z);
 
         // Avoid division by near-zero derivative
-        if libm::hypot(dp_val.re, dp_val.im) < 1e-30 {
+        if libm::hypot(derivative.re, derivative.im) < 1e-30 {
             break;
         }
 
         // Newton-Raphson step
-        let delta = p_val / dp_val;
+        let delta = value / derivative;
         z = z - delta;
 
         // Check for convergence (relative change)
@@ -1184,7 +1184,7 @@ fn resample_two_stage_with(
         ((n as f64) * new_rate / old_rate).floor() as usize
     };
     let ratio = old_rate / new_rate;
-    let n_half = (precision as f64) + 0.5;
+    let window_half_width = (precision as f64) + 0.5;
     // compat: the centred output axis (first sample time, period) and
     // the input's (first sample time, period). Output m sits at input
     // position (x1 + m * dx - x1_in) / dx_in; this arrangement, with these
@@ -1202,7 +1202,7 @@ fn resample_two_stage_with(
     };
     let interpolate = |src: &[f64], src_off: usize, n_in: usize, m0: usize, m1: usize,
                        table: &ResampleTable| match axis {
-        None => interpolate(src, src_off, n_in, m0, m1, ratio, n_half, table),
+        None => interpolate(src, src_off, n_in, m0, m1, ratio, window_half_width, table),
         Some(a) => interpolate_eq22(src, src_off, n_in, m0, m1, precision, a),
     };
 
@@ -1238,7 +1238,7 @@ fn resample_two_stage_with(
     // position lies in a block's core is inside that block, because the
     // overlap exceeds the kernel half-width.
     assert!(
-        (overlap as f64) > n_half + 1.0,
+        (overlap as f64) > window_half_width + 1.0,
         "resample overlap must exceed the kernel half-width"
     );
     let nfft = lowpass_fft_size(core + 2 * overlap);
@@ -1275,8 +1275,8 @@ fn resample_two_stage_with(
 /// `src_off .. src_off + src.len()` of a signal of `n_in` samples, and must
 /// cover every tap of every requested output.
 ///
-/// The kernel `k(phi) = sinc(phi) · Hann(phi/n_half)` depends only on
-/// the fractional phase `phi = k − x ∈ [-n_half, +n_half]`. The
+/// The kernel `k(phi) = sinc(phi) · Hann(phi/window_half_width)` depends only on
+/// the fractional phase `phi = k − x ∈ [-window_half_width, +window_half_width]`. The
 /// straightforward implementation evaluates `sin` and `cos` for every
 /// (output × tap) pair — at precision=50 that's `(2·precision+1) =
 /// 101` trig calls per output sample, ≈ 3.3 M per resample for our
@@ -1286,7 +1286,7 @@ fn resample_two_stage_with(
 /// interpolation in the inner loop.
 ///
 /// Table layout: `kernel[j]` for `j ∈ [0, table_len)` covers
-/// `phi_j = j / OVERSAMPLE - n_half`, i.e. `OVERSAMPLE` table entries
+/// `phi_j = j / OVERSAMPLE - window_half_width`, i.e. `OVERSAMPLE` table entries
 /// per integer `phi` step. Linear-interp error is bounded by
 /// `O((1/OVERSAMPLE)² · max|k''|)`. With OVERSAMPLE=2048 the spacing
 /// is ~5e-4 input-samples and `max|k''| ≲ π² ≈ 10`, so worst-case
@@ -1301,16 +1301,16 @@ fn interpolate(
     m0: usize,
     m1: usize,
     ratio: f64,
-    n_half: f64,
+    window_half_width: f64,
     table: &ResampleTable,
 ) -> Vec<f64> {
-    let os_f = RESAMPLE_OVERSAMPLE as f64;
+    let oversample = RESAMPLE_OVERSAMPLE as f64;
     // Each output sample depends only on `filtered` and the table, so outputs
     // are computed in parallel chunks (order-preserving; bit-identical).
     let sample_at = |m: usize| -> f64 {
         let x = (m as f64 + 0.5) * ratio - 0.5;
-        let lo_f = (x - n_half).ceil();
-        let hi_f = (x + n_half).floor();
+        let lo_f = (x - window_half_width).ceil();
+        let hi_f = (x + window_half_width).floor();
         let mut lo = lo_f as isize;
         let mut hi = hi_f as isize;
         if lo < 0 {
@@ -1322,28 +1322,28 @@ fn interpolate(
         if hi < lo {
             return 0.0;
         }
-        // Per-output: t(k) = (k - x + n_half) * OVERSAMPLE + PREFIX
+        // Per-output: t(k) = (k - x + window_half_width) * OVERSAMPLE + KERNEL_GUARD_ENTRIES
         // = t0 + k * OVERSAMPLE. Precompute t0 and step the integer offset
-        // by OVERSAMPLE per tap. The PREFIX shift accounts for the 1-entry
-        // zero-pad at the start of `kernel` (so `kernel[ti-1]` is in-bounds).
-        let t0 = (n_half - x) * os_f + RESAMPLE_KERNEL_PREFIX as f64;
-        let mut t = t0 + (lo as f64) * os_f;
+        // by OVERSAMPLE per tap. The KERNEL_GUARD_ENTRIES shift accounts for the 1-entry
+        // zero-pad at the start of `kernel` (so `kernel[table_index-1]` is in-bounds).
+        let t0 = (window_half_width - x) * oversample + KERNEL_GUARD_ENTRIES as f64;
+        let mut t = t0 + (lo as f64) * oversample;
         let mut acc = 0.0f64;
         for k in lo..=hi {
-            let ti = t as usize; // floor; t ≥ 1 by construction (PREFIX)
-            let frac = t - (ti as f64);
-            // Catmull-Rom cubic interpolation between `kernel[ti]` (frac=0)
-            // and `kernel[ti+1]` (frac=1), with tangents derived from the
+            let table_index = t as usize; // floor; t ≥ 1 by construction (KERNEL_GUARD_ENTRIES)
+            let frac = t - (table_index as f64);
+            // Catmull-Rom cubic interpolation between `kernel[table_index]` (frac=0)
+            // and `kernel[table_index+1]` (frac=1), with tangents derived from the
             // outer two points. Coefficients form factored via Horner:
-            //   p(frac) = 0.5 * (2·k0 + frac·(a + frac·(b + frac·c)))
-            // where  a = k1 - km1
-            //        b = 2·km1 - 5·k0 + 4·k1 - k2
-            //        c = 3·k0 - 3·k1 + k2 - km1
-            // (precomputed per ti in `ResampleTable`)
-            let &[k0, a, b, c] = table.at(ti);
-            let kern_val = 0.5 * (2.0 * k0 + frac * (a + frac * (b + frac * c)));
+            //   p(frac) = 0.5 * (2·kernel_0 + frac·(a + frac·(b + frac·c)))
+            // where  a = kernel_1 - kernel_before
+            //        b = 2·kernel_before - 5·kernel_0 + 4·kernel_1 - kernel_2
+            //        c = 3·kernel_0 - 3·kernel_1 + kernel_2 - kernel_before
+            // (precomputed per table_index in `ResampleTable`)
+            let &[kernel_0, a, b, c] = table.at(table_index);
+            let kern_val = 0.5 * (2.0 * kernel_0 + frac * (a + frac * (b + frac * c)));
             acc += src[k as usize - src_off] * kern_val;
-            t += os_f;
+            t += oversample;
         }
         acc
     };
@@ -1357,9 +1357,9 @@ fn interpolate(
 
 /// compat stage 2: Boersma (1993) eq. 22 with depth N = precision (Praat
 /// manual, "Sound: Resample": sinc interpolation "with a depth equal to
-/// Precision"). For output position x with i0 = floor(x) and phl = x - i0,
+/// Precision"). For output position x with i0 = floor(x) and fraction_left = x - i0,
 /// taps i0-N+1 ..= i0+N, weight sinc(d) * (0.5 + 0.5 cos(pi |d| / den)),
-/// d = x - i, den = phl + N for taps at or left of x and (1 - phl) + N to
+/// d = x - i, den = fraction_left + N for taps at or left of x and (1 - fraction_left) + N to
 /// the right. Near the ends the depth shrinks so that no tap falls outside
 /// the signal: depth 2 is a Catmull-Rom cubic, 1 linear, 0 the end sample
 /// (black-box, scripts/compat/resample_blackbox.py, E1 and E5). Same rule
@@ -1378,16 +1378,16 @@ fn interpolate_eq22(
     let sample_at = |m: usize| -> f64 {
         let x = axis.position(m);
         let i0 = libm::floor(x) as isize;
-        let phl = x - i0 as f64;
-        let d_eff = (depth as isize).min(i0 + 1).min(n_in as isize - 1 - i0);
-        if d_eff <= 0 {
+        let fraction_left = x - i0 as f64;
+        let usable_depth = (depth as isize).min(i0 + 1).min(n_in as isize - 1 - i0);
+        if usable_depth <= 0 {
             return if x < 0.5 * n_in as f64 { at(0) } else { at(n_in as isize - 1) };
         }
-        if d_eff == 1 {
-            return at(i0) * (1.0 - phl) + at(i0 + 1) * phl;
+        if usable_depth == 1 {
+            return at(i0) * (1.0 - fraction_left) + at(i0 + 1) * fraction_left;
         }
-        if d_eff == 2 {
-            let t = phl;
+        if usable_depth == 2 {
+            let t = fraction_left;
             let t2 = t * t;
             let t3 = t2 * t;
             return 0.5
@@ -1396,7 +1396,7 @@ fn interpolate_eq22(
                     + at(i0 + 1) * (-3.0 * t3 + 4.0 * t2 + t)
                     + at(i0 + 2) * (t3 - t2));
         }
-        crate::pitch::eq22_sum(at, i0, phl, d_eff)
+        crate::pitch::eq22_sum(at, i0, fraction_left, usable_depth)
     };
     const CHUNK: usize = 16384;
     let n_chunks = (m1 - m0).div_ceil(CHUNK);
@@ -1551,7 +1551,7 @@ pub fn sound_to_formant_burg_compat(
     // Filter: x'[i] = x[i] - α × x[i-1]
     // where α = exp(-2π × F × Δt), F = pre_emphasis_from frequency
     // compat: time of sample 0 on the centred axis (see resample_compat)
-    let x1r = (original_samples.len() as f64 / original_rate
+    let resampled_first_time = (original_samples.len() as f64 / original_rate
         - (samples.len() as f64 - 1.0) / sample_rate)
         / 2.0;
     let dt = 1.0 / sample_rate;
@@ -1613,7 +1613,7 @@ pub fn sound_to_formant_burg_compat(
         let span = samples.len() as f64 * (1.0 / sample_rate);
         let n = ((span - physical_window_duration) / time_step).floor();
         let n = if n >= 0.0 { n as usize + 1 } else { 1 };
-        let t1 = x1r + 0.5 * (samples.len() as f64 * dx - dx - (n - 1) as f64 * time_step);
+        let t1 = resampled_first_time + 0.5 * (samples.len() as f64 * dx - dx - (n - 1) as f64 * time_step);
         (n, t1)
     } else {
         let n = ((duration - physical_window_duration) / time_step).floor() as usize + 1;
@@ -1637,7 +1637,7 @@ pub fn sound_to_formant_burg_compat(
             // Even window starting one sample after floor(position) - n / 2,
             // the position by division by dx, the form that reproduces
             // Praat's output (exact integer positions: every fourth frame at 68.75 samples)
-            libm::floor((t - x1r) / dx) as isize - half_window as isize + 1
+            libm::floor((t - resampled_first_time) / dx) as isize - half_window as isize + 1
         } else {
             let center_sample = (t * sample_rate).round() as isize;
             center_sample - half_window as isize

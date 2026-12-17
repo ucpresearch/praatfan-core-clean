@@ -529,8 +529,8 @@ fn compute_forward_cross_correlation(
         return r;
     }
     let u = &ext[..segment_samples];
-    let eu: f64 = u.iter().map(|&x| x * x).sum();
-    if eu <= 0.0 {
+    let fixed_energy: f64 = u.iter().map(|&x| x * x).sum();
+    if fixed_energy <= 0.0 {
         return r;
     }
     // Running energy of v_τ = ext[τ..τ+segment_samples]
@@ -539,11 +539,11 @@ fn compute_forward_cross_correlation(
         cum[j + 1] = cum[j] + ext[j] * ext[j];
     }
     for lag in 1..=max_lag + 1 {
-        let ev = cum[lag + segment_samples] - cum[lag];
-        if ev > 0.0 {
+        let shifted_energy = cum[lag + segment_samples] - cum[lag];
+        if shifted_energy > 0.0 {
             let v = &ext[lag..lag + segment_samples];
             let num: f64 = u.iter().zip(v).map(|(&p, &q)| p * q).sum();
-            r[lag] = num / (eu * ev).sqrt();
+            r[lag] = num / (fixed_energy * shifted_energy).sqrt();
         }
     }
     r
@@ -649,7 +649,7 @@ fn find_cc_peaks(
 /// # Arguments
 ///
 /// * `r` - Signal autocorrelation
-/// * `r_w` - Window autocorrelation (for normalization)
+/// * `window_autocorrelation` - Window autocorrelation (for normalization)
 /// * `min_lag` - Minimum lag to search
 /// * `max_lag` - Maximum lag to search
 /// * `sample_rate` - Sample rate for converting lag to frequency
@@ -663,7 +663,7 @@ fn find_cc_peaks(
 /// subtraction and voiced steady white noise).
 fn find_autocorrelation_peaks(
     r: &[f64],
-    r_w: &[f64],
+    window_autocorrelation: &[f64],
     min_lag: usize,
     max_lag: usize,
     sample_rate: f64,
@@ -672,7 +672,7 @@ fn find_autocorrelation_peaks(
     apply_intensity_adjustment: bool,
 ) -> (Vec<(f64, f64)>, f64) {
     // Validate inputs
-    if max_lag >= r.len() || max_lag >= r_w.len() {
+    if max_lag >= r.len() || max_lag >= window_autocorrelation.len() {
         return (Vec::new(), 0.0);
     }
 
@@ -686,9 +686,9 @@ fn find_autocorrelation_peaks(
     // r_norm[τ] = (r[τ]/r[0]) / (r_w[τ]/r_w[0])
     let mut r_norm = vec![0.0; max_lag + 1];
     for lag in 0..=max_lag {
-        if r_w[lag] > 0.0 && r_w[0] > 0.0 {
+        if window_autocorrelation[lag] > 0.0 && window_autocorrelation[0] > 0.0 {
             // Boersma 1993, Eq. 9
-            r_norm[lag] = (r[lag] / r_0) / (r_w[lag] / r_w[0]);
+            r_norm[lag] = (r[lag] / r_0) / (window_autocorrelation[lag] / window_autocorrelation[0]);
         }
     }
 
@@ -766,54 +766,54 @@ fn sinc_eq22(r: &[f64], x: f64, depth: usize, mirror: bool) -> f64 {
     if !mirror {
         depth = depth.min(i0).min(r.len() as isize - 2 - i0).max(1);
     }
-    let phl = x - i0 as f64;
+    let fraction_left = x - i0 as f64;
     let last = r.len() as isize - 1;
     // Past the end: r[last]. On AC r is the full window's normalised
     // correlation and r[last] is exactly 0 (the window ends at zero), so
     // this is zero padding (black-box 2026-12-09: same as zeros vs Praat;
     // cutting at half the window is worse).
-    eq22_sum(|i| r[i.abs().min(last) as usize], i0, phl, depth)
+    eq22_sum(|i| r[i.abs().min(last) as usize], i0, fraction_left, depth)
 }
 
-/// The eq. 22 sum at x = i0 + phl over taps i0-depth+1 ..= i0+depth:
-/// at(i) * sinc(x - i) * (0.5 + 0.5 cos(pi |x - i| / den)), den = phl + depth
-/// at or left of x and (1 - phl) + depth to the right.
+/// The eq. 22 sum at x = i0 + fraction_left over taps i0-depth+1 ..= i0+depth:
+/// at(i) * sinc(x - i) * (0.5 + 0.5 cos(pi |x - i| / den)), den = fraction_left + depth
+/// at or left of x and (1 - fraction_left) + depth to the right.
 ///
 /// Six libm calls per sum instead of two per tap: sin(pi (x - i)) is
-/// sin(pi phl) with alternating sign, and each side's cosine advances by a
+/// sin(pi fraction_left) with alternating sign, and each side's cosine advances by a
 /// constant angle (angle-addition recurrence; the rounding it accumulates
 /// over `depth` steps is ~1e-14, far below the 1e-10 the peak search
 /// resolves).
-pub(crate) fn eq22_sum<F: Fn(isize) -> f64>(at: F, i0: isize, phl: f64, depth: isize) -> f64 {
+pub(crate) fn eq22_sum<F: Fn(isize) -> f64>(at: F, i0: isize, fraction_left: f64, depth: isize) -> f64 {
     let pi = std::f64::consts::PI;
-    if phl == 0.0 {
+    if fraction_left == 0.0 {
         // every other tap's sinc is zero
         return at(i0);
     }
-    // sin(pi phl) = sin(pi (1 - phl)); taking the smaller argument keeps the
-    // sine accurate when x is just below a sample (phl next to 1), where
-    // sin(pi * phl) would be the rounding error of pi itself.
-    let s0 = libm::sin(pi * phl.min(1.0 - phl)) / pi;
+    // sin(pi fraction_left) = sin(pi (1 - fraction_left)); taking the smaller argument keeps the
+    // sine accurate when x is just below a sample (fraction_left next to 1), where
+    // sin(pi * fraction_left) would be the rounding error of pi itself.
+    let s0 = libm::sin(pi * fraction_left.min(1.0 - fraction_left)) / pi;
     let mut sum = 0.0;
-    // Left of x: tap i0 - k, x - i = phl + k.
-    let den = phl + depth as f64;
+    // Left of x: tap i0 - k, x - i = fraction_left + k.
+    let den = fraction_left + depth as f64;
     let (ds, dc) = (libm::sin(pi / den), libm::cos(pi / den));
-    let (mut s, mut c) = (libm::sin(pi * phl / den), libm::cos(pi * phl / den));
+    let (mut s, mut c) = (libm::sin(pi * fraction_left / den), libm::cos(pi * fraction_left / den));
     let mut sign = 1.0;
     for k in 0..depth {
-        sum += at(i0 - k) * (sign * s0 / (phl + k as f64)) * (0.5 + 0.5 * c);
+        sum += at(i0 - k) * (sign * s0 / (fraction_left + k as f64)) * (0.5 + 0.5 * c);
         (s, c) = (s * dc + c * ds, c * dc - s * ds);
         sign = -sign;
     }
-    // Right of x: tap i0 + 1 + k, i - x = (1 - phl) + k.
-    let phr = 1.0 - phl;
-    let den = phr + depth as f64;
+    // Right of x: tap i0 + 1 + k, i - x = (1 - fraction_left) + k.
+    let fraction_right = 1.0 - fraction_left;
+    let den = fraction_right + depth as f64;
     let (ds, dc) = (libm::sin(pi / den), libm::cos(pi / den));
-    let (mut s, mut c) = (libm::sin(pi * phr / den), libm::cos(pi * phr / den));
+    let (mut s, mut c) = (libm::sin(pi * fraction_right / den), libm::cos(pi * fraction_right / den));
     let mut sign = 1.0;
     for k in 0..depth {
-        // sin(pi (x - i)) / (pi (x - i)) = sin(pi phl) (-1)^k / (pi (phr + k))
-        sum += at(i0 + 1 + k) * (sign * s0 / (phr + k as f64)) * (0.5 + 0.5 * c);
+        // sin(pi (x - i)) / (pi (x - i)) = sin(pi fraction_left) (-1)^k / (pi (fraction_right + k))
+        sum += at(i0 + 1 + k) * (sign * s0 / (fraction_right + k as f64)) * (0.5 + 0.5 * c);
         (s, c) = (s * dc + c * ds, c * dc - s * ds);
         sign = -sign;
     }
@@ -903,7 +903,7 @@ fn brent_max<F: Fn(f64) -> f64>(f: F, mut a: f64, mut b: f64) -> (f64, f64) {
 /// Returns (frequency, height) by decreasing height.
 #[allow(clippy::too_many_arguments)]
 fn compat_candidates(
-    rn: &[f64],
+    normalized_correlation: &[f64],
     max_lag: usize,
     sample_rate: f64,
     n_keep: usize,
@@ -914,30 +914,30 @@ fn compat_candidates(
     mirror: bool,
     top_lag: Option<usize>,
 ) -> Vec<(f64, f64)> {
-    let mut cands: Vec<(f64, f64)> = Vec::new();
-    if rn.len() < 3 {
-        return cands;
+    let mut candidates: Vec<(f64, f64)> = Vec::new();
+    if normalized_correlation.len() < 3 {
+        return candidates;
     }
-    let top = top_lag.unwrap_or(max_lag).min(rn.len() - 2);
+    let top = top_lag.unwrap_or(max_lag).min(normalized_correlation.len() - 2);
     for m in 2..=top {
-        if rn[m] > rn[m - 1] && rn[m] > rn[m + 1] {
+        if normalized_correlation[m] > normalized_correlation[m - 1] && normalized_correlation[m] > normalized_correlation[m + 1] {
             let (lag, h) = brent_max(
-                |q| sinc_eq22(rn, q, COMPAT_SINC_DEPTH, mirror),
+                |q| sinc_eq22(normalized_correlation, q, COMPAT_SINC_DEPTH, mirror),
                 m as f64 - 1.0,
                 m as f64 + 1.0,
             );
             if h > 0.5 * voicing_threshold && lag > 0.0 {
-                cands.push((sample_rate / lag, h));
+                candidates.push((sample_rate / lag, h));
             }
         }
     }
     // Stable sorts, as Python's
     let key = |c: &(f64, f64)| -(c.1 + octave_cost * libm::log2(c.0 / pitch_floor));
-    cands.sort_by(|a, b| key(a).total_cmp(&key(b)));
-    cands.truncate(n_keep);
-    cands.retain(|c| c.0 <= pitch_ceiling);
-    cands.sort_by(|a, b| (-a.1).total_cmp(&-b.1));
-    cands
+    candidates.sort_by(|a, b| key(a).total_cmp(&key(b)));
+    candidates.truncate(n_keep);
+    candidates.retain(|c| c.0 <= pitch_ceiling);
+    candidates.sort_by(|a, b| (-a.1).total_cmp(&-b.1));
+    candidates
 }
 
 /// Apply Viterbi algorithm to find optimal path through candidates.
@@ -1438,7 +1438,7 @@ pub fn sound_to_pitch_internal_compat(
 
     // For AC method: generate window and compute its autocorrelation via FFT
     // The window autocorrelation is used for normalization (Eq. 9)
-    let (window, r_w) = match method {
+    let (window, window_autocorrelation) = match method {
         PitchMethod::Ac => {
             let w = if gaussian {
                 crate::formant::gaussian_window(window_samples)
@@ -1447,10 +1447,10 @@ pub fn sound_to_pitch_internal_compat(
             };
             // compat: every lag the window supports (eq. 22 reaches past max_lag)
             let rw_lags = if compat { window_samples - 1 } else { max_lag };
-            let rw = compute_autocorrelation_fft(
+            let window_autocorrelation = compute_autocorrelation_fft(
                 &w, rw_lags, &mut fft_buffer, &fft, &mut fft_work,
             );
-            (Some(w), Some(rw))
+            (Some(w), Some(window_autocorrelation))
         }
         PitchMethod::Cc => (None, None),
     };
@@ -1522,7 +1522,7 @@ pub fn sound_to_pitch_internal_compat(
     let n_samples = samples.len();
     let samples = samples.as_slice().unwrap();
     let window = window.as_deref();
-    let r_w = r_w.as_deref();
+    let window_autocorrelation = window_autocorrelation.as_deref();
     let fft = &fft;
 
     // Per-worker scratch buffers, fully overwritten for every frame
@@ -1597,11 +1597,11 @@ pub fn sound_to_pitch_internal_compat(
             // Black-box (2026-12-08, unit impulse in faint noise): Praat's CC
             // output is reproduced by a local peak over the segment length,
             // unweighted, centred on the frame position t * sr - 0.5
-            let seg0 = (t * sample_rate - 0.5 - 0.5 * (cc_segment_samples as f64 - 1.0)).round()
+            let segment_start = (t * sample_rate - 0.5 - 0.5 * (cc_segment_samples as f64 - 1.0)).round()
                 as isize
                 - start_sample;
-            let lo = seg0.max(0) as usize;
-            let hi = (seg0 + cc_segment_samples as isize).min(window_samples as isize);
+            let lo = segment_start.max(0) as usize;
+            let hi = (segment_start + cc_segment_samples as isize).min(window_samples as isize);
             for j in lo..hi.max(0) as usize {
                 local_peak = local_peak.max(frame_samples[j].abs());
             }
@@ -1620,11 +1620,11 @@ pub fn sound_to_pitch_internal_compat(
         let local_intensity = local_peak / (global_peak + 1e-30);
 
         // Compute correlation and find peaks based on method
-        let (peaks, raw_ac_max) = match method {
+        let (peaks, max_correlation) = match method {
             PitchMethod::Ac => {
                 // AC method: apply window and compute autocorrelation via FFT
                 let window = window.unwrap();
-                let r_w = r_w.unwrap();
+                let window_autocorrelation = window_autocorrelation.unwrap();
 
                 // Apply window to samples (in-place in pre-allocated buffer)
                 for j in 0..window_samples {
@@ -1636,13 +1636,13 @@ pub fn sound_to_pitch_internal_compat(
                         windowed, window_samples - 1, fft_buffer, fft, fft_work,
                     );
                     if r[0] > 0.0 {
-                        let rn: Vec<f64> = r
+                        let normalized_correlation: Vec<f64> = r
                             .iter()
-                            .zip(r_w)
-                            .map(|(&a, &w)| if w > 0.0 { (a / r[0]) / (w / r_w[0]) } else { 0.0 })
+                            .zip(window_autocorrelation)
+                            .map(|(&a, &w)| if w > 0.0 { (a / r[0]) / (w / window_autocorrelation[0]) } else { 0.0 })
                             .collect();
-                        let raw = if min_lag <= max_lag && rn.len() > min_lag {
-                            rn[min_lag..=max_lag.min(rn.len() - 1)]
+                        let raw = if min_lag <= max_lag && normalized_correlation.len() > min_lag {
+                            normalized_correlation[min_lag..=max_lag.min(normalized_correlation.len() - 1)]
                                 .iter()
                                 .fold(f64::NEG_INFINITY, |m, &x| m.max(x))
                                 .min(1.0)
@@ -1650,7 +1650,7 @@ pub fn sound_to_pitch_internal_compat(
                             0.0
                         };
                         let peaks = compat_candidates(
-                            &rn, max_lag, sample_rate, n_voiced, voicing_threshold,
+                            &normalized_correlation, max_lag, sample_rate, n_voiced, voicing_threshold,
                             octave_cost, pitch_floor, pitch_ceiling, true, None,
                         );
                         (peaks, raw)
@@ -1664,7 +1664,7 @@ pub fn sound_to_pitch_internal_compat(
                 );
 
                 // Find peaks with window normalization
-                find_autocorrelation_peaks(&r, r_w, min_lag, max_lag, sample_rate, n_voiced, local_intensity, apply_intensity_adjustment)
+                find_autocorrelation_peaks(&r, window_autocorrelation, min_lag, max_lag, sample_rate, n_voiced, local_intensity, apply_intensity_adjustment)
                 }
             }
             PitchMethod::Cc => {
@@ -1687,14 +1687,14 @@ pub fn sound_to_pitch_internal_compat(
                     // Black-box (2026-12-09, 36 rate/floor settings): a CC
                     // peak counts only if its sampled maximum lies at or
                     // below the largest odd lag <= floor(sr / floor) - 3
-                    let mut cc_top = max_lag as isize - 3;
-                    if cc_top % 2 == 0 {
-                        cc_top -= 1;
+                    let mut last_candidate_lag = max_lag as isize - 3;
+                    if last_candidate_lag % 2 == 0 {
+                        last_candidate_lag -= 1;
                     }
                     let peaks = compat_candidates(
                         &r, max_lag, sample_rate, n_voiced, voicing_threshold,
                         octave_cost, pitch_floor, pitch_ceiling, false,
-                        Some(cc_top.max(0) as usize),
+                        Some(last_candidate_lag.max(0) as usize),
                     );
                     (peaks, raw)
                 } else {
@@ -1745,7 +1745,7 @@ pub fn sound_to_pitch_internal_compat(
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
 
-        PitchFrame::new(t, candidates, local_intensity, raw_ac_max)
+        PitchFrame::new(t, candidates, local_intensity, max_correlation)
     });
 
     // Apply Viterbi path finding to resolve octave errors and voicing decisions

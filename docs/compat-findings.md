@@ -887,6 +887,30 @@ weights there are of the order of 1e-5 and the scores do not show it. The
 cross-correlation frame (segment plus lag reach) is not symmetric and is
 not yet described by a rule.
 
+## Intensity: which mean is subtracted (2026-12-17)
+
+The manual says the mean is subtracted first, not which mean.
+`intensity_mean.py` puts one unit sample in silence and compares the
+frame energies with and without subtraction; that needs no knowledge of
+the window. Near the window's edge a window-weighted mean would leave
+almost nothing, and a plain average leaves 1/N². Praat's values follow the
+plain average of the frame's N samples to 6e-15 (relative) in every frame
+at three settings; the weighted mean is wrong by a factor of up to 10⁴ at
+the edges. Both modes use the plain average.
+
+## The longest candidate lag (2026-12-17)
+
+`longest_lag.py` uses noise plus one delayed copy (a single correlation
+peak at lag L) and looks for a candidate at rate/L in Praat's candidate
+lists, for L around P = rate/floor, at ten settings; 63 generated forms.
+
+- AC: the longest lag with a candidate is floor(P) at 9 of 10 settings
+  (round(P): 8). The exception is P = 144.796, where lag 145 still has
+  one. Both modes search to floor(P).
+- CC: the largest odd lag not above floor(P) − 3, 10 of 10 (the same with
+  round: 9). This is the rule compat uses (`cc_lag_limit.py` found it on
+  speech); the default searches to floor(P).
+
 ## Scripts
 
 All in `scripts/compat/`. They read the dev set from the scratch directory
@@ -902,6 +926,8 @@ named in each script (`ROOT`).
 | `candidate_rules.py` | candidate cut, shortest lag, count, ceiling, octave anchor, from Praat's candidate lists |
 | `hnr_ceiling.py` | the shortest lag the harmonicity analyses search |
 | `window_support.py` | the samples each analysis frame depends on |
+| `intensity_mean.py` | the mean that "Subtract mean" removes |
+| `longest_lag.py` | the longest lag at which a candidate can sit, AC and CC |
 | `ac_frame_search.py`, `ac_taper_depth_search.py` | AC frame conventions; eq. 22 taper and depth |
 | `cc_frame_search.py`, `cc_conv_search.py` | CC refinement near lag 0; CC frame conventions |
 | `cc_lag_limit.py` | the last lag at which a CC peak counts |

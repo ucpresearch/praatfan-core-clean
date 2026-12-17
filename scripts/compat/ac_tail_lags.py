@@ -1,5 +1,5 @@
 """Black-box (compat AC): how does Praat's AC eq. 22 treat lags past the usable r?
-Variants: clamp (current: repeat rn[last]), zero past len-1, zero past half window."""
+Variants: clamp (current: repeat normalized_correlation[last]), zero past len-1, zero past half window."""
 import sys, glob, os, numpy as np, parselmouth
 from parselmouth.praat import call
 sys.path.insert(0, "src")
@@ -11,12 +11,12 @@ def variant(r, x, depth=P.COMPAT_SINC_DEPTH, mirror=True):
     if not mirror or MODE["m"] == "clamp":
         return orig(r, x, depth, mirror)
     lim = len(r) - 1 if MODE["m"] == "zero_end" else (len(r) - 1) // 2
-    i0 = int(np.floor(x)); phl = x - i0
+    i0 = int(np.floor(x)); fraction_left = x - i0
     i = np.arange(i0 - depth + 1, i0 + depth + 1)
     a = np.abs(i)
     v = np.where(a <= lim, r[np.minimum(a, len(r) - 1)], 0.0)
     phi = x - i
-    den = np.where(i <= i0, phl + depth, (1.0 - phl) + depth)
+    den = np.where(i <= i0, fraction_left + depth, (1.0 - fraction_left) + depth)
     return float(np.sum(v * np.sinc(phi) * (0.5 + 0.5 * np.cos(np.pi * np.abs(phi) / den))))
 P._sinc_eq22 = variant
 files = sorted(glob.glob(os.path.expanduser("~/local/scr/praatfan-compat/dev/timit_*.wav")))[:12]

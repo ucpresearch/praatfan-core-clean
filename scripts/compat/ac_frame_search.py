@@ -42,13 +42,13 @@ def frame_ac(x, sr, t, opt):
     def ac(v):
         X = np.fft.rfft(v, nfft); return np.fft.irfft(X.real ** 2 + X.imag ** 2, nfft)[:n]
     r = ac(seg * w)
-    rw = ac(w)
-    rn = (r / r[0]) / (rw / rw[0])
+    window_autocorrelation = ac(w)
+    normalized_correlation = (r / r[0]) / (window_autocorrelation / window_autocorrelation[0])
     lo, hi = int(sr / CE), int(sr / FL)
     best = None
     for m in range(max(2, lo), min(hi, n - 2)):
-        if rn[m] > rn[m - 1] and rn[m] > rn[m + 1]:
-            res = minimize_scalar(lambda q: -sinc_at(rn, q, opt["d"]), bounds=(m - 1, m + 1),
+        if normalized_correlation[m] > normalized_correlation[m - 1] and normalized_correlation[m] > normalized_correlation[m + 1]:
+            res = minimize_scalar(lambda q: -sinc_at(normalized_correlation, q, opt["d"]), bounds=(m - 1, m + 1),
                                   method="bounded", options={"xatol": 1e-10})
             val = -res.fun
             sc = val + 0.01 * np.log2(sr / res.x / FL)
