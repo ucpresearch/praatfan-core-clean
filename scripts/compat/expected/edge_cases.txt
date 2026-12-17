@@ -23,6 +23,15 @@
   band above Nyquist (4100 .. 5000 Hz): 0.0
   ours (Python) vs the whole-bins form: 8.4e-16
   ours (Python, compat) vs Praat: 6.8e-14
+== 4b. Band energy, spectrum of an odd number of samples ==
+  last bin cut at its center               worst relative difference over 310 bands: 1.0e+00
+  last bin cut at half the sample rate     worst relative difference over 310 bands: 1.3e-12
+  last bin not cut                         worst relative difference over 310 bands: 1.3e-12
+  ours (Python, compat) vs Praat: 1.3e-12
+  band 200 .. 100 Hz: 1.000000 of the whole spectrum; band 100 .. 200: 0.003485; ours (compat): 1.000000
+  band 200 .. 200 Hz: 1.000000 of the whole spectrum; band 200 .. 200: 1.000000; ours (compat): 1.000000
+  band 3000 .. 0 Hz: 1.000000 of the whole spectrum; band 3000 .. 8000: 0.600151; ours (compat): 1.000000
+  band 9000 .. 100 Hz: 1.000000 of the whole spectrum; band 100 .. 9000: 0.993541; ours (compat): 1.000000
 == 5. Settings that Praat refuses ==
   pitch (ac), 1 candidate                    refused
   pitch (ac), 2 candidates                   accepted

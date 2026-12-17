@@ -1,0 +1,54 @@
+sr 16000 floor 75 periods 1.0: P 213.33  offsets with a value -105.00 .. 104.00 (210 samples), silent frames inside 0
+sr 16000 floor 75 periods 1.5: P 213.33  offsets with a value -106.50 .. 106.50 (214 samples), silent frames inside 0
+sr 16000 floor 75 periods 2.0: P 213.33  offsets with a value -106.50 .. 106.50 (214 samples), silent frames inside 0
+sr 16000 floor 75 periods 3.0: P 213.33  offsets with a value -106.50 .. 106.50 (214 samples), silent frames inside 0
+sr 16000 floor 75 periods 4.5: P 213.33  offsets with a value -106.50 .. 106.50 (214 samples), silent frames inside 0
+sr 16000 floor 110 periods 1.0: P 145.45  offsets with a value -70.00 .. 71.00 (142 samples), silent frames inside 0
+sr 16000 floor 110 periods 1.5: P 145.45  offsets with a value -72.50 .. 72.50 (146 samples), silent frames inside 0
+sr 16000 floor 110 periods 2.0: P 145.45  offsets with a value -72.00 .. 73.00 (146 samples), silent frames inside 0
+sr 16000 floor 110 periods 3.0: P 145.45  offsets with a value -72.50 .. 72.50 (146 samples), silent frames inside 0
+sr 16000 floor 110 periods 4.5: P 145.45  offsets with a value -72.50 .. 72.50 (146 samples), silent frames inside 0
+sr 16000 floor 150 periods 1.0: P 106.67  offsets with a value -51.50 .. 51.50 (104 samples), silent frames inside 0
+sr 16000 floor 150 periods 1.5: P 106.67  offsets with a value -53.00 .. 54.00 (108 samples), silent frames inside 0
+sr 16000 floor 150 periods 2.0: P 106.67  offsets with a value -54.00 .. 54.00 (109 samples), silent frames inside 0
+sr 16000 floor 150 periods 3.0: P 106.67  offsets with a value -53.00 .. 53.00 (107 samples), silent frames inside 0
+sr 16000 floor 150 periods 4.5: P 106.67  offsets with a value -54.00 .. 54.00 (109 samples), silent frames inside 0
+sr 22050 floor 75 periods 1.0: P 294.00  offsets with a value -145.50 .. 145.50 (292 samples), silent frames inside 0
+sr 22050 floor 75 periods 1.5: P 294.00  offsets with a value -147.00 .. 148.00 (296 samples), silent frames inside 0
+sr 22050 floor 75 periods 2.0: P 294.00  offsets with a value -147.50 .. 147.50 (296 samples), silent frames inside 0
+sr 22050 floor 75 periods 3.0: P 294.00  offsets with a value -148.00 .. 148.00 (297 samples), silent frames inside 0
+sr 22050 floor 75 periods 4.5: P 294.00  offsets with a value -147.00 .. 148.00 (296 samples), silent frames inside 0
+sr 22050 floor 110 periods 1.0: P 200.45  offsets with a value -98.00 .. 99.00 (198 samples), silent frames inside 0
+sr 22050 floor 110 periods 1.5: P 200.45  offsets with a value -100.50 .. 100.50 (202 samples), silent frames inside 0
+sr 22050 floor 110 periods 2.0: P 200.45  offsets with a value -100.50 .. 100.50 (202 samples), silent frames inside 0
+sr 22050 floor 110 periods 3.0: P 200.45  offsets with a value -100.50 .. 100.50 (202 samples), silent frames inside 0
+sr 22050 floor 110 periods 4.5: P 200.45  offsets with a value -100.00 .. 101.00 (202 samples), silent frames inside 0
+sr 22050 floor 150 periods 1.0: P 147.00  offsets with a value -71.00 .. 72.00 (144 samples), silent frames inside 0
+sr 22050 floor 150 periods 1.5: P 147.00  offsets with a value -73.50 .. 73.50 (148 samples), silent frames inside 0
+sr 22050 floor 150 periods 2.0: P 147.00  offsets with a value -73.00 .. 74.00 (148 samples), silent frames inside 0
+sr 22050 floor 150 periods 3.0: P 147.00  offsets with a value -73.50 .. 73.50 (148 samples), silent frames inside 0
+sr 22050 floor 150 periods 4.5: P 147.00  offsets with a value -73.00 .. 74.00 (148 samples), silent frames inside 0
+sr 11025 floor 75 periods 1.0: P 147.00  offsets with a value -71.00 .. 72.00 (144 samples), silent frames inside 0
+sr 11025 floor 75 periods 1.5: P 147.00  offsets with a value -73.50 .. 73.50 (148 samples), silent frames inside 0
+sr 11025 floor 75 periods 2.0: P 147.00  offsets with a value -73.00 .. 74.00 (148 samples), silent frames inside 0
+sr 11025 floor 75 periods 3.0: P 147.00  offsets with a value -73.50 .. 73.50 (148 samples), silent frames inside 0
+sr 11025 floor 75 periods 4.5: P 147.00  offsets with a value -73.00 .. 74.00 (148 samples), silent frames inside 0
+sr 11025 floor 110 periods 1.0: P 100.23  offsets with a value -49.00 .. 49.00 (99 samples), silent frames inside 0
+sr 11025 floor 110 periods 1.5: P 100.23  offsets with a value -51.00 .. 50.00 (102 samples), silent frames inside 0
+sr 11025 floor 110 periods 2.0: P 100.23  offsets with a value -50.00 .. 51.00 (102 samples), silent frames inside 0
+sr 11025 floor 110 periods 3.0: P 100.23  offsets with a value -50.00 .. 51.00 (102 samples), silent frames inside 0
+sr 11025 floor 110 periods 4.5: P 100.23  offsets with a value -50.50 .. 50.50 (102 samples), silent frames inside 0
+sr 11025 floor 150 periods 1.0: P 73.50  offsets with a value -34.00 .. 35.00 (70 samples), silent frames inside 0
+sr 11025 floor 150 periods 1.5: P 73.50  offsets with a value -36.50 .. 36.50 (74 samples), silent frames inside 0
+sr 11025 floor 150 periods 2.0: P 73.50  offsets with a value -37.00 .. 37.00 (75 samples), silent frames inside 0
+sr 11025 floor 150 periods 3.0: P 73.50  offsets with a value -36.00 .. 37.00 (74 samples), silent frames inside 0
+sr 11025 floor 150 periods 4.5: P 73.50  offsets with a value -36.00 .. 37.00 (74 samples), silent frames inside 0
+252 rules scored on 48527 frames; frames misplaced:
+       3  k - a + 1 .. k + a, a = floor(P / 2)+1, at most M samples
+       4  run of N = 2 floor(P / 2)+2, at most M samples
+      11  k - a + 1 .. k + a, a = ceil(P / 2)+0, at most M samples
+      12  run of N = 2 ceil(P / 2)+0, at most M samples
+      33  run of N = 2 floor(P / 2)+3, at most M samples
+      34  k - a + 1 .. k + a, a = round(P / 2)+0, at most M samples
+      35  run of N = 2 ceil(P / 2)+1, at most M samples
+      35  run of N = 2 round(P / 2)+0, at most M samples

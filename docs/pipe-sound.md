@@ -37,7 +37,7 @@ same samples every other analysis in the request sees.
 | `true` | trim the MP3 encoder delay and padding (LAME/Xing header): the samples line up with the original audio, as libsndfile returns them |
 | `false` | keep every decoded sample: an ffmpeg/LAME MP3 comes out 1105 samples late and 1152 samples longer than with `true` |
 | `"praat"` | (open engine, 0.1.18 or later) Praat's start and end: every complete frame of the file followed by at least 8 more bytes, a LAME/Xing header frame included as silence, less the first 625 samples (found black-box, `docs/compat-findings.md`). On a LAME-tagged MP3 this starts 49 samples (MPEG-2) after `false`, or 527 samples of silence before it (MPEG-1); on an untagged one 625 samples after |
-| absent | the engine's default: `true` on the open engine (`"praat"` under `compat: "praat"`), `false` on the GPL engine (each engine's pre-existing behavior, so no existing result changes) |
+| absent | the engine's default: `true` on the open engine (`"praat"` under `compat: "praat"`), `false` on the GPL engine up to 0.1.18 (each engine's pre-existing behavior); the GPL engine's next release is reported to answer as `"praat"` when the field is absent |
 
 - It concerns MP3 only. Every other format decodes to the same samples
   either way: Ogg Vorbis is always trimmed by its granule positions; WAV,

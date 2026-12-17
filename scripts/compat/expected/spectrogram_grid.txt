@@ -1,0 +1,14 @@
+time step = max(requested, window / (8 sqrt(pi))): 18/18
+    9/18  smallest power of two >= max(1 window samples, rate / step); bins per band = floor(step / bin width)
+    0/18  smallest power of two >= max(1 window samples, rate / step); bins per band = ceil(step / bin width)
+    6/18  smallest power of two >= max(1 window samples, rate / step); bins per band = round(step / bin width)
+   18/18  smallest power of two >= max(2 window samples, rate / step); bins per band = floor(step / bin width)
+    0/18  smallest power of two >= max(2 window samples, rate / step); bins per band = ceil(step / bin width)
+   10/18  smallest power of two >= max(2 window samples, rate / step); bins per band = round(step / bin width)
+    6/18  smallest power of two >= max(4 window samples, rate / step); bins per band = floor(step / bin width)
+    0/18  smallest power of two >= max(4 window samples, rate / step); bins per band = ceil(step / bin width)
+    5/18  smallest power of two >= max(4 window samples, rate / step); bins per band = round(step / bin width)
+    3/18  frames: floor((duration - window) / step) + 1, centered in the sound
+   18/18  frames: floor((duration - 2 window) / step) + 1, centered in the sound
+    0/18  frames: floor((duration - 4 window) / step) + 1, centered in the sound
+    0/18  frames: floor((duration) / step) + 1, centered in the sound

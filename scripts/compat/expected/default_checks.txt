@@ -19,6 +19,19 @@
   our nearest  query on Praat-equal frames vs Praat's: max difference 2.0e-11 dB
   our linear   query on Praat-equal frames vs Praat's: max difference 2.0e-11 dB
   our cubic    query on Praat-equal frames vs Praat's: max difference 2.0e-11 dB
+== 2b. Queries between frames ==
+  pitch in Hertz                interpolated in the unit: 1.1e-13; in Hertz, then converted: 1.1e-13
+  pitch in Hertz (logarithmic)  interpolated in the unit: 5.7e-13; in Hertz, then converted: 8.7e-03
+  pitch in logHertz             interpolated in the unit: 4.4e-16; in Hertz, then converted: 2.9e-05
+  pitch in mel                  interpolated in the unit: 5.7e-14; in Hertz, then converted: 1.3e-03
+  pitch in ERB                  interpolated in the unit: 1.8e-15; in Hertz, then converted: 6.4e-05
+  pitch in semitones re 100 Hz  interpolated in the unit: 7.1e-15; in Hertz, then converted: 1.2e-03
+  unit "semitones" without a reference: refused by Praat
+  next to an unvoiced frame, 'the nearer frame's value, undefined if that frame is unvoiced' holds in 12/12 queries
+  formant in Bark             interpolated in the unit: 1.1e-15; in Hertz, then converted: 2.7e-06
+  intensity of a constant 0.1: -300.0 .. -300.0 dB
+  intensity of a constant 0.3: -300.0 .. -300.0 dB
+  intensity of a constant 0.123456: -300.0 .. -300.0 dB
 == 3. Spectrum: bins and bin width ==
   n  1000 fast True : Praat 513 bins of 15.625000 Hz; ours 513
   n  1000 fast False: Praat 501 bins of 16.000000 Hz; ours 501
