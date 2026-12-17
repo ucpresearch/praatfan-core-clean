@@ -1081,6 +1081,55 @@ experiment:
 - The bandwidth of a root is −ln|z|·rate/π (ratio to Praat's
   1.000000000000 on 726 formants).
 
+## The silence reference: stability under leaving out part of a file (2026-12-17)
+
+Eq. 23 compares each frame's local peak with one value for the whole
+sound, so every frame's voicing depends on the rest of the file. Praat's
+output follows the absolute maximum; praatfan's default uses the 99.99th
+percentile of |x|, which is our own choice. Until now the comparison
+behind that choice was not recorded.
+
+`silence_reference_stability.py` measures the dependence directly. For
+each recording and each candidate statistic it computes the reference
+over the whole file, then 20 times over the file with a random 10 % left
+out (one-second blocks), and runs the same analysis of the whole file
+with each reference. It counts the frames, among those not left out,
+whose voicing decision changes. Run on six full Buckeye recordings (410
+to 623 s) and the four channels of two Switchboard conversations (299 s
+each); no audio is in the repository. Per 10,000 frames, pitch AC (CC is
+within a few percent of it):
+
+| Reference | Frames the rule decides | Voicing flips, mean | Worst replicate | F0 moves > 1 % |
+|---|---|---|---|---|
+| maximum (Praat) | 4165 | 34.5 | 1661 | 0.4 |
+| 99.999th percentile | 3550 | 26.6 | 299 | 1.2 |
+| 99.99th percentile (default) | 3288 | 19.3 | 274 | 1.6 |
+| 99.9th percentile | 2941 | 9.7 | 201 | 0.4 |
+| 99th percentile | 1928 | 11.1 | 172 | 0.8 |
+| 95th percentile | 994 | 19.3 | 182 | 2.2 |
+
+"Frames the rule decides" counts frames whose voicing differs from a run
+with the silence rule switched off; it shows how much work the rule does
+with that reference.
+
+- The maximum has the worst tail. On the Switchboard channels it moves by
+  58 to 76 % when the loudest second is left out, and in the worst
+  replicate 17 % of the remaining frames change their decision. The
+  99.99th percentile's worst replicate is 2.7 %.
+- On average the 99.99th percentile is more stable than the maximum (19
+  against 35 flips per 10,000 frames) while the rule still decides four
+  fifths as many frames.
+- It is not the most stable choice on this measure: the 99.9th
+  percentile has half the flips. Lower percentiles make the rule decide
+  fewer and fewer frames, and below the 99th the flips rise again.
+- It varies by recording: on one Buckeye file the 99.99th percentile is
+  less stable than the maximum (60 against 13), on every Switchboard
+  channel it is far more stable.
+
+The default stays at the 99.99th percentile (defaults do not change).
+This test records what that choice buys; it does not show that it is the
+best one.
+
 ## Scripts
 
 All in `scripts/compat/`. They read the dev set from the scratch directory
@@ -1101,6 +1150,7 @@ named in each script (`ROOT`).
 | `sinc_depth.py` | the eq. 22 depth, swept from 1 to 300 |
 | `edge_cases.py` | pre-emphasis start, formant range, silence, band-energy bin rule, refused settings |
 | `default_checks.py` | very-accurate frames, query units, spectrum size, extract part, bandwidth formula (rows of `docs/provenance.md`) |
+| `silence_reference_stability.py` | voicing stability of six silence references when 10 % of a recording is left out (needs long recordings; not in `run_all.py`) |
 | `hnr_cc_edge_repeat.py` | whether Praat repeats its harmonicity (cc) edge frames (not in `run_all.py`) |
 | `../cleanroom/pitch_cc_frames/` | cross-correlation frames, harmonicity (cc) frames, the formant window, from an empty directory |
 | `ac_frame_search.py`, `ac_taper_depth_search.py` | AC frame conventions; eq. 22 taper and depth |

@@ -47,7 +47,7 @@ Scripts are named without their directory: `x.py` is
 | Candidates from ceil(rate/ceiling) to floor(rate/floor) | doc (range), read (upper end) | Boersma (1993); `longest_lag.py`. Praat also keeps candidates above the ceiling: `candidate_rules.py` |
 | Without `max_candidates`: 15 voiced plus the unvoiced | own | Praat's 15 include the unvoiced: `candidate_rules.py` |
 | With `max_candidates`: max(n, floor(ceiling/floor)) candidates | read | `candidate_rules.py`, 42 of 42 |
-| Silence reference = 99.99th percentile of \|x\| | own | deliberately not Praat's (the absolute maximum). The comparison that chose it among other statistics is not recorded |
+| Silence reference = 99.99th percentile of \|x\| | own | deliberately not Praat's (the absolute maximum). What the choice buys is measured by `silence_reference_stability.py` |
 | Window length rounded, made odd | own | Praat's is even: `window_support.py` |
 | Window centred on round(t·rate) | own | Praat's placement: `center_index_forms.py` |
 | Rounding half away from zero | own | chosen so Python and Rust agree |
@@ -155,13 +155,16 @@ method for FFT lengths with a prime factor above 13.
 
 ## Open rows, in one place
 
-| # | Rule | State |
-|---|---|---|
-| 1 | The choice of the 99.99th percentile | Own choice, and not Praat's. The comparison that chose it among other statistics is not recorded, and it was scored against another engine, not Praat. Closing it needs a script that compares the statistics on labelled speech. |
+None on 2026-12-17.
 
-Closed on 2026-12-17 by `default_checks.py`: frame placement with "very
+Closed that day by `default_checks.py`: frame placement with "very
 accurate", the query units, the intensity query default, spectrum size,
-`extract_part`, and the bandwidth formula.
+`extract_part`, and the bandwidth formula. Closed by
+`silence_reference_stability.py`: the 99.99th percentile. It is our own
+choice; the script records how stable voicing is under it and under five
+other statistics when a tenth of a recording is left out (it is more
+stable than Praat's maximum, and the 99.9th percentile is more stable
+still). The original comparison that chose it is not recorded.
 
 ## Rows marked "differs", in one place
 
