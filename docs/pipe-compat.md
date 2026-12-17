@@ -1,4 +1,4 @@
-# Pipe key `compat` (since 0.2.0)
+# Pipe key `compat` (since 0.1.18)
 
 Open engine only (praatfan-open-pipe and the `"wasm"` bundle). The GPL
 engines (`"gpl"`, `"gpl_wasm"`) are always Praat-compatible: hosts never
@@ -114,7 +114,7 @@ The setting applies to whichever engine runs; on a GPL engine it is a no-op.
   setting at that moment (or `Sound(path, gapless=...)`), not a method's
   `compat=`: with the session at `"praat"` the open backends decode an MP3
   with `gapless="praat"`. That (and `gapless=False`) needs praatfan_rust
-  0.2.0+ or the wasm bundle.
+  0.1.18+ or the wasm bundle.
 - JavaScript (the typed classes of the WASM package): an optional last
   argument on `Sound.to_pitch_ac`, `to_pitch_cc`, `to_formant_burg`,
   `to_intensity`, `to_harmonicity_ac` and `to_harmonicity_cc`: `"praat"`,
