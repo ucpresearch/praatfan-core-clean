@@ -534,3 +534,55 @@ class TestParselmouthComparison:
         pm_n = pm_call(pm_intensity, "Get number of frames")
 
         assert pf_n == pm_n, f"Frame count mismatch: praatfan={pf_n}, parselmouth={pm_n}"
+
+
+class TestQueryUnits:
+    """Unit names as Praat spells them; an unknown unit is an error, never
+    a silent answer in Hertz; mel and ERB follow the compat setting."""
+
+    @pytest.fixture
+    def tone(self):
+        import praatfan
+        sr = 16000.0
+        t = np.arange(int(sr)) / sr
+        snd = praatfan.Sound(0.1 * np.sin(2 * np.pi * (150 * t + 60 * t * t)), sr)
+        return call(snd, "To Pitch (ac)", 0, 75, 15, "no", 0.03, 0.45, 0.01, 0.35, 0.14, 600), snd
+
+    def test_semitone_spellings(self, tone):
+        pitch, _ = tone
+        hz = call(pitch, "Get value at time", 0.5, "Hertz", "Linear")
+        assert call(pitch, "Get value at time", 0.5, "semitones re 100 Hz", "Linear") == pytest.approx(
+            12 * np.log2(hz / 100), abs=1e-3)
+        assert call(pitch, "Get value at time", 0.5, "semitones re 440 Hz", "Linear") == pytest.approx(
+            12 * np.log2(hz / 440), abs=1e-3)
+        assert call(pitch, "Get value at time", 0.5, "logHertz", "Linear") == pytest.approx(np.log10(hz), abs=1e-4)
+
+    def test_unknown_units_are_errors(self, tone):
+        pitch, snd = tone
+        with pytest.raises(ValueError):
+            call(pitch, "Get value at time", 0.5, "bananas", "Linear")
+        with pytest.raises(ValueError):
+            call(pitch, "Get value in frame", 10, "bananas")
+        formant = call(snd, "To Formant (burg)", 0, 5, 5500, 0.025, 50)
+        with pytest.raises(ValueError):
+            call(formant, "Get value at time", 1, 0.5, "bananas", "Linear")
+        with pytest.raises(ValueError):
+            call(formant, "Get bandwidth at time", 1, 0.5, "Bark", "Linear")
+
+    def test_mel_and_erb_follow_compat(self, tone):
+        from praatfan import set_compat
+        pitch, _ = tone
+        hz = call(pitch, "Get value at time", 0.5, "Hertz", "Linear")
+        try:
+            set_compat("default")
+            assert call(pitch, "Get value at time", 0.5, "mel", "Linear") == pytest.approx(
+                1127 * np.log(1 + hz / 700), rel=1e-9)
+            assert call(pitch, "Get value at time", 0.5, "ERB", "Linear") == pytest.approx(
+                21.4 * np.log10(0.00437 * hz + 1), rel=1e-9)
+            set_compat("praat")
+            assert call(pitch, "Get value at time", 0.5, "mel", "Linear") == pytest.approx(
+                550 * np.log(1 + hz / 550), abs=1e-3)
+            assert call(pitch, "Get value at time", 0.5, "ERB", "Linear") == pytest.approx(
+                11.17 * np.log((hz + 312) / (hz + 14680)) + 43, abs=1e-4)
+        finally:
+            set_compat(None)

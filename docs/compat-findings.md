@@ -1070,7 +1070,13 @@ experiment:
   43 (2e-4 and 9e-6); praatfan's queries use 1127·ln(1 + f/700) and
   21.4·log10(0.00437·f + 1), which are other published scales and are off
   by up to 140 mel and 0.5 ERB. Formants in Bark are 7·asinh(f/650) in
-  both.
+  both. Since 2026-12-17 `compat = "praat"` uses Praat's two scales and
+  interpolates in the unit, as Praat's query does (within 1e-4 mel and
+  3e-6 ERB of Praat on a test tone); the default keeps its own scales.
+  Both modes accept Praat's unit names ("semitones re 100 Hz", any other
+  reference, "logHertz") and refuse a unit they do not know. Before that
+  an unknown unit, Praat's semitone spelling included, was answered in
+  Hertz without notice.
 - Intensity queries interpolate cubically when no method is named; our
   nearest, linear and cubic queries equal Praat's on equal frames (2e-11
   dB).

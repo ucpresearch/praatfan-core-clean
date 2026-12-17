@@ -56,7 +56,8 @@ Scripts are named without their directory: `x.py` is
 | CC segment of round(P) − 3 samples starting half a window + 1 before the centre | differs | s11, s47: Praat uses 2·floor(P/2) − 2 from floor((t − 1/floor)·rate − 0.5) |
 | CC mean over the whole window | differs | s14, s15: Praat uses the 2·floor(P) samples around t |
 | Query in semitones: 12·log2(f/100) | read | `default_checks.py` |
-| Query in mel: 1127·ln(1 + f/700); in ERB: 21.4·log10(0.00437·f + 1) | differs | published formulas (O'Shaughnessy 1987; Glasberg & Moore 1990), but `default_checks.py` shows Praat's output follows 550·ln(1 + f/550) and 11.17·ln((f + 312)/(f + 14680)) + 43 |
+| Query in mel: 1127·ln(1 + f/700); in ERB: 21.4·log10(0.00437·f + 1) | own | published scales (O'Shaughnessy 1987; Glasberg & Moore 1990). Praat's output follows 550·ln(1 + f/550) and 11.17·ln((f + 312)/(f + 14680)) + 43 (`default_checks.py`); `compat = "praat"` uses those |
+| An unknown query unit is an error | own | a query never answers in Hertz without saying so |
 | Nearest-voiced rule in queries | own | |
 
 ## Harmonicity
@@ -169,8 +170,8 @@ still). The original comparison that chose it is not recorded.
 ## Rows marked "differs", in one place
 
 These are the places where the default mode is known not to do what Praat
-does. `compat = "praat"` covers items 1 to 5; items 6 and 7 have no
-compat counterpart.
+does. `compat = "praat"` covers items 1 to 6; item 7 has no compat
+counterpart.
 
 1. Pitch: local peak region; CC segment, start and mean; refinement by
    parabola; odd window and its centre; octave anchor; candidates above
@@ -180,5 +181,5 @@ compat counterpart.
 4. Formant: resampler length, axis, cut and taper; window length, scale
    and centre; frames over the original duration.
 5. Band energy: whole bins.
-6. Pitch queries in mel and ERB (not covered by compat).
+6. Pitch queries in mel and ERB.
 7. Spectrogram (not covered by compat).

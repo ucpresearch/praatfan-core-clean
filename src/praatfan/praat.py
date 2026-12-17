@@ -383,19 +383,18 @@ def _get_pitch_strengths(obj: Any) -> np.ndarray:
     return np.array([])
 
 
-def _convert_pitch_unit(value: float, unit: str) -> float:
-    """Convert pitch value from Hz to specified unit."""
-    unit_lower = unit.lower() if isinstance(unit, str) else "hertz"
-    if unit_lower == "hertz":
-        return value
-    elif unit_lower == "semitones":
-        return 12.0 * np.log2(value / 100.0)
-    elif unit_lower == "mel":
-        return 1127.0 * np.log(1.0 + value / 700.0)
-    elif unit_lower == "erb":
-        return 21.4 * np.log10(0.00437 * value + 1.0)
-    else:
-        return value
+def _session_compat() -> bool:
+    """True when the session's compat setting is "praat"."""
+    from .selector import get_compat
+    return get_compat() == "praat"
+
+
+def _convert_pitch_unit(value, unit: str):
+    """Convert pitch value(s) from Hz to the unit. The mel and ERB scales
+    follow the session's compat setting; an unknown unit raises ValueError
+    (see praatfan/_units.py)."""
+    from ._units import convert_pitch_unit
+    return convert_pitch_unit(value, unit, _session_compat())
 
 
 def _is_undefined(value, undefined_value) -> bool:
@@ -519,13 +518,30 @@ def _call_pitch(obj: Any, command: str, args: tuple) -> Any:
         }
         interp = interp_map.get(interpolation.lower() if isinstance(interpolation, str) else "linear", "linear")
 
+        _convert_pitch_unit(100.0, unit)  # an unknown unit fails here, voiced or not
+        compat = _session_compat()
         # Try native method first
         if hasattr(obj, 'get_value_at_time'):
-            return obj.get_value_at_time(time, unit=unit, interpolation=interp)
+            try:
+                return obj.get_value_at_time(time, unit=unit, interpolation=interp, compat=compat)
+            except TypeError:
+                # an object without the compat argument (parselmouth's own
+                # Pitch converts by itself)
+                try:
+                    return obj.get_value_at_time(time, unit=unit, interpolation=interp)
+                except TypeError:
+                    pass
 
         # Fall back to manual interpolation
         times = _get_pitch_times(obj)
-        values = _get_pitch_values(obj)
+        values = np.asarray(_get_pitch_values(obj), dtype=float)
+        if compat:
+            # Praat's query interpolates the converted values (unvoiced
+            # frames are marked nan, which the interpolation skips)
+            voiced = np.isfinite(values) & (values > 0)
+            converted = np.full(len(values), np.nan)
+            converted[voiced] = _convert_pitch_unit(values[voiced], unit)
+            return _interpolate_at_time(times, converted, time, interp, undefined_value=np.nan)
         result = _interpolate_at_time(times, values, time, interp, undefined_value=0.0)
         if result is not None:
             return _convert_pitch_unit(result, unit)
@@ -708,6 +724,10 @@ def _call_formant(obj: Any, command: str, args: tuple) -> Any:
         }
         interp = interp_map.get(interpolation.lower() if isinstance(interpolation, str) else "linear", "linear")
 
+        unit_name = unit.strip().lower() if isinstance(unit, str) else None
+        if unit_name not in ("hertz", "bark"):
+            raise ValueError(f"unknown formant unit {unit!r} (expected Hertz or Bark)")
+
         # Try native method first
         if hasattr(obj, 'get_value_at_time'):
             return obj.get_value_at_time(formant_number, time, unit=unit, interpolation=interp)
@@ -717,6 +737,8 @@ def _call_formant(obj: Any, command: str, args: tuple) -> Any:
         values = _get_formant_values(obj, formant_number)
         result = _interpolate_at_time(times, values, time, interp, undefined_value=np.nan)
         if result is not None and not np.isnan(result):
+            if unit_name == "bark":
+                return float(7.0 * np.arcsinh(result / 650.0))
             return float(result)
         return None
 
@@ -733,6 +755,9 @@ def _call_formant(obj: Any, command: str, args: tuple) -> Any:
             "none": "nearest"
         }
         interp = interp_map.get(interpolation.lower() if isinstance(interpolation, str) else "linear", "linear")
+
+        if not (isinstance(unit, str) and unit.strip().lower() == "hertz"):
+            raise ValueError(f"bandwidths are given in Hertz only; got unit {unit!r}")
 
         # Try native method first
         if hasattr(obj, 'get_bandwidth_at_time'):

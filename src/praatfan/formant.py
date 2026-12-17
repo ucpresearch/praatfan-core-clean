@@ -207,7 +207,7 @@ class Formant:
             # Bark scale conversion
             return float(7.0 * np.log(value / 650.0 + np.sqrt(1 + (value / 650.0) ** 2)))
         else:
-            return float(value)
+            raise ValueError(f"unknown formant unit {unit!r} (expected Hertz or Bark)")
 
     def get_bandwidth_at_time(
         self,
@@ -228,6 +228,8 @@ class Formant:
         Returns:
             Bandwidth, or None if not present
         """
+        if unit.strip().lower() != "hertz":
+            raise ValueError(f"bandwidths are given in Hertz only; got unit {unit!r}")
         if self.n_frames == 0:
             return None
 

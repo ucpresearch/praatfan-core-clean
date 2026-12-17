@@ -147,19 +147,26 @@ class Pitch:
         self,
         time: float,
         unit: str = "Hertz",
-        interpolation: str = "linear"
+        interpolation: str = "linear",
+        compat: bool = False
     ) -> Optional[float]:
         """
         Get pitch value at a specific time.
 
         Args:
             time: Time in seconds
-            unit: Unit for result ("Hertz", "semitones", etc.)
+            unit: "Hertz", "semitones" (re 100 Hz) or "semitones re <n> Hz",
+                "mel", "ERB", "logHertz". An unknown unit raises ValueError.
             interpolation: Interpolation method ("linear", "nearest")
+            compat: True uses the mel and ERB scales Praat's output follows
+                and interpolates in the unit, as Praat's query does
+                (see praatfan/_units.py)
 
         Returns:
             Pitch value, or None if unvoiced or outside range
         """
+        from ._units import convert_pitch_unit
+        convert_pitch_unit(100.0, unit, compat)  # an unknown unit fails here, voiced or not
         if self.n_frames == 0:
             return None
 
@@ -199,23 +206,16 @@ class Pitch:
                     value = f1.frequency
                 else:
                     return None
+            elif compat:
+                # Praat's query interpolates the converted values
+                return float(convert_pitch_unit(f1.frequency, unit, True) * (1 - frac)
+                             + convert_pitch_unit(f2.frequency, unit, True) * frac)
             else:
                 value = f1.frequency * (1 - frac) + f2.frequency * frac
         else:
             raise ValueError(f"Unknown interpolation method: {interpolation}")
 
-        # Convert units if needed
-        if unit.lower() == "hertz":
-            return float(value)
-        elif unit.lower() == "semitones":
-            # Semitones relative to 100 Hz
-            return float(12.0 * np.log2(value / 100.0))
-        elif unit.lower() == "mel":
-            return float(1127.0 * np.log(1.0 + value / 700.0))
-        elif unit.lower() == "erb":
-            return float(21.4 * np.log10(0.00437 * value + 1.0))
-        else:
-            return float(value)
+        return float(convert_pitch_unit(value, unit, compat))
 
     def get_strength_at_time(self, time: float, interpolation: str = "linear") -> Optional[float]:
         """

@@ -103,7 +103,9 @@ The setting applies to whichever engine runs; on a GPL engine it is a no-op.
 - Python: `compat=` on every analysis method of `praatfan.Sound` wins, then
   `praatfan.set_compat()` / `set_backend(name, compat="praat")`, then
   `PRAATFAN_COMPAT`, then `compat = "praat"` in `praatfan.toml` or
-  `~/.praatfan/config.toml`. `call()` follows the session setting.
+  `~/.praatfan/config.toml`. `call()` follows the session setting,
+  including for pitch queries in mel and ERB, which use Praat's scales
+  under `"praat"` (the pipe has no unit queries).
   praatfan, praatfan_rust (`compat=True` on its methods) and praatfan_wasm
   apply it; parselmouth and praatfan_gpl ignore it. The `*_referenced`
   methods replace Praat's amplitude reference by design: there it is ignored
