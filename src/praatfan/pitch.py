@@ -481,6 +481,103 @@ def _brent_max(f, a: float, b: float, tol: float = 1e-10, max_iter: int = 100):
     return x, -fx
 
 
+def _compat_cc_correlation(samples: np.ndarray, t: float, sample_rate: float,
+                           pitch_floor: float, periods: float):
+    """Forward cross-correlation of one frame in the form that reproduces
+    Praat's output (compat="praat"; derived from Praat's output alone in
+    scripts/cleanroom/pitch_cc_frames, docs/compat-findings.md).
+
+    The fixed segment has M = 2 floor(periods * P / 2) - 2 samples and
+    starts (periods + 1) / 2 periods before t; the second segment moves
+    forward by the lag. The mean removed is the plain mean of the 2 floor(P)
+    samples around t. r is returned for lags 0..M; it is 0 past
+    min(M, floor(M / periods) + 2).
+    """
+    dx = 1.0 / sample_rate
+    period = sample_rate / pitch_floor
+    half_duration = 0.5 * (periods + 1.0) / pitch_floor
+    centre = int(np.floor((t - 0.5 * dx) / dx))
+    start = max(0, int(np.floor((t - half_duration - 0.5 * dx) / dx)))
+    segment = 2 * int(np.floor(periods * period / 2.0)) - 2
+    r = np.zeros(max(segment, 0) + 1)
+    if segment < 1:
+        return r, segment
+    last_lag = min(segment, int(np.floor(segment / periods)) + 2)
+    whole_period = int(np.floor(period))
+    around = samples[max(0, centre - whole_period + 1):max(0, centre + whole_period + 1)]
+    mean = float(np.mean(around)) if len(around) else 0.0
+    span = np.zeros(segment + last_lag)
+    available = samples[start:start + segment + last_lag]
+    span[:len(available)] = available - mean
+    fixed = span[:segment]
+    fixed_energy = float(np.dot(fixed, fixed))
+    cumulative = np.concatenate(([0.0], np.cumsum(span * span)))
+    for lag in range(last_lag + 1):
+        product = fixed_energy * (cumulative[lag + segment] - cumulative[lag])
+        if product > 0.0:
+            r[lag] = float(np.dot(fixed, span[lag:lag + segment])) / np.sqrt(product)
+    return r, segment
+
+
+def _compat_cc_value(r: np.ndarray, lag: float, segment: int, depth: int) -> float:
+    """r at a fractional lag: eq. 22 with depth min(depth, segment -
+    floor(lag)), lags below 0 mirrored and lags past the segment left out;
+    a cubic through the four neighbours at depth 2, a line at depth 1."""
+    if lag >= segment:
+        return float(r[segment])
+    whole = int(np.floor(lag))
+    fraction = lag - whole
+    usable_depth = max(1, min(depth, segment - whole))
+    if usable_depth >= 3:
+        if fraction == 0.0:
+            return float(r[whole])
+        n = np.arange(1, usable_depth + 1)
+        left_index = whole - n + 1
+        right_index = whole + n
+        left_phase = fraction + n - 1
+        right_phase = (1.0 - fraction) + n - 1
+        left_weight = np.sinc(left_phase) * (0.5 + 0.5 * np.cos(np.pi * left_phase / (fraction + usable_depth)))
+        right_weight = np.sinc(right_phase) * (0.5 + 0.5 * np.cos(np.pi * right_phase / ((1.0 - fraction) + usable_depth)))
+        keep = np.abs(left_index) < len(r)
+        total = float(np.dot(r[np.abs(left_index[keep])], left_weight[keep]))
+        keep = right_index < len(r)
+        return total + float(np.dot(r[right_index[keep]], right_weight[keep]))
+    if usable_depth == 2:
+        y0, y1, y2, y3 = r[whole - 1], r[whole], r[whole + 1], r[whole + 2]
+        return float(0.5 * (2.0 * y1 + (-y0 + y2) * fraction
+                            + (2.0 * y0 - 5.0 * y1 + 4.0 * y2 - y3) * fraction ** 2
+                            + (-y0 + 3.0 * y1 - 3.0 * y2 + y3) * fraction ** 3))
+    return float(r[whole] * (1.0 - fraction) + r[whole + 1] * fraction)
+
+
+def _compat_cc_candidates(r: np.ndarray, segment: int, sample_rate: float, n_keep: int,
+                          voicing_threshold: float, octave_cost: float,
+                          pitch_floor: float, pitch_ceiling: float, deep: bool):
+    """Voiced candidates of a compat cross-correlation frame: sampled
+    maxima from lag 2 to segment - 1 (and not past one period of the
+    floor) above VoicingThreshold / 2, refined with eq. 22. The depth is
+    700 when `deep` (Praat's "very accurate", and harmonicity) or when the
+    parabola through the three samples peaks below lag 10/3, else 70. A
+    refined height above 1 is reported as its inverse. Ranking as in
+    _compat_candidates. Returns ([(frequency, height)], highest sampled r)."""
+    candidates = []
+    top = min(int(np.floor(sample_rate / pitch_floor)), segment - 1)
+    for m in range(2, top + 1):
+        if r[m] > r[m - 1] and r[m] >= r[m + 1] and r[m] > 0.5 * voicing_threshold:
+            curvature = r[m - 1] - 2.0 * r[m] + r[m + 1]
+            vertex = m + 0.5 * (r[m - 1] - r[m + 1]) / curvature if curvature != 0.0 else float(m)
+            depth = 700 if (deep or vertex < 10.0 / 3.0) else COMPAT_SINC_DEPTH
+            lag, h = _brent_max(lambda q: _compat_cc_value(r, q, segment, depth), m - 1.0, m + 1.0)
+            if h > 1.0:
+                h = 1.0 / h
+            if lag > 0:
+                candidates.append((sample_rate / lag, h))
+    candidates.sort(key=lambda c: -(c[1] + octave_cost * np.log2(c[0] / pitch_floor)))
+    candidates = [c for c in candidates[:n_keep] if c[0] <= pitch_ceiling]
+    candidates.sort(key=lambda c: -c[1])
+    return candidates
+
+
 def _compat_candidates(normalized_correlation: np.ndarray, max_lag: int, sample_rate: float, n_keep: int,
                       voicing_threshold: float, octave_cost: float,
                       pitch_floor: float, pitch_ceiling: float, mirror: bool = True,
@@ -1030,30 +1127,23 @@ def sound_to_pitch(
                                                      max_candidates=n_voiced,
                                                      local_intensity=local_intensity,
                                                      apply_intensity_adjustment=apply_intensity_adjustment)
+        elif compat:
+            # CC, compat: segment, mean, lag range and refinement as derived
+            # from Praat's output (scripts/cleanroom/pitch_cc_frames)
+            correlation, segment = _compat_cc_correlation(samples, t, sample_rate, pitch_floor,
+                                                          periods_per_window - 1.0)
+            top = min(max_lag, len(correlation) - 1)
+            max_correlation = (min(1.0, float(np.max(correlation[min_lag:top + 1])))
+                               if min_lag <= top else 0.0)
+            peaks = _compat_cc_candidates(correlation, segment, sample_rate, n_voiced,
+                                          voicing_threshold, octave_cost,
+                                          pitch_floor, pitch_ceiling, deep=bool(very_accurate))
         else:
             # CC: Full-frame cross-correlation on raw samples
-            # compat: lags past max_lag too, for the eq. 22 interpolation
             r = _compute_forward_cross_correlation(samples, center_sample,
                                                    half_window_samples, cc_segment_samples,
-                                                   frame_mean,
-                                                   max_lag + COMPAT_SINC_DEPTH if compat else max_lag)
-            if compat:
-                correlation = np.asarray(r, dtype=float)
-                max_correlation = (min(1.0, float(np.max(correlation[min_lag:max_lag + 1])))
-                              if min_lag <= max_lag and len(correlation) > min_lag else 0.0)
-                # Black-box (2026-12-09, tones of integer period swept past
-                # the floor at 36 rate/floor settings): a CC peak counts only
-                # if its sampled maximum lies at or below the largest odd lag
-                # <= floor(sr/floor) - 3.
-                last_candidate_lag = max_lag - 3
-                if last_candidate_lag % 2 == 0:
-                    last_candidate_lag -= 1
-                peaks = _compat_candidates(correlation, max_lag, sample_rate, n_voiced,
-                                          voicing_threshold, octave_cost,
-                                          pitch_floor, pitch_ceiling, mirror=False,
-                                          top_lag=last_candidate_lag)
-            else:
-                peaks, max_correlation = _find_cc_peaks(r, min_lag, max_lag, sample_rate, n_voiced)
+                                                   frame_mean, max_lag)
+            peaks, max_correlation = _find_cc_peaks(r, min_lag, max_lag, sample_rate, n_voiced)
 
         # Create candidates list
         candidates = []

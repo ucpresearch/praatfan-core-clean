@@ -820,6 +820,147 @@ pub(crate) fn eq22_sum<F: Fn(isize) -> f64>(at: F, i0: isize, fraction_left: f64
     sum
 }
 
+/// Forward cross-correlation of one frame in the form that reproduces
+/// Praat's output (compat; derived from Praat's output alone in
+/// `scripts/cleanroom/pitch_cc_frames`, see `docs/compat-findings.md`).
+///
+/// The fixed segment has M = 2 floor(periods * P / 2) - 2 samples and starts
+/// (periods + 1) / 2 periods before `t`; the second segment moves forward by
+/// the lag. The mean removed is the plain mean of the 2 floor(P) samples
+/// around `t`. Returns r for lags 0..=M (0 past min(M, floor(M / periods) + 2))
+/// and M.
+fn compat_cc_correlation(
+    samples: &[f64],
+    t: f64,
+    sample_rate: f64,
+    pitch_floor: f64,
+    periods: f64,
+    span: &mut Vec<f64>,
+) -> (Vec<f64>, usize) {
+    let dx = 1.0 / sample_rate;
+    let period = sample_rate / pitch_floor;
+    let half_duration = 0.5 * (periods + 1.0) / pitch_floor;
+    let n = samples.len() as isize;
+    let centre = libm::floor((t - 0.5 * dx) / dx) as isize;
+    let start = (libm::floor((t - half_duration - 0.5 * dx) / dx) as isize).max(0);
+    let segment = 2 * libm::floor(periods * period / 2.0) as isize - 2;
+    if segment < 1 {
+        return (vec![0.0; 1], 0);
+    }
+    let segment = segment as usize;
+    let mut r = vec![0.0; segment + 1];
+    let last_lag = segment.min(libm::floor(segment as f64 / periods) as usize + 2);
+    let whole_period = libm::floor(period) as isize;
+    let lo = (centre - whole_period + 1).clamp(0, n) as usize;
+    let hi = (centre + whole_period + 1).clamp(0, n) as usize;
+    let mean = if hi > lo {
+        samples[lo..hi].iter().sum::<f64>() / (hi - lo) as f64
+    } else {
+        0.0
+    };
+    span.clear();
+    span.resize(segment + last_lag, 0.0);
+    for (j, v) in span.iter_mut().enumerate() {
+        let k = start + j as isize;
+        if k < n {
+            *v = samples[k as usize] - mean;
+        }
+    }
+    let fixed_energy: f64 = span[..segment].iter().map(|v| v * v).sum();
+    let mut shifted_energy = fixed_energy;
+    for lag in 0..=last_lag {
+        if lag > 0 {
+            // the moving segment drops its first sample and gains one
+            shifted_energy += span[lag + segment - 1] * span[lag + segment - 1] - span[lag - 1] * span[lag - 1];
+        }
+        let product = fixed_energy * shifted_energy;
+        if product > 0.0 {
+            let mut dot = 0.0;
+            for j in 0..segment {
+                dot += span[j] * span[lag + j];
+            }
+            r[lag] = dot / product.sqrt();
+        }
+    }
+    (r, segment)
+}
+
+/// r at a fractional lag for a compat cross-correlation frame: eq. 22 with
+/// depth min(depth, segment - floor(lag)), lags below 0 mirrored and lags
+/// past the segment left out; a cubic through the four neighbours at depth
+/// 2, a line at depth 1.
+fn compat_cc_value(r: &[f64], lag: f64, segment: usize, depth: usize) -> f64 {
+    if lag >= segment as f64 {
+        return r[segment];
+    }
+    let whole = libm::floor(lag) as isize;
+    let fraction = lag - whole as f64;
+    let usable_depth = (depth as isize).min(segment as isize - whole).max(1);
+    let len = r.len() as isize;
+    let at = |i: isize| if i.abs() < len { r[i.unsigned_abs()] } else { 0.0 };
+    if usable_depth >= 3 {
+        return eq22_sum(at, whole, fraction, usable_depth);
+    }
+    if usable_depth == 2 {
+        let (y0, y1, y2, y3) = (at(whole - 1), at(whole), at(whole + 1), at(whole + 2));
+        return 0.5
+            * (2.0 * y1
+                + (-y0 + y2) * fraction
+                + (2.0 * y0 - 5.0 * y1 + 4.0 * y2 - y3) * fraction * fraction
+                + (-y0 + 3.0 * y1 - 3.0 * y2 + y3) * fraction * fraction * fraction);
+    }
+    at(whole) * (1.0 - fraction) + at(whole + 1) * fraction
+}
+
+/// Voiced candidates of a compat cross-correlation frame: sampled maxima
+/// from lag 2 to segment - 1 (and not past one period of the floor) above
+/// VoicingThreshold / 2, refined with eq. 22. The depth is 700 when `deep`
+/// (Praat's "very accurate", and harmonicity) or when the parabola through
+/// the three samples peaks below lag 10/3, else 70. A refined height above
+/// 1 is reported as its inverse. Ranking as in [`compat_candidates`].
+#[allow(clippy::too_many_arguments)]
+fn compat_cc_candidates(
+    r: &[f64],
+    segment: usize,
+    sample_rate: f64,
+    n_keep: usize,
+    voicing_threshold: f64,
+    octave_cost: f64,
+    pitch_floor: f64,
+    pitch_ceiling: f64,
+    deep: bool,
+) -> Vec<(f64, f64)> {
+    let mut candidates: Vec<(f64, f64)> = Vec::new();
+    if segment < 3 {
+        return candidates;
+    }
+    let top = (libm::floor(sample_rate / pitch_floor) as usize).min(segment - 1);
+    for m in 2..=top {
+        if r[m] > r[m - 1] && r[m] >= r[m + 1] && r[m] > 0.5 * voicing_threshold {
+            let curvature = r[m - 1] - 2.0 * r[m] + r[m + 1];
+            let vertex = if curvature != 0.0 {
+                m as f64 + 0.5 * (r[m - 1] - r[m + 1]) / curvature
+            } else {
+                m as f64
+            };
+            let depth = if deep || vertex < 10.0 / 3.0 { 700 } else { COMPAT_SINC_DEPTH };
+            let (lag, mut h) = brent_max(|q| compat_cc_value(r, q, segment, depth), m as f64 - 1.0, m as f64 + 1.0);
+            if h > 1.0 {
+                h = 1.0 / h;
+            }
+            if lag > 0.0 {
+                candidates.push((sample_rate / lag, h));
+            }
+        }
+    }
+    let key = |c: &(f64, f64)| -(c.1 + octave_cost * libm::log2(c.0 / pitch_floor));
+    candidates.sort_by(|a, b| key(a).total_cmp(&key(b)));
+    candidates.truncate(n_keep);
+    candidates.retain(|c| c.0 <= pitch_ceiling);
+    candidates.sort_by(|a, b| (-a.1).total_cmp(&-b.1));
+    candidates
+}
+
 /// Maximize `f` on [a, b] by Brent's method (golden section plus parabolic
 /// steps; Press et al., Numerical Recipes, `brent`). Returns (x, f(x)).
 fn brent_max<F: Fn(f64) -> f64>(f: F, mut a: f64, mut b: f64) -> (f64, f64) {
@@ -1668,36 +1809,30 @@ pub fn sound_to_pitch_internal_compat(
                 }
             }
             PitchMethod::Cc => {
-                // CC method: forward cross-correlation (one-period segment)
-                // compat: lags past max_lag too, for the eq. 22 interpolation
-                let lags = if compat { max_lag + COMPAT_SINC_DEPTH } else { max_lag };
-                let r = compute_forward_cross_correlation(
-                    samples, center_sample, half_window_samples, cc_segment_samples,
-                    frame_mean, lags, cc_ext,
-                );
                 if compat {
-                    let raw = if min_lag <= max_lag && r.len() > min_lag {
-                        r[min_lag..=max_lag.min(r.len() - 1)]
-                            .iter()
-                            .fold(f64::NEG_INFINITY, |m, &x| m.max(x))
-                            .min(1.0)
+                    // compat: segment, mean, lag range and refinement as
+                    // derived from Praat's output
+                    // (scripts/cleanroom/pitch_cc_frames)
+                    let (r, segment) = compat_cc_correlation(
+                        samples, t, sample_rate, pitch_floor, periods_per_window - 1.0, cc_ext,
+                    );
+                    let top = max_lag.min(r.len() - 1);
+                    let raw = if min_lag <= top {
+                        r[min_lag..=top].iter().fold(f64::NEG_INFINITY, |m, &x| m.max(x)).min(1.0)
                     } else {
                         0.0
                     };
-                    // Black-box (2026-12-09, 36 rate/floor settings): a CC
-                    // peak counts only if its sampled maximum lies at or
-                    // below the largest odd lag <= floor(sr / floor) - 3
-                    let mut last_candidate_lag = max_lag as isize - 3;
-                    if last_candidate_lag % 2 == 0 {
-                        last_candidate_lag -= 1;
-                    }
-                    let peaks = compat_candidates(
-                        &r, max_lag, sample_rate, n_voiced, voicing_threshold,
-                        octave_cost, pitch_floor, pitch_ceiling, false,
-                        Some(last_candidate_lag.max(0) as usize),
+                    let peaks = compat_cc_candidates(
+                        &r, segment, sample_rate, n_voiced, voicing_threshold,
+                        octave_cost, pitch_floor, pitch_ceiling, very_accurate,
                     );
                     (peaks, raw)
                 } else {
+                    // CC method: forward cross-correlation (one-period segment)
+                    let r = compute_forward_cross_correlation(
+                        samples, center_sample, half_window_samples, cc_segment_samples,
+                        frame_mean, max_lag, cc_ext,
+                    );
                     find_cc_peaks(&r, min_lag, max_lag, sample_rate, n_voiced)
                 }
             }

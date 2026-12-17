@@ -1026,6 +1026,28 @@ length × rate.
   1e-11 Hz, including probes that make the outermost samples dominate;
   the forms with N/2 or (N − 1)/2 in the denominator are off by 1 to 90 Hz.
 
+**Applied to compat (2026-12-17).** Both engines now use the pitch (cc)
+and harmonicity (cc) rules above, and the formant window's edge value.
+On the dev set (`score.py rust_compat`):
+
+| | before | after |
+|---|---|---|
+| pitch CC F0, p99 / max | 0.016 / 4.9 Hz | under 5e-5 / 0.001 Hz |
+| pitch CC voicing disagreements | 8 | 10 of 242,376 |
+| harmonicity CC, p99 / max | 2.5 / 16 dB | under 5e-4 / 0.003 dB |
+| harmonicity CC state disagreements | 194 | 8 of 80,817 |
+| formant F1, p99 / max | 0.0011 / 0.66 Hz | under 5e-5 / under 5e-4 Hz |
+
+One rule was not taken over. The agent's formant window length,
+2·floor(W), is wrong when W has a fraction of 0.5 or more: at 11 kHz and
+a 0.0217 s window it gives 476 samples and F1 0.7 Hz off, where
+floor(2·window/dx) = 477 gives 1e-10 Hz. Compat keeps floor(2·window/dx),
+now divided by the sample period (0.0213 s at 10 kHz is 426 samples that
+way and 425 when multiplied by the rate; Praat uses 426). Of ten forms
+tried for the first sample of a frame, the one in use is the best; it
+still misses 18 of 2,912 frames at six unusual settings, all frames whose
+position falls exactly between two samples.
+
 **Resample, precision 1:** linear interpolation between the two
 neighbouring samples (1e-13, 33 settings), 0 for output positions outside
 the first and last sample centres. Not used by any analysis.

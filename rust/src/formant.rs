@@ -1406,16 +1406,17 @@ fn interpolate_eq22(
     chunks.concat()
 }
 
-/// The Gaussian that reproduces Praat's formant output (compat, black-box
-/// 2026-12-08): exp(-12 x^2) with x = (i - mid) / (mid + 1), edge value subtracted on the
-/// same scale, mid = (n - 1) / 2.
+/// The Gaussian that reproduces Praat's formant output (compat):
+/// exp(-12 x^2) with x = (i - mid) / (mid + 1), mid = (n - 1) / 2, less its
+/// value at x = 1, so the outermost samples keep a small weight (2026-12-17:
+/// F1 within 1e-12 Hz of Praat; subtracting the value at the outermost
+/// sample instead left 1e-5 Hz. `scripts/cleanroom/pitch_cc_frames` s85).
 fn gaussian_window_compat(n: usize) -> Vec<f64> {
     if n <= 1 {
         return vec![1.0];
     }
     let mid = (n as f64 - 1.0) / 2.0;
-    let e = mid / (mid + 1.0);
-    let edge = libm::exp(-12.0 * e * e);
+    let edge = libm::exp(-12.0);
     (0..n)
         .map(|i| {
             let x = (i as f64 - mid) / (mid + 1.0);
@@ -1577,8 +1578,10 @@ pub fn sound_to_formant_burg_compat(
     // compat: the whole samples that fit, floor (black-box against Praat
     // 6.1.38, 2026-12-10: F1 median 1e-5 Hz at ten window/ceiling pairs; a
     // rounded length gave 0.3 Hz whenever it was one sample longer).
+    // Divided by the sample period, not multiplied by the rate: the two
+    // differ when the length is a whole number of samples.
     let mut window_samples = if compat {
-        (physical_window_duration * sample_rate).floor() as usize
+        libm::floor(physical_window_duration / dx) as usize
     } else {
         (physical_window_duration * sample_rate).round() as usize
     };

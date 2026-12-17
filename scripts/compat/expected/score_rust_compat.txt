@@ -1,18 +1,18 @@
-fmt      all      | frames 129012 | n_mismatch 0 | dF1 med 0.00001 p99 0.0011 max 0.658 | dF2 med 0.00002 p99 0.0011 max 0.136 | dF3 med 0.00002 p99 0.0011 max 0.374 | files 70
-fmt      buckeye  | frames 95920 | n_mismatch 0 | dF1 med 0.00001 p99 0.0008 max 0.146 | dF2 med 0.00002 p99 0.0009 max 0.084 | dF3 med 0.00003 p99 0.0009 max 0.374 | files 10
-fmt      timit    | frames 33092 | n_mismatch 0 | dF1 med 0.00001 p99 0.0019 max 0.658 | dF2 med 0.00002 p99 0.0020 max 0.136 | dF3 med 0.00002 p99 0.0018 max 0.190 | files 60
+fmt      all      | frames 129012 | n_mismatch 0 | dF1 med 0.00000 p99 0.0000 max 0.000 | dF2 med 0.00000 p99 0.0000 max 0.000 | dF3 med 0.00000 p99 0.0000 max 0.000 | files 70
+fmt      buckeye  | frames 95920 | n_mismatch 0 | dF1 med 0.00000 p99 0.0000 max 0.000 | dF2 med 0.00000 p99 0.0000 max 0.000 | dF3 med 0.00000 p99 0.0000 max 0.000 | files 10
+fmt      timit    | frames 33092 | n_mismatch 0 | dF1 med 0.00000 p99 0.0000 max 0.000 | dF2 med 0.00000 p99 0.0000 max 0.000 | dF3 med 0.00000 p99 0.0000 max 0.000 | files 60
 hnr_ac   all      | frames 80164 | state_disagree 295 | ref_floor_arm_finite 83 | ref_finite_arm_floor 130 | dH mean -0.0175 med|.| 0.0016 p99|.| 0.099 max 28.892 | files 70
 hnr_ac   buckeye  | frames 59890 | state_disagree 245 | ref_floor_arm_finite 68 | ref_finite_arm_floor 103 | dH mean -0.0289 med|.| 0.0026 p99|.| 0.160 max 28.892 | files 10
 hnr_ac   timit    | frames 20274 | state_disagree 50 | ref_floor_arm_finite 15 | ref_finite_arm_floor 27 | dH mean -0.0023 med|.| 0.0009 p99|.| 0.026 max 0.152 | files 60
-hnr_cc   all      | frames 80817 | state_disagree 194 | ref_floor_arm_finite 20 | ref_finite_arm_floor 109 | dH mean -0.0537 med|.| 0.0001 p99|.| 2.503 max 15.975 | files 70
-hnr_cc   buckeye  | frames 59980 | state_disagree 124 | ref_floor_arm_finite 8 | ref_finite_arm_floor 51 | dH mean -0.0289 med|.| 0.0000 p99|.| 0.818 max 8.874 | files 10
-hnr_cc   timit    | frames 20837 | state_disagree 70 | ref_floor_arm_finite 12 | ref_finite_arm_floor 58 | dH mean -0.0874 med|.| 0.0001 p99|.| 3.999 max 15.975 | files 60
+hnr_cc   all      | frames 80817 | state_disagree 8 | ref_floor_arm_finite 8 | ref_finite_arm_floor 0 | dH mean -0.0000 med|.| 0.0000 p99|.| 0.000 max 0.003 | files 70
+hnr_cc   buckeye  | frames 59980 | state_disagree 7 | ref_floor_arm_finite 7 | ref_finite_arm_floor 0 | dH mean -0.0000 med|.| 0.0000 p99|.| 0.000 max 0.003 | files 10
+hnr_cc   timit    | frames 20837 | state_disagree 1 | ref_floor_arm_finite 1 | ref_finite_arm_floor 0 | dH mean +0.0000 med|.| 0.0000 p99|.| 0.000 max 0.000 | files 60
 int      all      | frames 100692 | finite_mismatch 0 | dI mean -0.0000 med|.| 0.0000 p99|.| 0.000 max 0.000 | files 70
 int      buckeye  | frames 74930 | finite_mismatch 0 | dI mean -0.0000 med|.| 0.0000 p99|.| 0.000 max 0.000 | files 10
 int      timit    | frames 25762 | finite_mismatch 0 | dI mean +0.0000 med|.| 0.0000 p99|.| 0.000 max 0.000 | files 60
 pitch_ac all      | frames 80724 | ref_only 45 | arm_only 63 | both 26779 | octave 28 | dF0 med 0.00001 p99 0.0082 max 3.093 | dS mean +0.0002 med|.| 0.0000 p99|.| 0.008 max 0.219 | files 70
 pitch_ac buckeye  | frames 59970 | ref_only 31 | arm_only 53 | both 16467 | octave 28 | dF0 med 0.00004 p99 0.0152 max 3.093 | dS mean +0.0004 med|.| 0.0001 p99|.| 0.014 max 0.219 | files 10
 pitch_ac timit    | frames 20754 | ref_only 14 | arm_only 10 | both 10312 | octave 0 | dF0 med 0.00000 p99 0.0003 max 0.007 | dS mean +0.0000 med|.| 0.0000 p99|.| 0.001 max 0.121 | files 60
-pitch_cc all      | frames 242376 | ref_only 2 | arm_only 6 | both 82269 | octave 2 | dF0 med 0.00000 p99 0.0161 max 4.889 | dS mean -0.0000 med|.| 0.0000 p99|.| 0.000 max 0.016 | files 70
-pitch_cc buckeye  | frames 179930 | ref_only 1 | arm_only 4 | both 50326 | octave 0 | dF0 med 0.00000 p99 0.0211 max 0.406 | dS mean -0.0000 med|.| 0.0000 p99|.| 0.000 max 0.016 | files 10
-pitch_cc timit    | frames 62446 | ref_only 1 | arm_only 2 | both 31943 | octave 2 | dF0 med 0.00000 p99 0.0090 max 4.889 | dS mean -0.0000 med|.| 0.0000 p99|.| 0.000 max 0.014 | files 60
+pitch_cc all      | frames 242376 | ref_only 7 | arm_only 3 | both 82264 | octave 0 | dF0 med 0.00000 p99 0.0000 max 0.001 | dS mean +0.0000 med|.| 0.0000 p99|.| 0.000 max 0.000 | files 70
+pitch_cc buckeye  | frames 179930 | ref_only 6 | arm_only 3 | both 50321 | octave 0 | dF0 med 0.00000 p99 0.0000 max 0.001 | dS mean +0.0000 med|.| 0.0000 p99|.| 0.000 max 0.000 | files 10
+pitch_cc timit    | frames 62446 | ref_only 1 | arm_only 0 | both 31943 | octave 0 | dF0 med 0.00000 p99 0.0000 max 0.000 | dS mean +0.0000 med|.| 0.0000 p99|.| 0.000 max 0.000 | files 60

@@ -290,14 +290,17 @@ def _gaussian_window(n: int) -> np.ndarray:
 
 
 def _gaussian_window_compat(n: int) -> np.ndarray:
-    """compat="praat": the Gaussian that reproduces Praat's formant output
-    (black-box, 2026-12-08): exp(-12 x^2) with x = (i - mid) / (mid + 1), edge value
-    subtracted on the same scale, mid = (n - 1) / 2."""
+    """compat="praat": the Gaussian that reproduces Praat's formant output:
+    exp(-12 x^2) with x = (i - mid) / (mid + 1), mid = (n - 1) / 2, less
+    its value at x = 1, so the outermost samples keep a small weight
+    (2026-12-17: F1 within 1e-12 Hz of Praat; subtracting the value at the
+    outermost sample instead left 1e-5 Hz. scripts/cleanroom/pitch_cc_frames
+    s85, docs/compat-findings.md)."""
     if n <= 1:
         return np.array([1.0])
     mid = (n - 1) / 2.0
     x = (np.arange(n) - mid) / (mid + 1.0)
-    edge = np.exp(-12.0 * (mid / (mid + 1.0)) ** 2)
+    edge = np.exp(-12.0)
     return (np.exp(-12.0 * x * x) - edge) / (1.0 - edge)
 
 
@@ -956,7 +959,10 @@ def sound_to_formant_burg(
         # The whole samples that fit, floor (black-box against Praat
         # 6.1.38, 2026-12-10: F1 median 1e-5 Hz at ten window/ceiling pairs;
         # a rounded length gave 0.3 Hz whenever it was one sample longer).
-        window_samples = int(np.floor(physical_window_duration * sample_rate))
+        # Divided by the sample period, not multiplied by the rate: the
+        # two differ when the length is a whole number of samples
+        # (0.0213 s at 10 kHz is 426 samples one way and 425 the other).
+        window_samples = int(np.floor(physical_window_duration / dx))
     else:
         window_samples = rhalf(physical_window_duration * sample_rate)
         if window_samples % 2 == 0:

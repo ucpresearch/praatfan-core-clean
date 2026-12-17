@@ -647,7 +647,9 @@ fn harmonicity_cc_internal(
         false,                     // apply_intensity_adjustment = false for raw correlation
         reference_peak,
         None,
-        false,
+        // compat: harmonicity (cc) refines with the deep interpolation
+        // (scripts/cleanroom/pitch_cc_frames, s31 and s70)
+        compat,
         compat,
     );
 
