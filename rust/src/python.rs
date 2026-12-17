@@ -1426,9 +1426,9 @@ impl PySpectrum {
     }
 
     /// Get band energy.
-    #[pyo3(signature = (band_floor=0.0, band_ceiling=0.0))]
-    fn get_band_energy(&self, band_floor: f64, band_ceiling: f64) -> f64 {
-        self.inner.get_band_energy(band_floor, band_ceiling)
+    #[pyo3(signature = (band_floor=0.0, band_ceiling=0.0, compat=false))]
+    fn get_band_energy(&self, band_floor: f64, band_ceiling: f64, compat: bool) -> f64 {
+        self.inner.get_band_energy_compat(band_floor, band_ceiling, compat)
     }
 
     fn __repr__(&self) -> String {

@@ -366,6 +366,31 @@ impl Spectrum {
     /// # Returns
     ///
     /// Band energy in Pa² s (pressure squared times time)
+    pub fn get_band_energy_compat(&self, f_min: f64, f_max: f64, compat: bool) -> f64 {
+        if !compat {
+            return self.get_band_energy(f_min, f_max);
+        }
+        // compat: each bin counts as a rectangle one bin width wide around
+        // its centre, cut at 0 Hz, at the Nyquist frequency and at the
+        // band's ends. Read from Praat's output on 301 random bands
+        // (scripts/compat/edge_cases.py; docs/compat-findings.md).
+        let f_max = if f_max <= 0.0 { self.f_max } else { f_max };
+        let n_bins = self.n_bins();
+        let nyquist = (n_bins - 1) as f64 * self.df;
+        let mut energy = 0.0;
+        for i in 0..n_bins {
+            let centre = i as f64 * self.df;
+            let low = (centre - 0.5 * self.df).max(0.0).max(f_min);
+            let high = (centre + 0.5 * self.df).min(nyquist).min(f_max);
+            if high > low {
+                energy += 2.0 * (self.real[i].powi(2) + self.imag[i].powi(2)) * (high - low);
+            }
+        }
+        energy
+    }
+
+    /// Band energy, default mode: every whole bin from floor(f_min / df) to
+    /// ceil(f_max / df). `get_band_energy_compat` has Praat's rule.
     pub fn get_band_energy(&self, f_min: f64, f_max: f64) -> f64 {
         // Default f_max to Nyquist if not specified
         let f_max = if f_max <= 0.0 { self.f_max } else { f_max };

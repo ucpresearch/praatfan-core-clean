@@ -204,7 +204,7 @@ class Spectrum:
 
         return mu4 / (mu2 ** 2) - 3.0
 
-    def get_band_energy(self, f_min: float = 0.0, f_max: float = 0.0) -> float:
+    def get_band_energy(self, f_min: float = 0.0, f_max: float = 0.0, compat: bool = False) -> float:
         """
         Compute energy in a frequency band.
 
@@ -216,12 +216,29 @@ class Spectrum:
         Args:
             f_min: Minimum frequency (0 = DC)
             f_max: Maximum frequency (0 = Nyquist)
+            compat: True counts partial bins as Praat does; False (default)
+                counts every whole bin from floor(f_min/df) to ceil(f_max/df)
 
         Returns:
             Band energy (Pa² s)
         """
         if f_max <= 0:
             f_max = self._f_max
+
+        if compat:
+            # Each bin counts as a rectangle one bin width wide around its
+            # centre, cut at 0 Hz, at the Nyquist frequency and at the
+            # band's ends. Read from Praat's output on 301 random bands
+            # (scripts/compat/edge_cases.py; docs/compat-findings.md).
+            nyquist = (self.n_bins - 1) * self._df
+            energy = 0.0
+            for i in range(self.n_bins):
+                centre = i * self._df
+                low = max(centre - 0.5 * self._df, 0.0, f_min)
+                high = min(centre + 0.5 * self._df, nyquist, f_max)
+                if high > low:
+                    energy += 2.0 * (self._real[i] ** 2 + self._imag[i] ** 2) * (high - low)
+            return energy
 
         # Find bin indices for the frequency range
         bin_min = int(np.floor(f_min / self._df))

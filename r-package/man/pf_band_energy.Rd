@@ -13,7 +13,8 @@ pf_band_energy(
   channel = NULL,
   gapless = NULL,
   engine = NULL,
-  on_error = c("stop", "warn")
+  on_error = c("stop", "warn"),
+  compat = NULL
 )
 }
 \arguments{
@@ -48,6 +49,11 @@ first failure, or \code{"warn"}: skip failing files, warn once, and
 list them in \code{attr(result, "errors")}.  A progress bar shows in
 interactive sessions (\code{options(praatfan.progress = FALSE)} hides
 it).}
+
+\item{compat}{\code{"praat"}: on the open engines, a band that
+does not end half-way between two spectrum bins counts the bins at its
+ends in part, as Praat does; \code{"default"} counts them whole.
+\code{NULL} = the session setting (see \code{\link{pf_compat}}).}
 }
 \value{
 A data.frame with one row per time: \code{file}, \code{time},

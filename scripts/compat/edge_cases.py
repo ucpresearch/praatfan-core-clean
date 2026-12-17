@@ -118,6 +118,11 @@ def band_energy():
     ours = Sound(x, sr).to_spectrum(fast=False)
     worst_ours = max(abs(ours.get_band_energy(f1, f2) - whole_bins(f1, f2)) / whole_bins(f1, f2) for f1, f2 in bands)
     print(f"  ours (Python) vs the whole-bins form: {worst_ours:.1e}")
+    worst_compat = 0.0
+    for f1, f2 in bands:
+        ref = call(spectrum, "Get band energy", f1, f2)
+        worst_compat = max(worst_compat, abs(ours.get_band_energy(f1, f2, compat=True) - ref) / max(ref, 1e-300))
+    print(f"  ours (Python, compat) vs Praat: {worst_compat:.1e}")
 
 
 def refusals():

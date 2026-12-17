@@ -708,7 +708,8 @@ class Sound:
         times: "np.ndarray",
         f_min: float,
         f_max: float,
-        window_length: float = 0.025
+        window_length: float = 0.025,
+        compat: bool = False
     ) -> "np.ndarray":
         """
         Compute band energy at specified time points.
@@ -729,6 +730,6 @@ class Sound:
 
         for i, t in enumerate(times):
             spectrum = self.get_spectrum_at_time(t, window_length)
-            energy[i] = spectrum.get_band_energy(f_min, f_max)
+            energy[i] = spectrum.get_band_energy(f_min, f_max, compat=compat)
 
         return energy

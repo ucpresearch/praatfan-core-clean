@@ -49,7 +49,7 @@ Other formats (WAV, FLAC, Ogg, SPHERE) decode the same either way.}
 
 \item{compat}{\code{"praat"} asks the open engines (\code{"open"},
 \code{"wasm"}) to get as close to Praat's own output as they can
-(pitch, harmonicity, intensity, formants; MP3s are then cut as Praat
+(pitch, harmonicity, intensity, formants, band energy; MP3s are then cut as Praat
 cuts them, as with \code{gapless = "praat"}); \code{"default"} keeps their own
 values, which never change between releases.  The GPL engines are
 Praat-compatible already, so there it changes nothing.  \code{NULL}

@@ -109,7 +109,8 @@
 # turns the engine's result into named columns, one value per time sent.
 # Times that are NA give NA rows; times outside the sound give NA with a
 # warning (the engine would measure a clamped window instead).
-.pf_points <- function(wav, times, spec, channel, engine, gapless, collect) {
+.pf_points <- function(wav, times, spec, channel, engine, gapless, collect,
+                       compat = NULL) {
   inp <- .pf_input(wav, channel)
   if (inp$temp) on.exit(unlink(inp$path))
   t <- as.numeric(times)
@@ -117,7 +118,7 @@
   cols <- NULL
   if (length(ok)) {
     spec$times <- I(t[ok] - inp$offset)
-    resp <- pf_analyze(inp$path, list(spec), channel, engine, gapless)
+    resp <- pf_analyze(inp$path, list(spec), channel, engine, gapless, compat)
     got <- collect(resp$results[[1]])
     outside <- spec$times < 0 | spec$times > resp$duration
     if (any(outside)) {

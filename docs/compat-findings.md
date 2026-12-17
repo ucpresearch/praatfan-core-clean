@@ -950,13 +950,13 @@ signals, and the AC strengths differ by about 1e-4 at every depth (CC: 3e-6 near
   do we.
 - **Spectrum band energy:** Praat counts each bin as a rectangle one bin
   width wide around its centre, cut at 0 Hz, at the Nyquist frequency and
-  at the band's ends (2e-14 over 301 random bands). praatfan counts every
+  at the band's ends (1e-13 over 301 random bands). praatfan counts every
   whole bin from floor(f1/df) to ceil(f2/df). The two agree when both ends
   fall half-way between bin centres or cover the whole spectrum; otherwise
   praatfan counts up to about one bin too much at each end, which is large
-  for a band narrower than a few bins. `compat = "praat"` does not cover
-  band energy, so this is a known difference in both modes. A band above
-  the Nyquist frequency is 0 in Praat.
+  for a band narrower than a few bins. `compat = "praat"` uses Praat's
+  rule (both engines, 1e-13 against Praat); the default keeps whole bins.
+  A band above the Nyquist frequency is 0 in Praat.
 - **Refused settings:** Praat refuses one pitch candidate (two are
   accepted), a harmonicity time step of 0, and fewer than 3 periods per
   window for harmonicity (ac).

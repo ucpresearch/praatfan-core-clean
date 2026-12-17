@@ -53,6 +53,7 @@ rescored 2026-12-10).
 | harmonicity CC | ceiling 600 Hz | Nyquist ceiling (Boersma 1993, sec. 4), which matches once Praat's candidate rules are used | median 0.16 → 0.0001 dB, p99 2.6 dB; state disagreements 197 of 80,817 |
 | intensity | Kaiser β = 20; silence = -inf (JSON null) | Kaiser β = 20.2392090 (measured from unit-impulse responses) over the window's exact duration: half width 3.2/min_pitch·sr samples, fraction included, the shape taken at offset / half width; Praat's frame-centre arithmetic; -300 dB | 0.0033 → under 0.0005 dB on every frame; median 7e-10 dB at 45 other settings |
 | formant | resample to floor(n·to/fs) samples, axis at (k + 0.5)/to; frames over the original duration; odd Gaussian window | Praat's resampler (length round(n·to/fs), centred axis, its low-pass cut, eq. 22 interpolation, and Praat's separate spectrum-widening method when the rate exactly doubles; exact to ~1e-14); frames over the resampled sound with Praat's frame times (bit-exact); window of floor(2·window_length·2·ceiling) samples starting at floor(position) − n/2 + 1, Gaussian scaled by (mid + 1) | F1 0.45 → median 1e-5 Hz, p99 0.0011 Hz, max 0.66 Hz; formant-count mismatches 0 of 129,012 frames |
+| band energy | every whole bin from floor(f_min/df) to ceil(f_max/df) | each bin as a rectangle one bin wide around its centre, cut at 0 Hz, the Nyquist frequency and the band's ends | equal to Praat's *Spectrum: Get band energy* to 1e-13 relative on 301 random bands of one spectrum; the default counts up to about one bin too much at each end |
 | spectrogram | plain STFT grid | not implemented: unchanged under compat. Findings so far (grid fits 9/9 settings, values within ~2 %) in docs/compat-findings.md | — |
 | decoding | `gapless` true | `gapless` `"praat"`: Praat's MP3 start and end (frames counted in the file, header frame as silence, first 625 samples and frames without 8 bytes after them dropped) | MP3 length and samples equal Praat's on 244 of 246 test channels (9 rates, 4 encoders; the other 2 are a file damaged mid-stream); not on MPEG-2 intensity stereo, where Praat departs from ffmpeg and lame |
 
@@ -89,10 +90,11 @@ The setting applies to whichever engine runs; on a GPL engine it is a no-op.
 
 - R: `pf_compat("praat")` or `pf_engine(compat = "praat")` for the session
   (stored in `options(praatfan.compat)`), then `PRAATFAN_COMPAT`; `compat =`
-  on `pf_analyze`, `pf_pitch`, `pf_formants`, `pf_intensity` and
-  `pf_harmonicity` wins. Only `"praat"` is sent, and only to `"open"` and
+  on `pf_analyze`, `pf_pitch`, `pf_formants`, `pf_intensity`,
+  `pf_harmonicity` and `pf_band_energy` wins. Only `"praat"` is sent, and
+  only to `"open"` and
   `"wasm"`, and only in a request with an analysis it changes. For the
-  others (spectral moments, band energy, spectrogram, sound) its one effect,
+  others (spectral moments, spectrogram, sound) its one effect,
   on an MP3, is sent as `gapless: "praat"`.
 - Python: `compat=` on every analysis method of `praatfan.Sound` wins, then
   `praatfan.set_compat()` / `set_backend(name, compat="praat")`, then

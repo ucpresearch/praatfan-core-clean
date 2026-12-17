@@ -536,7 +536,7 @@ fn run_analysis(
             })
         }
         "spectral_moments" => spectral_moments_analysis(sound, params),
-        "band_energy" => band_energy_analysis(sound, params),
+        "band_energy" => band_energy_analysis(sound, params, compat),
         "spectrogram" => spectrogram_analysis(sound, params),
         "sound" => sound_samples(sound, params),
         other => Err(format!(
@@ -769,13 +769,17 @@ fn spectral_moments_analysis(
 fn band_energy_analysis(
     sound: &Sound,
     params: serde_json::Value,
+    compat: bool,
 ) -> Result<serde_json::Value, String> {
     let p: BandEnergyParams = parse(params)?;
     check_times(&p.times, p.window_length)?;
     let values = p
         .times
         .iter()
-        .map(|&t| spectrum_at_time(sound, t, p.window_length).get_band_energy(p.f_min, p.f_max))
+        .map(|&t| {
+            spectrum_at_time(sound, t, p.window_length)
+                .get_band_energy_compat(p.f_min, p.f_max, compat)
+        })
         .collect();
     to_value(&ContourResult {
         r#type: "band_energy",
@@ -1050,7 +1054,8 @@ mod tests {
 
     const ALL_COMPAT: &str = r#"[{"type": "pitch_ac"}, {"type": "pitch_cc"},
         {"type": "formant_burg"}, {"type": "intensity"},
-        {"type": "harmonicity_ac"}, {"type": "harmonicity_cc"}]"#;
+        {"type": "harmonicity_ac"}, {"type": "harmonicity_cc"},
+        {"type": "band_energy", "times": [0.5, 1.0], "f_min": 110.0, "f_max": 1003.0}]"#;
 
     #[test]
     fn compat_default_equals_absent_and_is_echoed() {
@@ -1068,7 +1073,7 @@ mod tests {
         let praat = request_compat("praat", ALL_COMPAT);
         assert_eq!(praat["ok"], true, "{}", praat);
         assert_eq!(praat["compat"], "praat");
-        for i in 0..6 {
+        for i in 0..7 {
             assert_ne!(plain["results"][i], praat["results"][i], "analysis {}", i);
         }
     }

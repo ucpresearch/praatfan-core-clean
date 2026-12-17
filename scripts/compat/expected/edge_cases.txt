@@ -22,6 +22,7 @@
   whole spectrum vs sum(x^2) / rate: 0.0e+00
   band above Nyquist (4100 .. 5000 Hz): 0.0
   ours (Python) vs the whole-bins form: 8.4e-16
+  ours (Python, compat) vs Praat: 6.8e-14
 == 5. Settings that Praat refuses ==
   pitch (ac), 1 candidate                    refused
   pitch (ac), 2 candidates                   accepted

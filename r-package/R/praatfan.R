@@ -69,7 +69,7 @@
 #'   Other formats (WAV, FLAC, Ogg, SPHERE) decode the same either way.
 #' @param compat   \code{"praat"} asks the open engines (\code{"open"},
 #'   \code{"wasm"}) to get as close to Praat's own output as they can
-#'   (pitch, harmonicity, intensity, formants; MP3s are then cut as Praat
+#'   (pitch, harmonicity, intensity, formants, band energy; MP3s are then cut as Praat
 #'   cuts them, as with \code{gapless = "praat"}); \code{"default"} keeps their own
 #'   values, which never change between releases.  The GPL engines are
 #'   Praat-compatible already, so there it changes nothing.  \code{NULL}
@@ -465,6 +465,10 @@ pf_spectral_moments <- function(wav, times, window_length = 0.025,
 #' @inheritParams pf_spectral_moments
 #' @param f_min         Lower band edge in Hz (default 0).
 #' @param f_max         Upper band edge in Hz; 0 (default) = Nyquist.
+#' @param compat        \code{"praat"}: on the open engines, a band that
+#'   does not end half-way between two spectrum bins counts the bins at its
+#'   ends in part, as Praat does; \code{"default"} counts them whole.
+#'   \code{NULL} = the session setting (see \code{\link{pf_compat}}).
 #' @return A data.frame with one row per time: \code{file}, \code{time},
 #'   \code{energy} (Pa^2 s).
 #' @examples
@@ -474,7 +478,8 @@ pf_spectral_moments <- function(wav, times, window_length = 0.025,
 #' @export
 pf_band_energy <- function(wav, times, f_min = 0, f_max = 0,
                            window_length = 0.025, channel = NULL, gapless = NULL,
-                           engine = NULL, on_error = c("stop", "warn")) {
+                           engine = NULL, on_error = c("stop", "warn"),
+                           compat = NULL) {
   if (f_min < 0 || (f_max > 0 && f_min >= f_max)) {
     stop("praatfan: need 0 <= f_min < f_max (f_max = 0 means the Nyquist ",
          "frequency); got f_min = ", f_min, ", f_max = ", f_max, call. = FALSE)
@@ -483,10 +488,10 @@ pf_band_energy <- function(wav, times, f_min = 0, f_max = 0,
                window_length = window_length)
   .pf_each(wav, on_error[1], function(w) {
     .pf_points(w, times, spec, channel, engine, gapless,
-               function(r) list(energy = r$values))
+               function(r) list(energy = r$values), compat)
   })
 }
 
 # Analyses that compat = "praat" changes (docs/pipe-compat.md).
 .pf_compat_types <- c("pitch_ac", "pitch_cc", "harmonicity_ac", "harmonicity_cc",
-                      "intensity", "formant_burg")
+                      "intensity", "formant_burg", "band_energy")

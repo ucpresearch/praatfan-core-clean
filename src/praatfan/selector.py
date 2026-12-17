@@ -513,13 +513,18 @@ class UnifiedSpectrum:
             return self._inner.get_kurtosis(power)
         raise ValueError(f"Unknown backend: {self._backend}")
 
-    def get_band_energy(self, f_min: float = 0.0, f_max: float = 0.0) -> float:
-        """Band energy between frequencies."""
+    def get_band_energy(self, f_min: float = 0.0, f_max: float = 0.0, compat=None) -> float:
+        """Band energy between frequencies. ``compat``: None follows the
+        session setting; "praat" counts partial bins as Praat does (open
+        engines; parselmouth and the GPL engine always use their own rule)."""
         if self._backend == "parselmouth":
             return self._inner.get_band_energy(f_min, f_max)
         elif self._backend in _PY_RESULT_BACKENDS:
-            return self._inner.get_band_energy(f_min, f_max)
+            return self._inner.get_band_energy(f_min, f_max, compat=_want_compat(compat))
         elif self._backend == "praatfan_rust":
+            if _want_compat(compat):
+                return _call_new_option(self._backend, 'compat = "praat" for band energy',
+                                        lambda: self._inner.get_band_energy(f_min, f_max, compat=True))
             return self._inner.get_band_energy(f_min, f_max)
         elif self._backend == "praatfan_gpl":
             return self._inner.get_band_energy(f_min, f_max)
@@ -1583,8 +1588,8 @@ class PraatfanPythonSound(BaseSound):
         return self._inner.get_spectral_moments_at_times(times, window_length, power)
 
     def get_band_energy_at_times(self, times: np.ndarray, f_min: float, f_max: float,
-                                  window_length: float = 0.025) -> np.ndarray:
-        return self._inner.get_band_energy_at_times(times, f_min, f_max, window_length)
+                                  window_length: float = 0.025, compat: bool = False) -> np.ndarray:
+        return self._inner.get_band_energy_at_times(times, f_min, f_max, window_length, compat=compat)
 
     def resample(self, sample_rate: float) -> "PraatfanPythonSound":
         return type(self)(self._inner.resample(sample_rate))
@@ -1764,11 +1769,11 @@ class PraatfanWasmSound(PraatfanPythonSound):
         return out
 
     def get_band_energy_at_times(self, times: np.ndarray, f_min: float, f_max: float,
-                                 window_length: float = 0.025) -> np.ndarray:
+                                 window_length: float = 0.025, compat: bool = False) -> np.ndarray:
         times = np.asarray(times, dtype=np.float64)
         (r,) = self._run([{"type": "band_energy", "times": times.tolist(),
                            "window_length": float(window_length),
-                           "f_min": float(f_min), "f_max": float(f_max)}])
+                           "f_min": float(f_min), "f_max": float(f_max)}], compat)
         return _floats(r["values"])
 
     def __repr__(self):
@@ -2778,7 +2783,7 @@ class Sound:
         }
 
     def get_band_energy_at_times(self, times: np.ndarray, f_min: float, f_max: float,
-                                  window_length: float = 0.025) -> np.ndarray:
+                                  window_length: float = 0.025, compat=None) -> np.ndarray:
         """
         Compute band energy at multiple time points.
 
@@ -2790,6 +2795,8 @@ class Sound:
             f_min: Minimum frequency in Hz.
             f_max: Maximum frequency in Hz.
             window_length: Window length in seconds (default 25ms).
+            compat: None follows the session setting; "praat" counts
+                partial bins as Praat does (open engines).
 
         Returns:
             Numpy array of band energy values (one per time point).
@@ -2798,8 +2805,11 @@ class Sound:
             If the backend has a native batch implementation, it is used.
             Otherwise, falls back to calling get_spectrum_at_time() in a loop.
         """
-        if hasattr(self._inner, 'get_band_energy_at_times'):
+        want = _want_compat(compat)
+        if hasattr(self._inner, 'get_band_energy_at_times') and not (want and self._backend == "praatfan_rust"):
             # Backend has native batch implementation
+            if want and self._backend in _PY_RESULT_BACKENDS:
+                return self._inner.get_band_energy_at_times(times, f_min, f_max, window_length, compat=True)
             return self._inner.get_band_energy_at_times(times, f_min, f_max, window_length)
 
         # Fallback: loop and compute band energy for each time point
@@ -2809,12 +2819,13 @@ class Sound:
 
         for i, t in enumerate(times):
             spectrum = self.get_spectrum_at_time(t, window_length)
-            energy[i] = spectrum.get_band_energy(f_min, f_max)
+            energy[i] = spectrum.get_band_energy(f_min, f_max, compat=compat)
 
         return energy
 
     def get_variable_band_energy_at_times(self, times: np.ndarray, f_mins: np.ndarray,
-                                           f_maxs: np.ndarray, window_length: float = 0.025) -> np.ndarray:
+                                           f_maxs: np.ndarray, window_length: float = 0.025,
+                                           compat=None) -> np.ndarray:
         """
         Compute band energy at multiple time points with variable frequency bands.
 
@@ -2848,7 +2859,7 @@ class Sound:
             if np.isnan(f_min) or np.isnan(f_max):
                 continue
             spectrum = self.get_spectrum_at_time(t, window_length)
-            energy[i] = spectrum.get_band_energy(f_min, f_max)
+            energy[i] = spectrum.get_band_energy(f_min, f_max, compat=compat)
 
         return energy
 

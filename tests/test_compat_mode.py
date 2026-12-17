@@ -290,3 +290,31 @@ def test_compat_resampler_matches_praat():
         got = _resample(x, old, new, compat=True)
         assert len(got) == len(want)
         assert np.max(np.abs(got - want)) < 1e-13, (old, new)
+
+
+@pytest.mark.parametrize("backend", OPEN)
+def test_compat_band_energy_matches_praat(backend):
+    """compat counts the bins at a band's ends in part, as Praat does
+    (scripts/compat/edge_cases.py); the default counts whole bins."""
+    parselmouth = pytest.importorskip("parselmouth")
+    rng = np.random.default_rng(5)
+    x = 0.1 * rng.standard_normal(4000)
+    theirs = parselmouth.Sound(x, 16000.0).to_spectrum(fast=False)
+    set_backend(backend)
+    snd = Sound(x, 16000.0)
+    ours = snd.to_spectrum(fast=False)
+    for f1, f2 in ((100.3, 1234.5), (500.0, 501.0), (0.0, 37.1), (7990.0, 9000.0)):
+        ref = theirs.get_band_energy(f1, f2)
+        assert ours.get_band_energy(f1, f2, compat="praat") == pytest.approx(ref, rel=1e-11)
+        assert ours.get_band_energy(f1, f2) != pytest.approx(ref, rel=1e-3)
+    assert ours.get_band_energy(0.0, 0.0, compat="praat") == pytest.approx(
+        ours.get_band_energy(0.0, 0.0), rel=1e-12)
+    times = np.array([0.05, 0.1, 0.2])
+    plain = snd.get_band_energy_at_times(times, 100.3, 1234.5)
+    praat = snd.get_band_energy_at_times(times, 100.3, 1234.5, compat="praat")
+    assert np.all(praat < plain)
+    set_compat("praat")
+    try:
+        assert np.array_equal(snd.get_band_energy_at_times(times, 100.3, 1234.5), praat)
+    finally:
+        set_compat("default")
