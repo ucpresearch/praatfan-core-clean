@@ -94,7 +94,8 @@ lags with eq. 22 and maximises it with Brent's method (Press et al.).
   comparison (`ac_frame_search.py`, and the depth sweep in
   `ac_taper_depth_search.py`) tried depths 3, 5, 10, 20, 70 and 200: 70 was
   best by an order of magnitude. Shallower depths under-fit, and 200 reached
-  past the window.
+  past the window. A recorded sweep of 20 depths is in "The sinc depth,
+  swept" below.
 - **Taper:** eq. 22's denominators are φ_l + N on the left and φ_r + N on the
   right, not a symmetric N or N + ½.
 - **Negative lags:** taps at negative lags are mirrored, since the AC is even.
@@ -911,6 +912,55 @@ lists, for L around P = rate/floor, at ten settings; 63 generated forms.
   round: 9). This is the rule compat uses (`cc_lag_limit.py` found it on
   speech); the default searches to floor(P).
 
+## The sinc depth, swept (2026-12-17)
+
+Section S above says the depth of 70 was a value we already had, confirmed
+on six depths. `sinc_depth.py` records a sweep from nothing: compat pitch
+analysis at 20 depths from 1 to 300, on five harmonic complexes with
+vibrato and noise (periods that are not whole samples), against Praat's
+strongest candidate in each frame.
+
+| depth | AC median dF (Hz) | CC median dF (Hz) |
+|---|---|---|
+| 60 | 9.6e-4 | 1.3e-3 |
+| 68 | 3.0e-4 | 5.6e-4 |
+| 69 | 2.0e-4 | 4.0e-4 |
+| **70** | **1.0e-4** | **2.3e-4** |
+| 71 | 2.1e-4 | 3.9e-4 |
+| 72 | 2.9e-4 | 5.4e-4 |
+| 80 | 9.2e-4 | 1.2e-3 |
+
+The error falls to a single minimum at 70 for both methods and rises on
+both sides. It does not reach zero there: about 1e-4 Hz is left on these
+signals, and the AC strengths differ by about 1e-4 at every depth (CC: 3e-6 near
+70), so something other than the depth accounts for that.
+
+## Edge cases, read from Praat (2026-12-17)
+
+`edge_cases.py` reads what Praat does at the edges of several analyses.
+
+- **Pre-emphasis:** the first sample is kept as it is (1e-16; the two other
+  forms tried are off by 0.15). Both modes do this.
+- **Formants reported:** on noise the highest frequency reported is
+  ceiling − 50.7 Hz or lower at four ceilings, and with a tone gliding
+  from 20 to 150 Hz the lowest is 50.00 Hz. This is the manual's rule
+  (formants below 50 Hz and above ceiling − 50 Hz are removed). No
+  bandwidth at or below zero is reported.
+- **Digital silence:** Praat reports no formants in such frames, and so
+  do we.
+- **Spectrum band energy:** Praat counts each bin as a rectangle one bin
+  width wide around its centre, cut at 0 Hz, at the Nyquist frequency and
+  at the band's ends (2e-14 over 301 random bands). praatfan counts every
+  whole bin from floor(f1/df) to ceil(f2/df). The two agree when both ends
+  fall half-way between bin centres or cover the whole spectrum; otherwise
+  praatfan counts up to about one bin too much at each end, which is large
+  for a band narrower than a few bins. `compat = "praat"` does not cover
+  band energy, so this is a known difference in both modes. A band above
+  the Nyquist frequency is 0 in Praat.
+- **Refused settings:** Praat refuses one pitch candidate (two are
+  accepted), a harmonicity time step of 0, and fewer than 3 periods per
+  window for harmonicity (ac).
+
 ## Scripts
 
 All in `scripts/compat/`. They read the dev set from the scratch directory
@@ -928,6 +978,8 @@ named in each script (`ROOT`).
 | `window_support.py` | the samples each analysis frame depends on |
 | `intensity_mean.py` | the mean that "Subtract mean" removes |
 | `longest_lag.py` | the longest lag at which a candidate can sit, AC and CC |
+| `sinc_depth.py` | the eq. 22 depth, swept from 1 to 300 |
+| `edge_cases.py` | pre-emphasis start, formant range, silence, band-energy bin rule, refused settings |
 | `ac_frame_search.py`, `ac_taper_depth_search.py` | AC frame conventions; eq. 22 taper and depth |
 | `cc_frame_search.py`, `cc_conv_search.py` | CC refinement near lag 0; CC frame conventions |
 | `cc_lag_limit.py` | the last lag at which a CC peak counts |

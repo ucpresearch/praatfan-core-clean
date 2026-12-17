@@ -1,0 +1,31 @@
+== 1. Pre-emphasis ==
+  from    50 Hz  first sample kept as it is   max difference 1.1e-16
+  from    50 Hz  first sample times (1 - a)   max difference 1.6e-01
+  from    50 Hz  first sample set to 0        max difference 1.7e-01
+  from   200 Hz  first sample kept as it is   max difference 1.1e-16
+  from   200 Hz  first sample times (1 - a)   max difference 1.5e-01
+  from   200 Hz  first sample set to 0        max difference 1.7e-01
+== 2. Formant frequencies and bandwidths that are reported ==
+  ceiling 5500: 15009 formants, frequency 692.25 .. 5449.20 Hz (ceiling - 50.80), smallest bandwidth 195 Hz
+  ceiling 5000: 14923 formants, frequency 556.90 .. 4949.26 Hz (ceiling - 50.74), smallest bandwidth 142 Hz
+  ceiling 4000: 14951 formants, frequency 243.10 .. 3946.26 Hz (ceiling - 53.74), smallest bandwidth 110 Hz
+  ceiling 3000: 14796 formants, frequency 111.22 .. 2945.05 Hz (ceiling - 54.95), smallest bandwidth 58.3 Hz
+  ceiling 5500, tone gliding 20 -> 150 Hz: lowest frequency reported 50.00 Hz
+  ceiling 4000, tone gliding 20 -> 150 Hz: lowest frequency reported 50.03 Hz
+== 3. Formants in digital silence ==
+  Praat: formants per frame [0], F1 at 0.5 s = nan
+  ours (Python): F1 defined in 0 of 152 frames
+== 4. Spectrum band energy ==
+  whole bins floor..ceil (default mode)    worst relative difference over 301 bands: 1.7e+01
+  bins with centre inside                  worst relative difference over 301 bands: 1.0e+00
+  rectangles cut at the band               worst relative difference over 301 bands: 6.8e-14
+  whole spectrum vs sum(x^2) / rate: 0.0e+00
+  band above Nyquist (4100 .. 5000 Hz): 0.0
+  ours (Python) vs the whole-bins form: 8.4e-16
+== 5. Settings that Praat refuses ==
+  pitch (ac), 1 candidate                    refused
+  pitch (ac), 2 candidates                   accepted
+  harmonicity (cc), time step 0              refused
+  harmonicity (ac), time step 0              refused
+  harmonicity (ac), 2.9 periods per window   refused
+  harmonicity (ac), 3 periods per window     accepted

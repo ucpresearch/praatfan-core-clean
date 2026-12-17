@@ -44,6 +44,8 @@ RUNS = [
     ("window_support", "compat/window_support.py", [], False),
     ("intensity_mean", "compat/intensity_mean.py", [], False),
     ("longest_lag", "compat/longest_lag.py", [], False),
+    ("sinc_depth", "compat/sinc_depth.py", [], False),
+    ("edge_cases", "compat/edge_cases.py", [], False),
     ("window_lengths", "compat/window_lengths.py", ["fmt", "ac", "cc", "hnr", "int"], False),
     ("cc_lag_limit", "compat/cc_lag_limit.py", [], False),
     ("int_impulse", "compat/int_impulse.py", [], False),
