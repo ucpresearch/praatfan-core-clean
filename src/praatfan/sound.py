@@ -343,7 +343,7 @@ class Sound:
         None, the reference is estimated internally via
         estimate_speech_reference() — robust on long recordings where a
         single loud event would otherwise suppress voicing file-wide.
-        The original to_pitch() is unchanged (Praat-parity behavior).
+        The original to_pitch() is unchanged.
 
         Args:
             reference_peak: Explicit amplitude reference (finite, > 0), or
@@ -601,10 +601,11 @@ class Sound:
         to_formant_burg uses.
 
         Resamples in either direction; the same rate returns a copy. (Until
-        0.1.14 a higher rate also returned a copy at the old rate.) Praat
-        upsamples too; its integer-factor-2 upsampling is inaccurate
-        (black-box vs an analytic band-limited signal: max error 0.12 vs
-        8e-6 for ours), so we don't follow it there.
+        0.1.14 a higher rate also returned a copy at the old rate.) Praat's
+        output shows it resamples upward too; its output for upsampling by
+        exactly two is inaccurate (black-box vs an analytic band-limited
+        signal: max error 0.12 vs 8e-6 for ours), so we don't follow it
+        there.
         """
         if sample_rate == self._sample_rate:
             return Sound(self._samples.copy(), self._sample_rate)

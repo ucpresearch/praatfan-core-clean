@@ -456,8 +456,9 @@ pub fn sound_to_spectrum(sound: &Sound, fast: bool) -> Spectrum {
 
     // Determine FFT size
     let fft_size = if fast {
-        // Find smallest power of 2 >= n_samples for efficient FFT
-        // Powers of 2 allow the Cooley-Tukey algorithm to be used optimally
+        // Find smallest power of 2 >= n_samples. Powers of two are the
+        // lengths the crate's FFTPACK-based real FFT (crate::fft) handles
+        // directly
         let mut size = 1;
         while size < n_samples {
             size *= 2;

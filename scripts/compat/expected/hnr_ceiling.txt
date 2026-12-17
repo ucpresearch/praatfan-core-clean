@@ -1,0 +1,88 @@
+rate 16000, To Harmonicity (ac): plain noise median  -7.76 dB
+   echo at lag   1 ( 16000.0 Hz): median  -7.74 dB
+   echo at lag   2 (  8000.0 Hz): median   1.21 dB
+   echo at lag   3 (  5333.3 Hz): median   0.27 dB
+   echo at lag   4 (  4000.0 Hz): median   0.38 dB
+   echo at lag   5 (  3200.0 Hz): median  -0.05 dB
+   echo at lag   6 (  2666.7 Hz): median   0.22 dB
+   echo at lag   8 (  2000.0 Hz): median   0.02 dB
+   echo at lag  10 (  1600.0 Hz): median   0.17 dB
+   echo at lag  13 (  1230.8 Hz): median   0.13 dB
+   echo at lag  16 (  1000.0 Hz): median   0.08 dB
+   echo at lag  20 (   800.0 Hz): median   0.13 dB
+   echo at lag  26 (   615.4 Hz): median   0.07 dB
+   echo at lag  27 (   592.6 Hz): median  -0.02 dB
+   echo at lag  30 (   533.3 Hz): median   0.06 dB
+   echo at lag  40 (   400.0 Hz): median  -0.00 dB
+   echo at lag  60 (   266.7 Hz): median   0.04 dB
+   echo at lag  73 (   219.2 Hz): median  -0.05 dB
+   echo at lag  74 (   216.2 Hz): median   0.03 dB
+   echo at lag  80 (   200.0 Hz): median   0.09 dB
+   echo at lag 120 (   133.3 Hz): median  -0.03 dB
+   shortest lag that is searched: 2 samples (8000 Hz; Nyquist is 8000 Hz)
+rate 16000, To Harmonicity (cc): plain noise median  -5.91 dB
+   echo at lag   1 ( 16000.0 Hz): median  -5.52 dB
+   echo at lag   2 (  8000.0 Hz): median   1.18 dB
+   echo at lag   3 (  5333.3 Hz): median   0.36 dB
+   echo at lag   4 (  4000.0 Hz): median   0.37 dB
+   echo at lag   5 (  3200.0 Hz): median  -0.04 dB
+   echo at lag   6 (  2666.7 Hz): median   0.16 dB
+   echo at lag   8 (  2000.0 Hz): median  -0.04 dB
+   echo at lag  10 (  1600.0 Hz): median   0.16 dB
+   echo at lag  13 (  1230.8 Hz): median   0.22 dB
+   echo at lag  16 (  1000.0 Hz): median   0.11 dB
+   echo at lag  20 (   800.0 Hz): median   0.14 dB
+   echo at lag  26 (   615.4 Hz): median   0.12 dB
+   echo at lag  27 (   592.6 Hz): median  -0.00 dB
+   echo at lag  30 (   533.3 Hz): median   0.06 dB
+   echo at lag  40 (   400.0 Hz): median  -0.00 dB
+   echo at lag  60 (   266.7 Hz): median  -0.04 dB
+   echo at lag  73 (   219.2 Hz): median  -0.05 dB
+   echo at lag  74 (   216.2 Hz): median  -0.07 dB
+   echo at lag  80 (   200.0 Hz): median   0.13 dB
+   echo at lag 120 (   133.3 Hz): median   0.01 dB
+   shortest lag that is searched: 2 samples (8000 Hz; Nyquist is 8000 Hz)
+rate 44100, To Harmonicity (ac): plain noise median  -8.16 dB
+   echo at lag   1 ( 44100.0 Hz): median  -9.60 dB
+   echo at lag   2 ( 22050.0 Hz): median   1.35 dB
+   echo at lag   3 ( 14700.0 Hz): median   0.37 dB
+   echo at lag   4 ( 11025.0 Hz): median   0.41 dB
+   echo at lag   5 (  8820.0 Hz): median   0.11 dB
+   echo at lag   6 (  7350.0 Hz): median   0.13 dB
+   echo at lag   8 (  5512.5 Hz): median   0.15 dB
+   echo at lag  10 (  4410.0 Hz): median   0.14 dB
+   echo at lag  13 (  3392.3 Hz): median   0.02 dB
+   echo at lag  16 (  2756.2 Hz): median   0.09 dB
+   echo at lag  20 (  2205.0 Hz): median  -0.02 dB
+   echo at lag  26 (  1696.2 Hz): median  -0.02 dB
+   echo at lag  27 (  1633.3 Hz): median   0.09 dB
+   echo at lag  30 (  1470.0 Hz): median   0.02 dB
+   echo at lag  40 (  1102.5 Hz): median  -0.00 dB
+   echo at lag  60 (   735.0 Hz): median   0.00 dB
+   echo at lag  73 (   604.1 Hz): median   0.02 dB
+   echo at lag  74 (   595.9 Hz): median   0.03 dB
+   echo at lag  80 (   551.2 Hz): median   0.04 dB
+   echo at lag 120 (   367.5 Hz): median   0.04 dB
+   shortest lag that is searched: 2 samples (22050 Hz; Nyquist is 22050 Hz)
+rate 44100, To Harmonicity (cc): plain noise median  -7.58 dB
+   echo at lag   1 ( 44100.0 Hz): median  -7.39 dB
+   echo at lag   2 ( 22050.0 Hz): median   1.36 dB
+   echo at lag   3 ( 14700.0 Hz): median   0.33 dB
+   echo at lag   4 ( 11025.0 Hz): median   0.42 dB
+   echo at lag   5 (  8820.0 Hz): median   0.12 dB
+   echo at lag   6 (  7350.0 Hz): median   0.12 dB
+   echo at lag   8 (  5512.5 Hz): median   0.24 dB
+   echo at lag  10 (  4410.0 Hz): median   0.10 dB
+   echo at lag  13 (  3392.3 Hz): median   0.00 dB
+   echo at lag  16 (  2756.2 Hz): median   0.06 dB
+   echo at lag  20 (  2205.0 Hz): median  -0.02 dB
+   echo at lag  26 (  1696.2 Hz): median   0.07 dB
+   echo at lag  27 (  1633.3 Hz): median   0.03 dB
+   echo at lag  30 (  1470.0 Hz): median   0.04 dB
+   echo at lag  40 (  1102.5 Hz): median   0.02 dB
+   echo at lag  60 (   735.0 Hz): median  -0.02 dB
+   echo at lag  73 (   604.1 Hz): median   0.03 dB
+   echo at lag  74 (   595.9 Hz): median   0.00 dB
+   echo at lag  80 (   551.2 Hz): median  -0.02 dB
+   echo at lag 120 (   367.5 Hz): median   0.06 dB
+   shortest lag that is searched: 2 samples (22050 Hz; Nyquist is 22050 Hz)

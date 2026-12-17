@@ -192,43 +192,10 @@ def _kaiser_window(n: int, beta: float = 20.0, half_width: float = None) -> np.n
     return window
 
 
-def _gauss_window(n: int, alpha: float = 12.0) -> np.ndarray:
-    """
-    Generate Gaussian window matching Praat's intensity analysis.
-
-    The Praat manual mentions "Gaussian analysis window (Kaiser-20)".
-    Through black-box testing, we determine the exact parameters.
-
-    Based on Boersma (1993) postscript, the Gaussian window is:
-        w(t) = (exp(-α × (t/T - 0.5)²) - exp(-α/4)) / (1 - exp(-α/4))
-
-    with α chosen to achieve desired sidelobe attenuation.
-
-    Args:
-        n: Window length
-        alpha: Gaussian width parameter (default 12 from Boersma 1993)
-    """
-    if n <= 1:
-        return np.array([1.0])
-
-    mid = (n - 1) / 2.0
-    t = np.arange(n)
-
-    # Normalized position: (t/T - 0.5) where T = n-1
-    x = (t - mid) / mid  # Range [-1, 1]
-
-    # Gaussian with edge correction (ensures window goes to 0 at edges)
-    exp_term = np.exp(-alpha * x * x)
-    exp_edge = np.exp(-alpha)
-
-    window = (exp_term - exp_edge) / (1.0 - exp_edge)
-
-    return window
-
-
-# Black-box (2026-12-08): the Kaiser beta of Praat's intensity window,
-# fitted to unit-impulse responses (rms log error 3e-8 at two settings).
-PRAAT_INTENSITY_BETA = 20.2392090
+# Black-box (2026-12-08): the Kaiser beta that reproduces Praat's intensity
+# output, fitted to its unit-impulse responses (rms log error 3e-8 at two
+# settings).
+COMPAT_INTENSITY_BETA = 20.2392090
 
 
 def sound_to_intensity(
@@ -258,11 +225,11 @@ def sound_to_intensity(
         subtract_mean: Whether to subtract DC before analysis
         compat: Praat compatibility (compat="praat"; default False keeps
             praatfan's output byte for byte). Black-box (2026-12-08, unit
-            impulses against Praat 6.1.38): the window is a Kaiser window
-            with beta = 20.2392090 (not 20), identical at 16 kHz / 100 Hz
-            and 8 kHz / 200 Hz; the frame centre is the sample nearest
-            (t - x1) / dx with x1 = 0.5 / sr, dx = 1 / sr (this decides
-            exact ties); digital silence is -300 dB.
+            impulses against Praat 6.1.38): its output is reproduced by a
+            Kaiser window with beta = 20.2392090 (not 20), identical at
+            16 kHz / 100 Hz and 8 kHz / 200 Hz, with the frame centre at the
+            sample nearest (t - x1) / dx, x1 = 0.5 / sr, dx = 1 / sr (this
+            decides exact ties); digital silence reads -300 dB.
 
     Returns:
         Intensity object
@@ -300,10 +267,10 @@ def sound_to_intensity(
     half_window_samples = window_samples // 2
 
     if compat and half_width >= 1.0:
-        window = _kaiser_window(window_samples, beta=PRAAT_INTENSITY_BETA,
+        window = _kaiser_window(window_samples, beta=COMPAT_INTENSITY_BETA,
                                 half_width=half_width)
     else:
-        window = _kaiser_window(window_samples, beta=PRAAT_INTENSITY_BETA if compat else 20.0)
+        window = _kaiser_window(window_samples, beta=COMPAT_INTENSITY_BETA if compat else 20.0)
 
     # Frame timing (black-box, 2026-11-02): frames are centred in the sound,
     # and their count is set by a span of 6.4 / min_pitch (not the 7.2 /
@@ -322,8 +289,8 @@ def sound_to_intensity(
     if n_frames < 1:
         n_frames = 1
     if compat:
-        # Same value, Praat's rounding: bit-equal to Praat's frame times on
-        # 70/70 dev files (also for pitch and HNR; scripts/compat/
+        # Same value in the arrangement that rounds like Praat's output:
+        # matches Praat's frame times bit for bit on 70/70 dev files (also for pitch and HNR; scripts/compat/
         # frame_times.py). It decides exact-tie frame centres.
         t1 = duration / 2.0 - (n_frames * time_step) / 2.0 + time_step / 2.0
     else:
@@ -342,8 +309,8 @@ def sound_to_intensity(
 
         # Centre on the sample nearest t; sample i sits at (i + 0.5) / sr.
         if compat:
-            # Nearest sample as Praat's arithmetic lands at exact half-sample
-            # ties: floor(x + 1.5) - 1, not floor(x + 0.5) (equal in exact
+            # Nearest sample, in the form that reproduces Praat's output at
+            # exact half-sample ties: floor(x + 1.5) - 1, not floor(x + 0.5) (equal in exact
             # arithmetic; the sum rounds differently). Black-box 2026-12-09:
             # removes the last 26 tie frames of the dev set.
             dx = 1.0 / sample_rate
@@ -377,7 +344,7 @@ def sound_to_intensity(
         mean_square = np.sum(frame_samples * frame_samples * window) / window_sum
 
         # Convert to dB
-        # Digital silence is -inf. (Praat floors at -300 dB; we keep -inf,
+        # Digital silence is -inf. (Praat reports -300 dB; we keep -inf,
         # which existing callers rely on.)
         if mean_square <= 0:
             intensity_db = -300.0 if compat else -np.inf

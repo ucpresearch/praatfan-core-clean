@@ -289,9 +289,9 @@ def _gaussian_window(n: int) -> np.ndarray:
     return w
 
 
-def _gaussian_window_praat(n: int) -> np.ndarray:
-    """compat="praat": the formant Gaussian as Praat applies it (black-box,
-    2026-12-08): exp(-12 x^2) with x = (i - mid) / (mid + 1), edge value
+def _gaussian_window_compat(n: int) -> np.ndarray:
+    """compat="praat": the Gaussian that reproduces Praat's formant output
+    (black-box, 2026-12-08): exp(-12 x^2) with x = (i - mid) / (mid + 1), edge value
     subtracted on the same scale, mid = (n - 1) / 2."""
     if n <= 1:
         return np.array([1.0])
@@ -609,9 +609,9 @@ def _lowpass_block(samples: np.ndarray, rate_ratio: float, nfft: int, compat: bo
 
 
 def _is_doubling(old_rate: float, new_rate: float) -> bool:
-    """Praat takes a separate path when the new rate is twice the old one,
-    to within 1e-6 of the ratio (black-box: boundary located by bisection,
-    scripts/cleanroom/resample_doubling/)."""
+    """Whether the new rate is twice the old one, to within 1e-6 of the
+    ratio. Praat's output follows a different rule there (black-box:
+    boundary located by bisection, scripts/cleanroom/resample_doubling/)."""
     return abs(new_rate / old_rate - 2.0) < 1e-6
 
 
@@ -651,7 +651,7 @@ def _double_compat(samples: np.ndarray) -> np.ndarray:
 def _out_pos(m: int, ratio: float, x0: Optional[float]) -> float:
     """Input-sample position of output sample m. x0 None: praatfan's axis,
     output m at (m + 0.5) / new_rate. Otherwise output 0 sits at input
-    position x0 (compat: Praat's centred axis)."""
+    position x0 (compat: the centred axis that Praat's output has)."""
     if x0 is None:
         return (m + 0.5) * ratio - 0.5
     if isinstance(x0, tuple):
@@ -741,10 +741,14 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
               overlap: int = _STAGE1_CHUNK_OVERLAP,
               compat: bool = False) -> np.ndarray:
     """
-    Two-stage resampler matching Praat's ``Sound: Resample``.
+    Two-stage resampler: an FFT low-pass at the source rate, then
+    windowed-sinc interpolation.
 
-    compat (compat="praat"): Praat's length round(n * new / old) and its
-    time axis, centred in the original duration: output m at
+    The default mode is praatfan's own; its output is close to, but not
+    equal to, that of Praat's ``Sound: Resample``. compat (compat="praat")
+    reproduces Praat's output (see docs/compat-findings.md): the length
+    round(n * new / old) and a time axis centred in the original duration,
+    output m at
     x1 + m / new_rate with x1 = (n / old - (n_out - 1) / new) / 2
     (black-box, 2026-12-08: 120/120 noise sounds at 8-48 kHz for the axis,
     116/120 for the length; the rest are rounding ties).
@@ -754,9 +758,10 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
     ``resample_two_stage_with`` in rust/src/formant.rs for the error bound.
 
     Stage 1: FFT brick-wall lowpass at the source rate (cutoff at
-    ``new_nyquist``). Provides the long ``1/d`` impulse-response tail that
-    drives Praat's silent-region Nyquist baseline (~5e-5 RMS) — essential
-    for downstream Burg LPC stability on low-energy frames.
+    ``new_nyquist``). Its long ``1/d`` impulse-response tail leaves a small
+    baseline near the new Nyquist in silent regions (~5e-5 RMS, also
+    measured in Praat's output), which keeps the downstream Burg LPC stable
+    on low-energy frames.
 
     Stage 2: Windowed-sinc interpolation of the bandlimited stage-1 output
     at fractional output positions. Since stage 1 already band-limited the
@@ -765,13 +770,13 @@ def _resample(samples: np.ndarray, old_rate: float, new_rate: float,
     half-width ``precision + 0.5`` input samples — no ``1/step``
     normalisation needed and no kernel stretching.
 
-    Sample-position formula (Praat 0.5-centered convention):
+    Sample-position formula in the default mode (sample m at (m + 0.5) / rate):
         ``x = (m + 0.5) × (old_rate/new_rate) − 0.5``
 
-    Blackbox-verified vs ``parselmouth.praat.call(snd, "Resample", new, 50)``
-    on real audio: mean diff 2.7e-8, p99 1.3e-7 — essentially bit-exact
-    except at the very last 1-2 boundary samples. Silent-region RMS matches
-    Praat to 4 significant figures (5.235e-5 vs 5.233e-5).
+    Default mode measured against the output of
+    ``parselmouth.praat.call(snd, "Resample", new, 50)`` on real audio: mean
+    diff 2.7e-8, p99 1.3e-7, larger at the last 1-2 boundary samples.
+    Silent-region RMS 5.235e-5 against 5.233e-5 in Praat's output.
     """
     if abs(old_rate - new_rate) < 1e-6:
         return samples.copy()
@@ -842,11 +847,11 @@ def _resample_wsinc(samples: np.ndarray, old_rate: float, new_rate: float,
 
     Kernel: ``sinc(phi/step) × Hann(phi/N_half)`` with support
     ``|phi| ≤ N_half = (precision + 0.5) × step`` in input-sample units.
-    Matches Praat's main-lobe shape (Hann fit, MSE 1.5e-6) but produces
-    mathematically-zero output in silent regions because the kernel has
-    finite support (±(precision+0.5)×step input samples) — does NOT
-    reproduce Praat's long impulse-response tail. Use ``_resample`` for
-    Praat-matching behavior.
+    Fits the main lobe of the impulse response measured in Praat's output
+    (Hann fit, MSE 1.5e-6) but produces mathematically-zero output in silent
+    regions because the kernel has finite support (±(precision+0.5)×step
+    input samples), so it does NOT reproduce the long impulse-response tail
+    seen in Praat's output. ``_resample`` is the resampler in use.
     """
     if abs(old_rate - new_rate) < 1e-6:
         return samples.copy()
@@ -907,8 +912,9 @@ def sound_to_formant_burg(
         window_length: Window length in seconds (actual = 2× this value)
         pre_emphasis_from: Pre-emphasis from frequency in Hz
         compat: Praat compatibility (compat="praat"; default False keeps
-            praatfan's output byte for byte). Praat's resample (length and
-            centred axis, see _resample) and frames placed on the resampled
+            praatfan's output byte for byte). Reproduces Praat's output:
+            the compat resample (length and centred axis, see _resample)
+            and frames placed on the resampled
             sound: n_frames = floor((n_out / rate - 2 * window_length) /
             time_step) + 1, centred on the span of its samples (black-box,
             2026-12-08: count and first time on 120/120 noise sounds).
@@ -922,15 +928,16 @@ def sound_to_formant_burg(
 
     # Step 1: Resample to 2 × max_formant_hz
     target_rate = 2.0 * max_formant_hz
-    # Resample in either direction: Praat upsamples too (black-box: on 8 kHz
-    # input with a 5500 Hz ceiling its result equals analysing at 11 kHz).
+    # Resample in either direction: Praat's output shows it resamples upward
+    # too (black-box: on 8 kHz input with a 5500 Hz ceiling its result
+    # equals analysing at 11 kHz).
     if target_rate != original_rate:
         samples = _resample(original_samples, original_rate, target_rate, compat=compat)
         sample_rate = target_rate
     else:
         samples = original_samples.copy()
         sample_rate = original_rate
-    # compat: time of sample 0 on Praat's axis
+    # compat: time of sample 0 on the centred axis (see _resample)
     x1r = (len(original_samples) / original_rate - (len(samples) - 1) / sample_rate) / 2.0
 
     # Step 2: Pre-emphasis
@@ -972,11 +979,11 @@ def sound_to_formant_burg(
     max_num_formants = lpc_order // 2
 
     # Generate Gaussian window
-    window = _gaussian_window_praat(window_samples) if compat else _gaussian_window(window_samples)
+    window = _gaussian_window_compat(window_samples) if compat else _gaussian_window(window_samples)
 
     # Frame timing - centered
     if compat:
-        span = len(samples) * (1.0 / sample_rate)  # n * dx, as Praat (exact ties)
+        span = len(samples) * (1.0 / sample_rate)  # n * dx: reproduces Praat's count at exact ties
         n_frames = int(np.floor((span - physical_window_duration) / time_step)) + 1
         if n_frames < 1:
             n_frames = 1
@@ -999,8 +1006,8 @@ def sound_to_formant_burg(
             # Black-box (2026-12-08, frames fed Praat's own resampled sound:
             # F1 median 1e-5 Hz): even window starting one sample after
             # floor(position) - n / 2
-            # Index by division by dx = 1/sr, as Praat's own arithmetic
-            # lands: (t - x1) * sr differs from it by an ulp at exact
+            # Index by division by dx = 1/sr, the form that reproduces
+            # Praat's output: (t - x1) * sr differs from it by an ulp at exact
             # integer positions, which every fourth frame hits when the
             # step is 68.75 samples (2026-12-09: 409/409 tie frames).
             start_sample = int(np.floor((t - x1r) / dx)) - half_window + 1

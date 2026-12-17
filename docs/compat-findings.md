@@ -281,10 +281,17 @@ rules reach at most 3900). With it, on the dev set: voicing disagreements
 72 → 8 of 242,376 frames, F0 p99 0.23 → 0.016 Hz, strength p99 0.008 →
 below 5e-4.
 
-Still open: at floors where CC's strengths are not yet exact (77, 80, 90,
-100, 125 Hz on six files: strength median 1e-4, against 1e-7 at 60, 75 and
-110) another length or edge rule differs; the placement search cannot
-resolve frames there. Harmonicity CC did not move with this change.
+Floors other than 75 Hz were worse (77, 80, 90, 100, 125 Hz: strength
+median 5e-5, against 1e-8 at 75). The cause was the length of the
+correlated segment, found on 2026-12-17 by reading the local-peak region
+(below, "The local peak, read from Praat"): the run is 2·floor(P/2) − 2
+samples for a floor period of P samples, where compat had round(P) − 3.
+The two agree at 75 and 110 Hz at 16 kHz and differ by one sample at the
+others. With the read value, on a 16 kHz file: strength median 4e-5 → 2e-14
+at 80 Hz, 5e-5 → 2e-8 at 100 Hz, 5e-5 → 4e-7 at 125 Hz; F0 median 7e-3 →
+2e-6 Hz at 80 Hz. Dev-set scores (75 Hz) are unchanged. Floors 77, 90 and
+110 Hz stay at 1e-6 in strength, so one more edge differs there. The
+default mode keeps its own segment length.
 
 ## Harmonicity
 
@@ -707,7 +714,9 @@ rounded the length to the nearest sample, and Praat does not.
 
 `window_lengths.py` runs the pipe binary in compat mode against Praat on
 three files (16, 24, 48 kHz), 15 pitch floors and ten formant settings.
-Each candidate rule was tried through a temporary switch in the engine.
+Each candidate rule was tried through a temporary switch in the engine;
+`window_support.py` (below, "Window lengths, read from Praat") is the
+recorded search that needs no switch.
 
 - **Formant.** n = floor(2·window_length·sr) with sr twice the ceiling.
   At 355.52 samples (ceiling 4444 Hz, window 0.02 s) a rounded length gave
@@ -781,6 +790,103 @@ sounds; nothing is fitted.
   then the analysis. Depth 50 reproduces To Formant exactly (0 Hz); the
   next best, 62, is 0.011 Hz off.
 
+## The local peak, read from Praat (2026-12-17)
+
+Boersma (1993) eq. 23 uses the frame's "local absolute peak" without saying
+which samples it covers. Praat stores local peak / global peak in each
+Pitch frame, so `local_peak_region.py` reads the region directly: faint
+noise plus one unit sample, a time step of one sample, and the ratio is
+large exactly in the frames whose region contains the unit sample. Sixteen
+settings (two rates, four floors, two lengths), 400 generated rules for
+the run of samples (length forms a·rnd(P/a) + c, start forms
+rnd(centre − L/2 + e)), P the floor period in samples:
+
+| | run length | start | settings exact | next best |
+|---|---|---|---|---|
+| AC | 2·floor(P/2) + 2 | ceil(centre − L/2 + 0.5) | 16/16 | 15/16 |
+| CC | 2·floor(P/2) − 2 | floor(centre − L/2 + 1) | 16/16 | 12/16 (other lengths: 11/16) |
+
+Inside the region the AC weight follows a Hann window over 3 periods (the
+analysis window; rms difference 1.6e-3, Hamming 1e-2, the Gaussian 1.8e-2)
+and the CC weight is flat (5e-6).
+
+The default mode counts the samples within half a period of its centre
+sample, 2·floor(P/2) + 1 of them: one fewer than Praat for AC and three
+more for CC. That is kept (defaults do not move). Compat AC uses the same
+region as the default; compat CC uses the run read here, which is also the
+segment its correlation runs over (see "Where the window sits").
+
+## Candidate rules, read from Praat (2026-12-17)
+
+`candidate_rules.py` reads the candidate lists Praat stores in each Pitch
+frame, on four synthetic sounds (a gliding harmonic complex whose level
+and noise drift), so it runs without the dev set. It makes the earlier
+measurements ("K and A", "O") reproducible and gives each alternative an
+equal chance.
+
+- **Weakest candidate kept.** At voicing thresholds 0.1 to 0.8 the weakest
+  stored candidate is 0.5002 to 0.519 of the threshold, AC and CC, and none
+  is below half (hundreds to thousands lie between 1/2 and 2/3).
+- **Shortest lag.** The highest candidate frequency is the rate divided by
+  2.15 to 2.35 at 8, 16 and 22.05 kHz, whatever the ceiling: a maximum at
+  lag 2 is a candidate.
+- **Above the ceiling.** 12 to 35 % of stored candidates lie above the
+  ceiling; none is ever selected.
+- **How many.** With n = "Max. number of candidates" from 2 to 30 and six
+  floor/ceiling pairs, the most candidates in a frame (the unvoiced one
+  included) is max(n, floor(ceiling/floor)) in 42 of 42 cases; the next
+  form, with round, gets 21.
+- **Octave anchor.** Praat's candidates through the eq. 27 path finder,
+  strength r − OC·log2(A/F), at four settings (octave cost 0.01 to 0.2):
+
+  | anchor A | AC: voicing differs / other candidate (4,912 frames) | CC (14,760 frames) |
+  |---|---|---|
+  | ceiling | 0 / 0 | 0 / 0 |
+  | ceiling / 2 | 180 / 2 | 501 / 10 |
+  | 2 × ceiling | 201 / 0 | 661 / 6 |
+  | sqrt(floor × ceiling) | 228 / 2 | 604 / 12 |
+  | no octave term | 240 / 2 | 640 / 39 |
+  | floor (eq. 24 as printed) | 283 / 3 | 786 / 21 |
+  | Nyquist | 579 / 2 | 1,770 / 5 |
+  | rate | 675 / 2 | 2,074 / 3 |
+
+## Harmonicity ceiling, read from Praat (2026-12-17)
+
+To Harmonicity has no ceiling setting. `hnr_ceiling.py` uses white noise
+plus one copy of itself delayed by L samples: the correlation has a peak
+of 0.5 (0 dB) at lag L and none at its multiples, so the result is near
+0 dB only if lag L is searched. At 16 and 44.1 kHz, AC and CC alike, every
+L from 2 to 120 gives −0.1 to +1.4 dB and L = 1 gives the plain-noise
+value (−5.5 to −9.6 dB). Both methods search down to lag 2, the Nyquist
+frequency. Compat does the same; the default CC harmonicity keeps its
+600 Hz ceiling (a known difference: periodicity above 600 Hz is not
+credited there).
+
+## Window lengths, read from Praat (2026-12-17)
+
+`window_support.py` changes one sample of a noise sound and lists the
+frames whose values change at all: those are the frames that use the
+sample. With a time step of 0.731 samples every offset between sample and
+frame centre occurs and none is an exact tie. Twelve settings per
+analysis, none with a whole-sample window; the same 400 generated rules,
+W the nominal window in samples:
+
+| analysis | W | samples used | settings exact |
+|---|---|---|---|
+| formant (no resampling, no pre-emphasis) | 2 × window length | 2·floor(W/2) | 11/12 (one frame of one setting) |
+| pitch AC | 3 periods | 2·floor(W/2) − 2 | 12/12 |
+| harmonicity AC | 9 periods | 2·floor(W/2) − 2 | 12/12 |
+| intensity | 6.4 periods | 2·floor(W/2) + 1 | 12/12 |
+| pitch CC, harmonicity CC | 2 periods | none of the rules: about W + 1, starting about 0.6 sample early | 5/12 |
+
+For AC and intensity this agrees with the lengths compat uses (an even
+window 2·floor(W/2) whose two end weights are zero; offsets −floor(W/2) to
+floor(W/2)). For the formant window compat takes floor(W) samples with
+zero end weights, so it uses one or two samples fewer than Praat; the
+weights there are of the order of 1e-5 and the scores do not show it. The
+cross-correlation frame (segment plus lag reach) is not symmetric and is
+not yet described by a rule.
+
 ## Scripts
 
 All in `scripts/compat/`. They read the dev set from the scratch directory
@@ -792,6 +898,10 @@ named in each script (`ROOT`).
 | `score.py`, `arms.py` | per-frame scoring of an arm |
 | `pitch_stages.py` | candidate-level comparison with Praat's Pitch frames |
 | `viterbi_praat_cands.py` | Praat's candidates through our path finder (octave anchor) |
+| `local_peak_region.py` | the samples of the local peak (eq. 23), AC and CC, and their weight |
+| `candidate_rules.py` | candidate cut, shortest lag, count, ceiling, octave anchor, from Praat's candidate lists |
+| `hnr_ceiling.py` | the shortest lag the harmonicity analyses search |
+| `window_support.py` | the samples each analysis frame depends on |
 | `ac_frame_search.py`, `ac_taper_depth_search.py` | AC frame conventions; eq. 22 taper and depth |
 | `cc_frame_search.py`, `cc_conv_search.py` | CC refinement near lag 0; CC frame conventions |
 | `cc_lag_limit.py` | the last lag at which a CC peak counts |

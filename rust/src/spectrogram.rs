@@ -431,7 +431,7 @@ pub fn sound_to_spectrogram_with_shape(
     }
 
     // Actual frequency resolution from FFT (may be finer than user-requested)
-    // Store at FFT bin resolution, matching Praat's behavior
+    // Store at FFT bin resolution
     let df_fft = sample_rate / fft_size as f64;
 
     // Number of frequency bins from 0 to max_frequency at FFT resolution

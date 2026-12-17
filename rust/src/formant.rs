@@ -45,7 +45,7 @@ use crate::sound::Sound;
 // Resampler stage-2 kernel: shared, immutable, built once per process.
 // =============================================================================
 //
-// `resample_two_stage` looks up `kernel[j] = sinc(phi_j) · Hann(phi_j/n_half)`
+// `resample_two_stage_with` looks up `kernel[j] = sinc(phi_j) · Hann(phi_j/n_half)`
 // on a fractional-phase grid. The table values depend only on the precision
 // and oversampling factor, both compile-time constants in our pipeline. Build
 // it lazily on first use and share read-only across threads — avoids the
@@ -117,7 +117,7 @@ fn build_resample_kernel(precision: usize, oversample: usize) -> Vec<f64> {
 /// values read and the per-tap arithmetic are unchanged, so the resampled
 /// signal is bit-identical to the flat-table form.
 struct ResampleTable {
-    /// `[k0, a, b, c]` per `ti` (see the Horner form in `resample_two_stage`).
+    /// `[k0, a, b, c]` per `ti` (see the Horner form in `resample_two_stage_with`).
     coeffs: Vec<[f64; 4]>,
     n_cols: usize,
 }
@@ -954,38 +954,6 @@ fn roots_to_formants(
 // Resampling
 // =============================================================================
 
-/// Resample audio using FFT-based sinc interpolation.
-///
-/// This method performs ideal (sinc) interpolation via the frequency domain:
-///
-/// 1. Compute FFT of input signal
-/// 2. Truncate (downsampling) or zero-pad (upsampling) the spectrum
-/// 3. Compute inverse FFT
-///
-/// This matches the behavior of scipy.signal.resample and provides high-quality
-/// resampling without aliasing artifacts.
-///
-/// # Algorithm Details
-///
-/// For **downsampling** (new_rate < old_rate):
-/// - Keep only the low-frequency components that fit in the new Nyquist range
-/// - Discard high frequencies that would alias
-/// - Handle Nyquist frequency specially (split between positive/negative)
-///
-/// For **upsampling** (new_rate > old_rate):
-/// - Copy all original frequency components
-/// - Zero-pad the high frequencies (no new information added)
-///
-/// # Arguments
-///
-/// * `samples` - Input audio samples
-/// * `old_rate` - Original sample rate (Hz)
-/// * `new_rate` - Target sample rate (Hz)
-///
-/// # Returns
-///
-/// Resampled audio samples at the new sample rate.
-
 /// Largest FFT the stage-1 lowpass runs over a whole signal. Longer signals
 /// are resampled in overlapping chunks instead (see [`resample_two_stage_with`]).
 /// 2^25 is the largest that wasm32 handles (~1 GB with the FFT tables); a
@@ -1067,9 +1035,9 @@ fn lowpass_block(
         .collect()
 }
 
-/// Praat takes a separate path when the new rate is twice the old one, to
-/// within 1e-6 of the ratio (black-box: boundary located by bisection,
-/// scripts/cleanroom/resample_doubling/).
+/// Whether the new rate is twice the old one, to within 1e-6 of the ratio.
+/// Praat's output follows a different rule there (black-box: boundary
+/// located by bisection, scripts/cleanroom/resample_doubling/).
 fn is_doubling(old_rate: f64, new_rate: f64) -> bool {
     (new_rate / old_rate - 2.0).abs() < 1e-6
 }
@@ -1120,7 +1088,11 @@ impl CompatAxis {
     }
 }
 
-/// Two-stage resampler matching Praat's `Sound: Resample` (precision=50).
+/// praatfan's own two-stage resampler (precision 50): an FFT low-pass at the
+/// source rate, then windowed-sinc interpolation. Its output is close to,
+/// but not equal to, that of Praat's `Sound: Resample`; [`resample_compat`]
+/// with `compat = true` reproduces Praat's output (see
+/// `docs/compat-findings.md`).
 ///
 /// Stage 1: FFT brick-wall lowpass at the source rate (cutoff at the new
 /// Nyquist). Provides the long ``1/d`` impulse-response tail and the
@@ -1134,21 +1106,23 @@ impl CompatAxis {
 /// half-width ``precision + 0.5`` input samples — no ``1/step``
 /// normalisation, no kernel stretching.
 ///
-/// Sample-position formula (Praat 0.5-centered convention):
+/// Sample-position formula (sample m at (m + 0.5) / rate):
 ///     ``x = (m + 0.5) × (old_rate/new_rate) − 0.5``
 ///
-/// Verified vs ``parselmouth.praat.call(snd, "Resample", new, 50)`` on
-/// real audio: mean diff 2.7e-8, p99 1.3e-7. Mirrors the Python
+/// Measured against the output of
+/// ``parselmouth.praat.call(snd, "Resample", new, 50)`` on real audio:
+/// mean diff 2.7e-8, p99 1.3e-7. Mirrors the Python
 /// implementation in ``src/praatfan/formant.py:_resample`` bit-for-bit
 /// modulo FFT-library differences.
 pub(crate) fn resample(samples: &[f64], old_rate: f64, new_rate: f64) -> Vec<f64> {
     resample_compat(samples, old_rate, new_rate, false)
 }
 
-/// [`resample`] with the `compat = "praat"` switch. `compat = true` is
-/// Praat's `Sound: Resample` at precision 50 (black-box, exact to ~1e-11;
-/// scripts/compat/resample_blackbox.py): length round(n * new / old), the
-/// output axis centred in the original duration, Praat's low-pass cut, and
+/// [`resample`] with the `compat = "praat"` switch. `compat = true`
+/// reproduces the output of Praat's `Sound: Resample` at precision 50
+/// (black-box, to ~1e-11; scripts/compat/resample_blackbox.py): length
+/// round(n * new / old), the output axis centred in the original duration,
+/// the low-pass cut measured from Praat's output, and
 /// stage 2 by Boersma (1993) eq. 22 with depth = precision, shrinking near
 /// the ends.
 pub(crate) fn resample_compat(samples: &[f64], old_rate: f64, new_rate: f64, compat: bool) -> Vec<f64> {
@@ -1164,7 +1138,7 @@ pub(crate) fn resample_compat(samples: &[f64], old_rate: f64, new_rate: f64, com
     )
 }
 
-/// [`resample_two_stage`] with the chunking parameters exposed (tests force
+/// [`resample_two_stage_with`] with the chunking parameters exposed (tests force
 /// small chunks through it).
 ///
 /// Downsampling whose padded stage-1 FFT fits in `max_whole_nfft` filters the
@@ -1204,14 +1178,14 @@ fn resample_two_stage_with(
         return double_compat(samples, lowpass_fft_size(n));
     }
     let n_out = if compat {
-        // Praat's length
+        // The length of Praat's output
         ((n as f64) * new_rate / old_rate).round() as usize
     } else {
         ((n as f64) * new_rate / old_rate).floor() as usize
     };
     let ratio = old_rate / new_rate;
     let n_half = (precision as f64) + 0.5;
-    // compat: Praat's centred output axis (first sample time, period) and
+    // compat: the centred output axis (first sample time, period) and
     // the input's (first sample time, period). Output m sits at input
     // position (x1 + m * dx - x1_in) / dx_in; this arrangement, with these
     // forms of x1 and dx, reproduces Praat's axis bit for bit and its samples
@@ -1432,10 +1406,10 @@ fn interpolate_eq22(
     chunks.concat()
 }
 
-/// The formant Gaussian as Praat applies it (compat, black-box 2026-12-08):
-/// exp(-12 x^2) with x = (i - mid) / (mid + 1), edge value subtracted on the
+/// The Gaussian that reproduces Praat's formant output (compat, black-box
+/// 2026-12-08): exp(-12 x^2) with x = (i - mid) / (mid + 1), edge value subtracted on the
 /// same scale, mid = (n - 1) / 2.
-fn gaussian_window_praat(n: usize) -> Vec<f64> {
+fn gaussian_window_compat(n: usize) -> Vec<f64> {
     if n <= 1 {
         return vec![1.0];
     }
@@ -1529,8 +1503,9 @@ pub fn sound_to_formant_burg_poles(
 /// [`sound_to_formant_burg_poles`] with the `compat = "praat"` switch.
 ///
 /// `compat = false` is byte-identical to [`sound_to_formant_burg_poles`].
-/// `compat = true` follows Praat (black-box against Praat 6.1.38, see
-/// `docs/compat-findings.md`): Praat's resampler (see [`resample_compat`]);
+/// `compat = true` reproduces Praat's output (black-box against Praat
+/// 6.1.38, see `docs/compat-findings.md`): the compat resampler (see
+/// [`resample_compat`]);
 /// frames placed on the resampled sound and its centred time axis, in the
 /// arithmetic that reproduces Praat's frame times bit for bit; an even
 /// window starting one sample after floor(position) - n / 2; the Gaussian
@@ -1554,8 +1529,9 @@ pub fn sound_to_formant_burg_compat(
     // =========================================================================
     // The Nyquist frequency of the resampled signal will be max_formant_hz,
     // ensuring we can accurately represent formants up to that frequency.
-    // Resample in either direction: Praat upsamples too (black-box: on 8 kHz
-    // input with a 5500 Hz ceiling its result equals analysing at 11 kHz).
+    // Resample in either direction: Praat's output shows it resamples upward
+    // too (black-box: on 8 kHz input with a 5500 Hz ceiling its result
+    // equals analysing at 11 kHz).
     let target_rate = 2.0 * max_formant_hz;
     let (samples, sample_rate) = if target_rate != original_rate {
         let resampled =
@@ -1574,7 +1550,7 @@ pub fn sound_to_formant_burg_compat(
     //
     // Filter: x'[i] = x[i] - α × x[i-1]
     // where α = exp(-2π × F × Δt), F = pre_emphasis_from frequency
-    // compat: time of sample 0 on Praat's axis
+    // compat: time of sample 0 on the centred axis (see resample_compat)
     let x1r = (original_samples.len() as f64 / original_rate
         - (samples.len() as f64 - 1.0) / sample_rate)
         / 2.0;
@@ -1623,7 +1599,7 @@ pub fn sound_to_formant_burg_compat(
     let lpc_order = n_poles;
 
     // Generate the Gaussian analysis window (computed once, reused for all frames)
-    let window = if compat { gaussian_window_praat(window_samples) } else { gaussian_window(window_samples) };
+    let window = if compat { gaussian_window_compat(window_samples) } else { gaussian_window(window_samples) };
 
     // =========================================================================
     // Step 4: Frame timing calculation
@@ -1659,8 +1635,8 @@ pub fn sound_to_formant_burg_compat(
         // -----------------------------------------------------------------
         let start_sample = if compat {
             // Even window starting one sample after floor(position) - n / 2,
-            // the position by division by dx as Praat's arithmetic lands
-            // (exact integer positions: every fourth frame at 68.75 samples)
+            // the position by division by dx, the form that reproduces
+            // Praat's output (exact integer positions: every fourth frame at 68.75 samples)
             libm::floor((t - x1r) / dx) as isize - half_window as isize + 1
         } else {
             let center_sample = (t * sample_rate).round() as isize;

@@ -126,7 +126,7 @@ pub use harmonicity::{
 /// - `sound_to_intensity`: Compute intensity contour
 pub use intensity::{
     sound_to_intensity, sound_to_intensity_compat, sound_to_intensity_with, Intensity,
-    Interpolation, PRAAT_INTENSITY_BETA,
+    Interpolation, COMPAT_INTENSITY_BETA,
 };
 
 /// Pitch (F0) analysis types and functions.

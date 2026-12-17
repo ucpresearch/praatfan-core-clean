@@ -291,39 +291,6 @@ def _gaussian_window(n: int, alpha: float = 12.0) -> np.ndarray:
     return (exp_term - exp_edge) / (1.0 - exp_edge)
 
 
-def _hanning_window_autocorrelation(n: int, lag: int) -> float:
-    """
-    Compute autocorrelation of Hanning window at given lag.
-
-    From Boersma (1993) Eq. 8:
-    r_w(τ) = (1 - |τ|/T) × (2/3 + 1/3×cos(2πτ/T)) + (1/2π) × sin(2π|τ|/T)
-
-    Args:
-        n: Window length in samples
-        lag: Lag in samples
-
-    Returns:
-        Autocorrelation value at the lag
-    """
-    if lag < 0:
-        lag = -lag
-
-    T = n - 1  # Window duration in samples
-    if T <= 0 or lag >= n:
-        return 0.0
-
-    tau_norm = lag / T  # Normalized lag
-
-    if tau_norm >= 1.0:
-        return 0.0
-
-    # Boersma (1993) Eq. 8
-    r_w = ((1.0 - tau_norm) * (2.0/3.0 + (1.0/3.0) * np.cos(2 * np.pi * tau_norm)) +
-           (1.0 / (2 * np.pi)) * np.sin(2 * np.pi * tau_norm))
-
-    return r_w
-
-
 def _compute_window_autocorrelation(window: np.ndarray, max_lag: int) -> np.ndarray:
     """
     Compute autocorrelation of a window function using FFT.
@@ -425,57 +392,17 @@ def _compute_forward_cross_correlation(samples: np.ndarray, center_sample: int,
     return r
 
 
-def _sinc_interpolate(r: np.ndarray, lag: float, depth: int = 70) -> float:
-    """
-    Windowed sinc interpolation for sub-sample precision.
-
-    From Boersma (1993) Eq. 22:
-    sinc_window(φ, N) = [sin(πφ) / (πφ)] × [0.5 + 0.5×cos(πφ/N)]
-
-    Args:
-        r: Autocorrelation array
-        lag: Fractional lag to interpolate at
-        depth: Number of samples to use on each side
-
-    Returns:
-        Interpolated value
-    """
-    n = len(r)
-    result = 0.0
-
-    lag_int = int(np.floor(lag))
-
-    for i in range(max(0, lag_int - depth), min(n, lag_int + depth + 1)):
-        phi = lag - i
-
-        if abs(phi) < 1e-10:
-            sinc = 1.0
-        else:
-            sinc = np.sin(np.pi * phi) / (np.pi * phi)
-
-        # Cosine window
-        if depth > 0:
-            window = 0.5 + 0.5 * np.cos(np.pi * phi / depth)
-        else:
-            window = 1.0
-
-        result += r[i] * sinc * window
-
-    return result
-
-
-
 # ---------------------------------------------------------------------------
 # compat="praat" helpers. Boersma (1993) eq. 22 and step 3.11 (Brent's
 # maximization, Press et al.), plus black-box findings against Praat 6.1.38
-# (2026-12-08, scripts/compat/): candidates are recruited from lag 2 up,
-# kept only above VoicingThreshold / 2, ranked with the octave bonus, and
-# those above the ceiling never reach the path finder.
+# (2026-12-08, scripts/compat/). Its output is reproduced when candidates
+# are taken from lag 2 up, kept only above VoicingThreshold / 2, ranked with
+# the octave bonus, and those above the ceiling never reach the path finder.
 
-PRAAT_SINC_DEPTH = 70
+COMPAT_SINC_DEPTH = 70
 
 
-def _sinc_eq22(r: np.ndarray, x: float, depth: int = PRAAT_SINC_DEPTH,
+def _sinc_eq22(r: np.ndarray, x: float, depth: int = COMPAT_SINC_DEPTH,
                mirror: bool = True) -> float:
     """r at fractional lag x by Boersma (1993) eq. 22: a sinc over `depth`
     points on each side, Hanning-tapered with phi_l + N (left) and
@@ -554,12 +481,12 @@ def _brent_max(f, a: float, b: float, tol: float = 1e-10, max_iter: int = 100):
     return x, -fx
 
 
-def _praat_candidates(rn: np.ndarray, max_lag: int, sample_rate: float, n_keep: int,
+def _compat_candidates(rn: np.ndarray, max_lag: int, sample_rate: float, n_keep: int,
                       voicing_threshold: float, octave_cost: float,
                       pitch_floor: float, pitch_ceiling: float, mirror: bool = True,
                       top_lag: Optional[int] = None):
-    """Voiced candidates as Praat recruits them (compat="praat"): every
-    sampled maximum from lag 2 to max_lag, refined by eq. 22, kept if its
+    """Voiced candidates in the form that reproduces Praat's output
+    (compat="praat", black-box): every sampled maximum from lag 2 to max_lag, refined by eq. 22, kept if its
     height exceeds VoicingThreshold / 2, ranked by height plus the octave
     bonus, the n_keep best kept, then those above the ceiling dropped.
     top_lag (CC): the last lag at which a sampled maximum counts.
@@ -865,9 +792,9 @@ def sound_to_pitch(
             the unvoiced candidate. Black-box (2026-12-08): a frame keeps up
             to max(max_candidates, floor(ceiling / floor)) candidates, so a
             small value has no effect at wide pitch ranges. Only peaks
-            between floor and ceiling are candidates here; Praat also ranks
-            peaks above the ceiling, which can crowd out usable ones when
-            the value is small.
+            between floor and ceiling are candidates here; Praat's output
+            shows that peaks above the ceiling are ranked too, which can
+            crowd out usable ones when the value is small.
         very_accurate: Praat's "Very accurate" (default False). For AC the
             window becomes the Gaussian of Boersma (1993, postscript) with a
             physical length of twice the effective periods_per_window
@@ -875,12 +802,13 @@ def sound_to_pitch(
             placed for that longer window.
         compat: Praat compatibility (compat="praat" at the API level;
             default False keeps praatfan's own behaviour, byte for byte).
-            Black-box findings against Praat 6.1.38: an even window, the
-            silence reference is the absolute maximum, candidates are
-            recruited and refined as in _praat_candidates, the octave bonus
-            is anchored at the ceiling (R = r - OctaveCost * log2(ceiling / F)),
-            Praat's default of 15 candidates, and the reported strength is
-            the correlation itself.
+            What reproduces the output of Praat 6.1.38 (black-box): an even
+            window, the absolute maximum as the silence reference,
+            candidates chosen and refined as in _compat_candidates, the
+            octave bonus anchored at the ceiling
+            (R = r - OctaveCost * log2(ceiling / F)), the documented default
+            of 15 candidates, and the correlation itself reported as the
+            strength.
 
     Returns:
         Pitch object
@@ -910,7 +838,7 @@ def sound_to_pitch(
     else:
         if int(max_candidates) != max_candidates or max_candidates < 2:
             raise ValueError(f"max_candidates must be a whole number >= 2, got {max_candidates}")
-        # Praat's count includes the unvoiced candidate.
+        # The setting counts the unvoiced candidate (Praat manual).
         n_voiced = max(int(max_candidates), int(np.floor(pitch_ceiling / pitch_floor))) - 1
     gaussian = bool(very_accurate) and method == "ac"
 
@@ -930,7 +858,7 @@ def sound_to_pitch(
     # Number of samples in window
     window_samples = rhalf(window_duration * sample_rate)
     if compat:
-        # An even length, as Praat's behaves (black-box against Praat
+        # An even length reproduces Praat's output (black-box against Praat
         # 6.1.38, 2026-12-10, 15 floors x 3 sample rates): 2 floor(x / 2)
         # for the windowed methods (AC and both harmonicity windows; F0
         # median ~1e-4 Hz at every floor, where a rounded length gave
@@ -950,6 +878,11 @@ def sound_to_pitch(
     # last period of the frame is lag reach), less 3 samples (black-box edge,
     # see _compute_forward_cross_correlation).
     cc_segment_samples = max(1, rhalf((periods_per_window - 1.0) * period_samples) - 3)
+    if compat:
+        # The run of samples read from Praat's local-peak ratio
+        # (scripts/compat/local_peak_region.py): 2 floor(L / 2) - 2, exact on
+        # 16/16 settings among 400 generated forms. The default keeps its own.
+        cc_segment_samples = max(1, 2 * int(np.floor(0.5 * (periods_per_window - 1.0) * period_samples)) - 2)
 
     # For AC method: generate window and compute its autocorrelation
     # For CC method: no windowing needed
@@ -979,16 +912,18 @@ def sound_to_pitch(
         t1 = (duration - (n_frames - 1) * time_step) / 2.0
 
     if compat:
-        # Praat's arrangement of the same centred grid: bit-equal frame
-        # times on 70/70 dev files for pitch and HNR (the forms above: 0/70)
+        # The same centred grid, in the arrangement that matches Praat's
+        # frame times bit for bit on 70/70 dev files for pitch and HNR (the
+        # forms above: 0/70)
         t1 = duration / 2.0 - (n_frames * time_step) / 2.0 + time_step / 2.0
 
     # Compute global peak for silence detection.
     # 99.99th percentile rather than true max: robust to single-sample transients
     # (clicks, coughs) that would otherwise inflate the denominator and cause
-    # Boersma's silence bonus to fire on normal-level voiced frames. Chosen by
-    # black-box minimizing frame-level voicing disagreement with praatfan_gpl
-    # across s0101a and fixture files (see memory/silence_normalization.md).
+    # Boersma's silence bonus to fire on normal-level voiced frames. This is
+    # praatfan's own design and deliberately not Praat's: Praat's output
+    # follows the absolute maximum, which compat mode uses. The percentile
+    # keeps a single loud transient from silencing the rest of the file.
     # A caller-supplied reference_peak (speech-scoped, see speech_reference.py)
     # replaces the whole-file statistic entirely.
     if reference_peak is None and compat:
@@ -1060,8 +995,8 @@ def sound_to_pitch(
             local_peak = np.max(np.abs(frame_samples * window)[central])
         elif compat:
             # Black-box (2026-12-08, unit impulse in faint noise): Praat's CC
-            # local peak covers the segment length, unweighted, centred on
-            # the frame position t * sr - 0.5
+            # output is reproduced by a local peak over the segment length,
+            # unweighted, centred on the frame position t * sr - 0.5
             seg0 = rhalf(t * sample_rate - 0.5 - 0.5 * (cc_segment_samples - 1)) - start_sample
             lo = max(0, seg0)
             hi = min(window_samples, seg0 + cc_segment_samples)
@@ -1083,7 +1018,7 @@ def sound_to_pitch(
                         rn = np.where(r_w > 0, (r / r[0]) / (r_w / r_w[0]), 0.0)
                     if min_lag <= max_lag:
                         raw_ac_max = min(1.0, float(np.max(rn[min_lag:max_lag + 1])))
-                    peaks = _praat_candidates(rn, max_lag, sample_rate, n_voiced,
+                    peaks = _compat_candidates(rn, max_lag, sample_rate, n_voiced,
                                               voicing_threshold, octave_cost,
                                               pitch_floor, pitch_ceiling)
             else:
@@ -1098,7 +1033,7 @@ def sound_to_pitch(
             r = _compute_forward_cross_correlation(samples, center_sample,
                                                    half_window_samples, cc_segment_samples,
                                                    frame_mean,
-                                                   max_lag + PRAAT_SINC_DEPTH if compat else max_lag)
+                                                   max_lag + COMPAT_SINC_DEPTH if compat else max_lag)
             if compat:
                 rr = np.asarray(r, dtype=float)
                 raw_ac_max = (min(1.0, float(np.max(rr[min_lag:max_lag + 1])))
@@ -1110,7 +1045,7 @@ def sound_to_pitch(
                 cc_top = max_lag - 3
                 if cc_top % 2 == 0:
                     cc_top -= 1
-                peaks = _praat_candidates(rr, max_lag, sample_rate, n_voiced,
+                peaks = _compat_candidates(rr, max_lag, sample_rate, n_voiced,
                                           voicing_threshold, octave_cost,
                                           pitch_floor, pitch_ceiling, mirror=False,
                                           top_lag=cc_top)
@@ -1123,8 +1058,8 @@ def sound_to_pitch(
         # Unvoiced candidate, Boersma (1993) Eq. 23:
         #   R = VT + max(0, 2 - (local/global) / (ST / (1 + VT)))
         # Black-box check (2026-11-02): on a decaying tone with the path finder
-        # off, Praat stops voicing exactly where local/global = ST, for every
-        # VT, as this form predicts for r ~ 1.
+        # off, Praat's output stops being voiced exactly where local/global =
+        # ST, for every VT, as this form predicts for r ~ 1.
         if silence_threshold > 0:
             unvoiced_strength = voicing_threshold + max(
                 0.0, 2.0 - local_intensity * (1.0 + voicing_threshold) / silence_threshold)
@@ -1136,8 +1071,8 @@ def sound_to_pitch(
         for freq, strength in peaks:
             if freq > 0 and strength > 0:
                 if apply_octave_cost and compat:
-                    # Eq. 24 with the bonus anchored at the ceiling: Praat's
-                    # voicing decisions match exactly this way (black-box,
+                    # Eq. 24 with the bonus anchored at the ceiling: this
+                    # reproduces Praat's voicing decisions exactly (black-box,
                     # 2026-12-08; 0 of 323,100 frames differ given its candidates)
                     adjusted_strength = strength - octave_cost * np.log2(pitch_ceiling / freq)
                 elif apply_octave_cost:
@@ -1157,7 +1092,8 @@ def sound_to_pitch(
     _viterbi_path(frames, time_step, octave_jump_cost, voiced_unvoiced_cost)
 
     if compat and apply_octave_cost:
-        # Report the correlation itself as the strength, as Praat does
+        # Report the correlation itself as the strength: that is the value
+        # Praat reports
         for fr in frames:
             for c in fr.candidates:
                 if c.frequency > 0:

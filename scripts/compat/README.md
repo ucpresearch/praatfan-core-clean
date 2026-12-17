@@ -27,8 +27,9 @@ a difference. A full run takes about an hour.
   in the repository; `devset.py build` makes the copies from your own
   corpus directories and caches Praat's output for them. Without the dev
   set those entries are skipped. The resampler searches, the window-length
-  checks, the intensity window fit and both clean-room directories use
-  synthetic signals only and run anywhere.
+  checks, the intensity window fit, the reads of frame grids, markers,
+  local peak, candidate rules, harmonicity ceiling and window support, and
+  both clean-room directories use synthetic signals only and run anywhere.
 - **The two `score_*` entries** also need the pipe binary
   (`cargo build --release --features pipe --bin praatfan-open-pipe` in
   `rust/`).

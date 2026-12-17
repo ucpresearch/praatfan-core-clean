@@ -10,11 +10,11 @@ from praatfan.sound import Sound
 ROOT = os.path.expanduser("~/local/scr/praatfan-compat")
 VT, OC, FL, CE = 0.45, 0.01, 75.0, 600.0
 stash = []
-orig = P._praat_candidates
+orig = P._compat_candidates
 def grab(rn, max_lag, sr, n_keep, *a, **k):
     stash.append((np.array(rn), max_lag, sr, n_keep))
     return orig(rn, max_lag, sr, n_keep, *a, **k)
-P._praat_candidates = grab
+P._compat_candidates = grab
 
 
 def sinc_trunc(r, x, depth):

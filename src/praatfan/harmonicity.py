@@ -76,9 +76,8 @@ EPS = float(np.finfo(np.float64).eps)
 #: 3.0 periods per window, 1.76 at 2.0, and 35.9 at 1.0 -- the last two being
 #: impossible for a normalised correlation.
 #:
-#: Praat imposes the same lower bound, which is observable from outside as a
-#: user-visible refusal ("Number of periods per window must be at least
-#: 3.0"); note that parselmouth's ``Sound.to_harmonicity_ac()`` wrapper
+#: Praat refuses lower values with a user-visible message ("Number of
+#: periods per window must be at least 3.0"); note that parselmouth's ``Sound.to_harmonicity_ac()`` wrapper
 #: defaults to 1.0 and bypasses that check.
 AC_MIN_PERIODS_PER_WINDOW = 3.0
 
@@ -420,9 +419,9 @@ def sound_to_harmonicity_ac(
         apply_intensity_adjustment=False,
         reference_peak=reference_peak,
         compat=compat,
-        # compat: Praat's AC HNR uses the Gaussian window of Boersma (1993,
-        # postscript) at twice the length, i.e. "very accurate" (black-box,
-        # 2026-12-08: median |dr| 1.2e-5 against 1.4e-3 with a Hanning window)
+        # compat: the Gaussian window of Boersma (1993, postscript) at twice
+        # the length, i.e. "very accurate", reproduces Praat's AC HNR
+        # (black-box, 2026-12-08: median |dr| 1.2e-5 against 1.4e-3 with a Hanning window)
         very_accurate=compat,
     )
 
@@ -486,7 +485,8 @@ def sound_to_harmonicity_cc(
         # zero. The ceiling stays at 600 Hz: a Nyquist ceiling matched Praat
         # worse for CC (black-box, 2026-11-02).
         # compat: the Nyquist ceiling of Boersma (1993, sec. 4) does match
-        # Praat once its candidate rules are used (black-box, 2026-12-08:
+        # Praat's output once the compat candidate rules are used (black-box,
+        # 2026-12-08:
         # p99 |dHNR| 7.5 -> 1.2 dB on 32 TIMIT files)
         pitch_ceiling=0.5 * sound.sample_rate if compat else 600.0,
         method="cc",

@@ -1,0 +1,60 @@
+== To Pitch (ac) ==
+  1. weakest voiced candidate kept / voicing threshold (and how many candidates in all)
+     threshold 0.10: weakest 0.5187 of it,  11350 candidates; below 0.25: 0, 0.33: 0, 0.50: 0, 0.67: 109, 1.00: 2292
+     threshold 0.20: weakest 0.5006 of it,   6904 candidates; below 0.25: 0, 0.33: 0, 0.50: 0, 0.67: 2485, 1.00: 4817
+     threshold 0.30: weakest 0.5006 of it,   2667 candidates; below 0.25: 0, 0.33: 0, 0.50: 0, 0.67: 655, 1.00: 1198
+     threshold 0.45: weakest 0.5028 of it,   1703 candidates; below 0.25: 0, 0.33: 0, 0.50: 0, 0.67: 237, 1.00: 528
+     threshold 0.60: weakest 0.5017 of it,   1440 candidates; below 0.25: 0, 0.33: 0, 0.50: 0, 0.67: 194, 1.00: 411
+     threshold 0.80: weakest 0.5036 of it,   1235 candidates; below 0.25: 0, 0.33: 0, 0.50: 0, 0.67: 159, 1.00: 389
+  2./3. shortest lag, candidates above the ceiling, and selected values above it
+     rate 16000, ceiling 300: highest candidate   7121.94 Hz = rate / 2.247;   870 of 2825 above the ceiling; selected above it: 0
+     rate 16000, ceiling 600: highest candidate   7121.94 Hz = rate / 2.247;   525 of 2825 above the ceiling; selected above it: 0
+     rate 22050, ceiling 300: highest candidate   9401.35 Hz = rate / 2.345;   962 of 2825 above the ceiling; selected above it: 0
+     rate 22050, ceiling 600: highest candidate   9401.35 Hz = rate / 2.345;   572 of 2825 above the ceiling; selected above it: 0
+     rate 8000, ceiling 300: highest candidate   3617.00 Hz = rate / 2.212;   636 of 2801 above the ceiling; selected above it: 0
+     rate 8000, ceiling 600: highest candidate   3617.00 Hz = rate / 2.212;   352 of 2801 above the ceiling; selected above it: 0
+  4. most candidates in one frame (white noise, threshold 0.01), against generated forms
+     observed (n, ceiling/floor -> most): (2, 8.00 -> 8), (3, 8.00 -> 8), (5, 8.00 -> 8), (10, 8.00 -> 10), (15, 8.00 -> 15), (20, 8.00 -> 20), (30, 8.00 -> 30), (2, 25.33 -> 25), (3, 25.33 -> 25), (5, 25.33 -> 25), (10, 25.33 -> 25), (15, 25.33 -> 25), (20, 25.33 -> 25), (30, 25.33 -> 30) ...
+     42/42  max(n, floor(ceiling/floor))
+     21/42  max(n, round(ceiling/floor))
+     15/42  max(n, ceil(ceiling/floor))
+     13/42  n
+  5. octave-cost anchor A: Praat's candidates through the eq. 27 path finder
+     ceiling                   : voicing differs     0, other candidate chosen     0  (of 4912 frames)
+     ceiling / 2               : voicing differs   180, other candidate chosen     2  (of 4912 frames)
+     2 x ceiling               : voicing differs   201, other candidate chosen     0  (of 4912 frames)
+     sqrt(floor x ceiling)     : voicing differs   228, other candidate chosen     2  (of 4912 frames)
+     no octave term            : voicing differs   240, other candidate chosen     2  (of 4912 frames)
+     floor (eq. 24 as printed) : voicing differs   283, other candidate chosen     3  (of 4912 frames)
+     Nyquist                   : voicing differs   579, other candidate chosen     2  (of 4912 frames)
+     rate                      : voicing differs   675, other candidate chosen     2  (of 4912 frames)
+== To Pitch (cc) ==
+  1. weakest voiced candidate kept / voicing threshold (and how many candidates in all)
+     threshold 0.10: weakest 0.5006 of it,  34459 candidates; below 0.25: 0, 0.33: 0, 0.50: 0, 0.67: 43, 1.00: 1686
+     threshold 0.20: weakest 0.5006 of it,  30256 candidates; below 0.25: 0, 0.33: 0, 0.50: 0, 0.67: 8925, 1.00: 21823
+     threshold 0.30: weakest 0.5004 of it,  12139 candidates; below 0.25: 0, 0.33: 0, 0.50: 0, 0.67: 4158, 1.00: 7264
+     threshold 0.45: weakest 0.5002 of it,   5921 candidates; below 0.25: 0, 0.33: 0, 0.50: 0, 0.67: 1087, 1.00: 2184
+     threshold 0.60: weakest 0.5005 of it,   4691 candidates; below 0.25: 0, 0.33: 0, 0.50: 0, 0.67: 681, 1.00: 1502
+     threshold 0.80: weakest 0.5004 of it,   3951 candidates; below 0.25: 0, 0.33: 0, 0.50: 0, 0.67: 543, 1.00: 1366
+  2./3. shortest lag, candidates above the ceiling, and selected values above it
+     rate 16000, ceiling 300: highest candidate   7359.61 Hz = rate / 2.174;  2817 of 8654 above the ceiling; selected above it: 0
+     rate 16000, ceiling 600: highest candidate   7359.61 Hz = rate / 2.174;  1695 of 8654 above the ceiling; selected above it: 0
+     rate 22050, ceiling 300: highest candidate   9516.48 Hz = rate / 2.317;  3017 of 8594 above the ceiling; selected above it: 0
+     rate 22050, ceiling 600: highest candidate   9516.48 Hz = rate / 2.317;  1827 of 8594 above the ceiling; selected above it: 0
+     rate 8000, ceiling 300: highest candidate   3712.70 Hz = rate / 2.155;  2061 of 8405 above the ceiling; selected above it: 0
+     rate 8000, ceiling 600: highest candidate   3712.70 Hz = rate / 2.155;  1095 of 8405 above the ceiling; selected above it: 0
+  4. most candidates in one frame (white noise, threshold 0.01), against generated forms
+     observed (n, ceiling/floor -> most): (2, 8.00 -> 8), (3, 8.00 -> 8), (5, 8.00 -> 8), (10, 8.00 -> 10), (15, 8.00 -> 15), (20, 8.00 -> 20), (30, 8.00 -> 30), (2, 25.33 -> 25), (3, 25.33 -> 25), (5, 25.33 -> 25), (10, 25.33 -> 25), (15, 25.33 -> 25), (20, 25.33 -> 25), (30, 25.33 -> 30) ...
+     42/42  max(n, floor(ceiling/floor))
+     21/42  max(n, round(ceiling/floor))
+     15/42  max(n, ceil(ceiling/floor))
+     13/42  n
+  5. octave-cost anchor A: Praat's candidates through the eq. 27 path finder
+     ceiling                   : voicing differs     0, other candidate chosen     0  (of 14760 frames)
+     ceiling / 2               : voicing differs   501, other candidate chosen    10  (of 14760 frames)
+     sqrt(floor x ceiling)     : voicing differs   604, other candidate chosen    12  (of 14760 frames)
+     2 x ceiling               : voicing differs   661, other candidate chosen     6  (of 14760 frames)
+     no octave term            : voicing differs   640, other candidate chosen    39  (of 14760 frames)
+     floor (eq. 24 as printed) : voicing differs   786, other candidate chosen    21  (of 14760 frames)
+     Nyquist                   : voicing differs  1770, other candidate chosen     5  (of 14760 frames)
+     rate                      : voicing differs  2074, other candidate chosen     3  (of 14760 frames)

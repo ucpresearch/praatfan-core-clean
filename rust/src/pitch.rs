@@ -745,14 +745,15 @@ fn find_autocorrelation_peaks(
 // ---------------------------------------------------------------------------
 // compat = "praat" helpers. Boersma (1993) eq. 22 and step 3.11 (Brent's
 // maximization, Press et al.), plus black-box findings against Praat 6.1.38
-// (2026-12-08, scripts/compat/): candidates are recruited from lag 2 up,
-// kept only above VoicingThreshold / 2, ranked with the octave bonus, and
-// those above the ceiling never reach the path finder. Same rules as the
-// Python `_sinc_eq22`, `_brent_max` and `_praat_candidates`; the eq. 22 sum
+// (2026-12-08, scripts/compat/). Its output is reproduced when candidates
+// are taken from lag 2 up, kept only above VoicingThreshold / 2, ranked with
+// the octave bonus, and those above the ceiling never reach the path
+// finder. Same rules as the
+// Python `_sinc_eq22`, `_brent_max` and `_compat_candidates`; the eq. 22 sum
 // is evaluated faster here (`eq22_sum`), equal to ~1e-14.
 
 /// Depth of the eq. 22 interpolation of the correlation in compat mode.
-pub const PRAAT_SINC_DEPTH: usize = 70;
+pub const COMPAT_SINC_DEPTH: usize = 70;
 
 /// r at fractional lag `x` by Boersma (1993) eq. 22: a sinc over `depth`
 /// points on each side, Hanning-tapered with phi_l + N (left) and
@@ -895,13 +896,13 @@ fn brent_max<F: Fn(f64) -> f64>(f: F, mut a: f64, mut b: f64) -> (f64, f64) {
     (x, -fx)
 }
 
-/// Voiced candidates as Praat recruits them (compat): every sampled maximum
-/// from lag 2 to `top_lag` (default `max_lag`), refined by eq. 22, kept if
+/// Voiced candidates in the form that reproduces Praat's output (compat,
+/// black-box): every sampled maximum from lag 2 to `top_lag` (default `max_lag`), refined by eq. 22, kept if
 /// its height exceeds VoicingThreshold / 2, ranked by height plus the octave
 /// bonus, the `n_keep` best kept, then those above the ceiling dropped.
 /// Returns (frequency, height) by decreasing height.
 #[allow(clippy::too_many_arguments)]
-fn praat_candidates(
+fn compat_candidates(
     rn: &[f64],
     max_lag: usize,
     sample_rate: f64,
@@ -921,7 +922,7 @@ fn praat_candidates(
     for m in 2..=top {
         if rn[m] > rn[m - 1] && rn[m] > rn[m + 1] {
             let (lag, h) = brent_max(
-                |q| sinc_eq22(rn, q, PRAAT_SINC_DEPTH, mirror),
+                |q| sinc_eq22(rn, q, COMPAT_SINC_DEPTH, mirror),
                 m as f64 - 1.0,
                 m as f64 + 1.0,
             );
@@ -1282,8 +1283,9 @@ pub fn sound_to_pitch_internal(
 ///   `Some(n)` follows Praat's setting, which counts the unvoiced candidate
 ///   (Praat manual). Black-box (Praat 6.1.38, 2026-12-08): a frame keeps up
 ///   to `max(n, floor(ceiling / floor))` candidates. Only peaks between the
-///   pitch floor and ceiling are candidates here; Praat also ranks peaks
-///   above the ceiling, which can crowd out usable ones when `n` is small.
+///   pitch floor and ceiling are candidates here; Praat's output shows that
+///   peaks above the ceiling are ranked too, which can crowd out usable
+///   ones when `n` is small.
 /// * `very_accurate` (AC only): the Gaussian window of Boersma (1993,
 ///   postscript), with a physical length of twice `periods_per_window`
 ///   periods of the floor, instead of a Hanning window; frames are placed
@@ -1320,15 +1322,16 @@ pub fn sound_to_pitch_internal_with(
 /// [`sound_to_pitch_internal_with`] with the `compat = "praat"` switch.
 ///
 /// `compat = false` is byte-identical to [`sound_to_pitch_internal_with`].
-/// `compat = true` follows Praat (black-box against Praat 6.1.38; how each
-/// rule was found: `docs/compat-findings.md`): an even window; the silence
-/// reference is the absolute maximum (when no `reference_peak` is given);
-/// candidates recruited from lag 2, refined by Boersma (1993) eq. 22 with
+/// `compat = true` reproduces Praat's output (black-box against Praat
+/// 6.1.38; how each rule was found: `docs/compat-findings.md`): an even
+/// window; the silence reference is the absolute maximum (when no
+/// `reference_peak` is given); candidates taken from lag 2, refined by Boersma (1993) eq. 22 with
 /// Brent maximisation, kept above VoicingThreshold / 2, ranked with the octave
 /// bonus, those above the ceiling dropped (CC: sampled maxima only up to the
 /// largest odd lag <= floor(sr / floor) - 3); the octave bonus anchored at the
-/// ceiling; Praat's 15 candidates; the correlation itself reported as the
-/// strength; Praat's arrangement of the frame times and centre index.
+/// ceiling; the documented default of 15 candidates; the correlation itself
+/// reported as the strength; the arrangement of the frame times and centre
+/// index that matches Praat's bit for bit.
 #[allow(clippy::too_many_arguments)]
 pub fn sound_to_pitch_internal_compat(
     sound: &Sound,
@@ -1397,7 +1400,7 @@ pub fn sound_to_pitch_internal_compat(
     // Number of samples in window
     let mut window_samples = (window_duration * sample_rate).round() as usize;
     if compat {
-        // An even length, as Praat's behaves (black-box against Praat
+        // An even length reproduces Praat's output (black-box against Praat
         // 6.1.38, 2026-12-10, 15 floors x 3 sample rates): 2 floor(x / 2)
         // for the windowed methods (AC and both harmonicity windows; F0
         // median ~1e-4 Hz at every floor, where a rounded length gave
@@ -1417,8 +1420,14 @@ pub fn sound_to_pitch_internal_compat(
     // CC: the correlated segment is (periods_per_window - 1) periods long (the
     // frame's last period is lag reach), less 3 samples (black-box edge, see
     // compute_forward_cross_correlation).
-    let cc_segment_samples =
-        (((periods_per_window - 1.0) * period_samples).round() as isize - 3).max(1) as usize;
+    // compat: the run of samples read from Praat's local-peak ratio
+    // (scripts/compat/local_peak_region.py): 2 floor(L / 2) - 2, exact on
+    // 16/16 settings among 400 generated forms. The default keeps its own.
+    let cc_segment_samples = if compat {
+        (2 * (0.5 * (periods_per_window - 1.0) * period_samples).floor() as isize - 2).max(1) as usize
+    } else {
+        (((periods_per_window - 1.0) * period_samples).round() as isize - 3).max(1) as usize
+    };
 
     // Create FFT workspace — reused for all frames and window autocorrelation.
     // Pad to >= 2×window_samples (power of 2) to get linear autocorrelation.
@@ -1468,8 +1477,8 @@ pub fn sound_to_pitch_internal_compat(
             (n, t1)
         }
     };
-    // compat: Praat's arrangement of the same centred grid, bit-equal frame
-    // times on 70/70 dev files for pitch and HNR
+    // compat: the same centred grid, in the arrangement that matches
+    // Praat's frame times bit for bit on 70/70 dev files for pitch and HNR
     let t1 = if compat {
         duration / 2.0 - (n_frames as f64 * time_step) / 2.0 + time_step / 2.0
     } else {
@@ -1479,14 +1488,16 @@ pub fn sound_to_pitch_internal_compat(
     // Compute global peak for silence detection.
     // 99.99th percentile rather than true max: robust to single-sample transients
     // (clicks, coughs) that would otherwise inflate the denominator and cause
-    // Boersma's silence bonus to fire on normal-level voiced frames. Chosen by
-    // black-box minimizing frame-level voicing disagreement with praatfan_gpl.
+    // Boersma's silence bonus to fire on normal-level voiced frames. This is
+    // praatfan's own design and deliberately not Praat's: Praat's output
+    // follows the absolute maximum, which compat mode uses. The percentile
+    // keeps a single loud transient from silencing the rest of the file.
     // A caller-supplied reference_peak (speech-scoped, see speech_reference.rs)
     // replaces the whole-file statistic entirely.
     let global_peak = if let Some(reference) = reference_peak {
         reference
     } else if compat {
-        // Praat: the absolute maximum
+        // The absolute maximum, which Praat's output follows
         samples.iter().fold(0.0f64, |m, &x| m.max(x.abs()))
     } else {
         let mut abs_samples: Vec<f64> = samples.iter().map(|&s| s.abs()).collect();
@@ -1584,8 +1595,8 @@ pub fn sound_to_pitch_internal_compat(
         let mut local_peak = 0.0f64;
         if compat && matches!(method, PitchMethod::Cc) {
             // Black-box (2026-12-08, unit impulse in faint noise): Praat's CC
-            // local peak covers the segment length, unweighted, centred on
-            // the frame position t * sr - 0.5
+            // output is reproduced by a local peak over the segment length,
+            // unweighted, centred on the frame position t * sr - 0.5
             let seg0 = (t * sample_rate - 0.5 - 0.5 * (cc_segment_samples as f64 - 1.0)).round()
                 as isize
                 - start_sample;
@@ -1638,7 +1649,7 @@ pub fn sound_to_pitch_internal_compat(
                         } else {
                             0.0
                         };
-                        let peaks = praat_candidates(
+                        let peaks = compat_candidates(
                             &rn, max_lag, sample_rate, n_voiced, voicing_threshold,
                             octave_cost, pitch_floor, pitch_ceiling, true, None,
                         );
@@ -1659,7 +1670,7 @@ pub fn sound_to_pitch_internal_compat(
             PitchMethod::Cc => {
                 // CC method: forward cross-correlation (one-period segment)
                 // compat: lags past max_lag too, for the eq. 22 interpolation
-                let lags = if compat { max_lag + PRAAT_SINC_DEPTH } else { max_lag };
+                let lags = if compat { max_lag + COMPAT_SINC_DEPTH } else { max_lag };
                 let r = compute_forward_cross_correlation(
                     samples, center_sample, half_window_samples, cc_segment_samples,
                     frame_mean, lags, cc_ext,
@@ -1680,7 +1691,7 @@ pub fn sound_to_pitch_internal_compat(
                     if cc_top % 2 == 0 {
                         cc_top -= 1;
                     }
-                    let peaks = praat_candidates(
+                    let peaks = compat_candidates(
                         &r, max_lag, sample_rate, n_voiced, voicing_threshold,
                         octave_cost, pitch_floor, pitch_ceiling, false,
                         Some(cc_top.max(0) as usize),
@@ -1696,8 +1707,9 @@ pub fn sound_to_pitch_internal_compat(
         let mut candidates = Vec::new();
 
         // Unvoiced candidate. Boersma (1993) Eq. 23: R = VT + max(0, 2 - (local/global)/(ST/(1+VT))).
-        // Black-box check (2026-11-02): Praat stops voicing a decaying tone at
-        // local/global = ST for every VT, as this form predicts for r ~ 1.
+        // Black-box check (2026-11-02): in Praat's output a decaying tone
+        // stops being voiced at local/global = ST for every VT, as this form
+        // predicts for r ~ 1.
         let unvoiced_strength = if silence_threshold > 0.0 {
             voicing_threshold
                 + (2.0 - local_intensity * (1.0 + voicing_threshold) / silence_threshold).max(0.0)
@@ -1740,7 +1752,8 @@ pub fn sound_to_pitch_internal_compat(
     viterbi_path(&mut frames, time_step, octave_jump_cost, voiced_unvoiced_cost);
 
     if compat && apply_octave_cost {
-        // Report the correlation itself as the strength, as Praat does
+        // Report the correlation itself as the strength: that is the value
+        // Praat reports
         for fr in frames.iter_mut() {
             for c in fr.candidates.iter_mut() {
                 if c.frequency > 0.0 {

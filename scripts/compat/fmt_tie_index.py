@@ -16,7 +16,7 @@ s=parselmouth.Sound(ROOT+"/dev/"+name)
 r=call(s,"Resample",11000,50); y=r.values[0]; sr=11000.0
 x1=r.x1; dx=r.dx
 alpha=np.exp(-2*np.pi*50/sr); pe=np.empty(len(y)); pe[0]=y[0]; pe[1:]=y[1:]-alpha*y[:-1]
-n=550; win=F._gaussian_window_praat(n); hw=n//2
+n=550; win=F._gaussian_window_compat(n); hw=n//2
 def f123(a0):
     if a0<0 or a0+n>len(pe): return None
     pts=F._roots_to_formants(F._lpc_roots(F._burg_lpc(pe[a0:a0+n]*win,10)),sr,min_freq=50.0,max_freq=5450.0)[:5]

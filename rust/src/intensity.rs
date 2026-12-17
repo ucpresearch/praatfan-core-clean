@@ -344,17 +344,19 @@ pub fn sound_to_intensity_with(
     sound_to_intensity_compat(sound, min_pitch, time_step, subtract_mean, false)
 }
 
-/// Black-box (2026-12-08): the Kaiser beta of Praat's intensity window,
-/// fitted to unit-impulse responses (rms log error 3e-8 at two settings).
-pub const PRAAT_INTENSITY_BETA: f64 = 20.2392090;
+/// Black-box (2026-12-08): the Kaiser beta that reproduces Praat's intensity
+/// output, fitted to its unit-impulse responses (rms log error 3e-8 at two
+/// settings).
+pub const COMPAT_INTENSITY_BETA: f64 = 20.2392090;
 
 /// [`sound_to_intensity_with`] with the `compat = "praat"` switch.
 ///
 /// `compat = false` is byte-identical to [`sound_to_intensity_with`].
-/// `compat = true` follows Praat (black-box against Praat 6.1.38, see
-/// `docs/compat-findings.md`): Kaiser beta 20.2392090; Praat's arrangement
-/// of the frame times and of the centre index, which decide exact
-/// half-sample ties; digital silence is -300 dB instead of -inf.
+/// `compat = true` reproduces Praat's output (black-box against Praat
+/// 6.1.38, see `docs/compat-findings.md`): Kaiser beta 20.2392090; the
+/// arrangement of the frame times and of the centre index that matches
+/// Praat's at exact half-sample ties; digital silence is -300 dB instead
+/// of -inf.
 pub fn sound_to_intensity_compat(
     sound: &Sound,
     min_pitch: f64,
@@ -400,9 +402,9 @@ pub fn sound_to_intensity_compat(
     let half_window_samples = window_samples / 2;
 
     let window = if compat && half_width >= 1.0 {
-        kaiser_window_over(window_samples, half_width, PRAAT_INTENSITY_BETA)
+        kaiser_window_over(window_samples, half_width, COMPAT_INTENSITY_BETA)
     } else {
-        kaiser_window(window_samples, if compat { PRAAT_INTENSITY_BETA } else { 20.0 })
+        kaiser_window(window_samples, if compat { COMPAT_INTENSITY_BETA } else { 20.0 })
     };
 
     // Frame timing (black-box, 2026-11-02): frames are centred in the sound,
@@ -414,8 +416,9 @@ pub fn sound_to_intensity_compat(
     let n_frames = ((duration - frame_span) / time_step).floor();
     let n_frames = if n_frames >= 0.0 { n_frames as usize + 1 } else { 1 };
     let t1 = if compat {
-        // Same value, Praat's rounding: bit-equal frame times on 70/70 dev
-        // files (scripts/compat/frame_times.py); decides exact-tie centres
+        // Same value in the arrangement that rounds like Praat's output:
+        // matches Praat's frame times bit for bit on 70/70 dev files
+        // (scripts/compat/frame_times.py); decides exact-tie centres
         duration / 2.0 - (n_frames as f64 * time_step) / 2.0 + time_step / 2.0
     } else {
         (duration - (n_frames - 1) as f64 * time_step) / 2.0
@@ -440,7 +443,8 @@ pub fn sound_to_intensity_compat(
         // Centre on the sample nearest t; sample i sits at (i + 0.5) / sr.
         let center_sample = if compat {
             // floor(x + 1.5) - 1 rather than floor(x + 0.5): equal in exact
-            // arithmetic, but the sum rounds as Praat's does at exact ties
+            // arithmetic, but this form reproduces Praat's output at exact
+            // ties
             let dx = 1.0 / sample_rate;
             ((t - 0.5 * dx) / dx + 1.5).floor() as isize - 1
         } else {
@@ -483,7 +487,7 @@ pub fn sound_to_intensity_compat(
             / window_sum;
 
         // Convert to dB: 10 × log₁₀(mean_square / p_ref²). Digital silence is
-        // -inf (Praat floors at -300 dB; we keep -inf, which callers rely on).
+        // -inf (Praat reports -300 dB; we keep -inf, which callers rely on).
         let intensity_db = if mean_square <= 0.0 {
             if compat { -300.0 } else { f64::NEG_INFINITY }
         } else {

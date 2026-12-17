@@ -224,6 +224,18 @@ CPUs. It is now bounded, with a second solver as a fallback.
 - the output time axis at non-integer ratios;
 - one extra frame at exact frame-count ties at 44.1/48 kHz.
 
+**Conventions of the default mode that are praatfan's own** (measured
+against Praat in `compat-findings.md`, kept because defaults do not move):
+- the silence reference is the 99.99th percentile of |x| (Praat: the
+  maximum);
+- analysis windows have an odd number of samples around a centre sample
+  round(t·rate) (Praat: an even number, placed as described in
+  "Where the window sits");
+- the local peak covers 2·floor(P/2) + 1 samples (Praat: one more for
+  autocorrelation, three fewer for cross-correlation);
+- cross-correlation harmonicity searches up to 600 Hz (Praat: Nyquist);
+- the default resampler's length, positions and low-pass cut.
+
 At exact ×2 upsampling, praatfan's output is more accurate than Praat's,
 measured against analytic signals. The compatibility mode reproduces Praat's
 conventions where wanted.

@@ -7,7 +7,7 @@ from praatfan import pitch as P
 from praatfan.sound import Sound as PS
 orig = P._sinc_eq22
 MODE = {"m": "clamp"}
-def variant(r, x, depth=P.PRAAT_SINC_DEPTH, mirror=True):
+def variant(r, x, depth=P.COMPAT_SINC_DEPTH, mirror=True):
     if not mirror or MODE["m"] == "clamp":
         return orig(r, x, depth, mirror)
     lim = len(r) - 1 if MODE["m"] == "zero_end" else (len(r) - 1) // 2

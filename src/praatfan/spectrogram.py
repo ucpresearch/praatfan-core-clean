@@ -218,7 +218,7 @@ def sound_to_spectrogram(
     else:
         window = _hanning_window(window_samples)
 
-    # Frame timing - centered (without 1e-9 to match Praat)
+    # Frame timing - centered (plain floor, no epsilon)
     n_frames = int(np.floor((duration - physical_window_duration) / time_step)) + 1
     if n_frames < 1:
         n_frames = 1
@@ -233,7 +233,7 @@ def sound_to_spectrogram(
         fft_size *= 2
 
     # Actual frequency resolution from FFT (may be finer than user-requested)
-    # Store at FFT bin resolution, matching Praat's behavior
+    # Store at FFT bin resolution
     df_fft = sample_rate / fft_size
 
     # Number of frequency bins from 0 to max_frequency at FFT resolution
