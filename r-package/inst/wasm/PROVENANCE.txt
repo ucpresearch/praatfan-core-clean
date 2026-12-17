@@ -1,5 +1,5 @@
-praatfan_rust 0.1.18, wasm32 --target no-modules (embedded V8)
-commit: 6b8f6b8a46920af4c2681627cf01e6630e9db022
+praatfan_rust 0.2.0, wasm32 --target no-modules (embedded V8)
+commit: 8c7e89f36320ec74675d5771b80c6d9c189c980e
 build: wasm-pack build --release --target no-modules --features wasm --out-name praatfan
 remap: <crate>=/src, <cargo home>=/cargo, $HOME=/~
 simd128 instructions: 1482; relaxed SIMD: 0
@@ -7,5 +7,5 @@ toolchain: rustc 1.94.1 (e408947bf 2026-03-25)
 wasm-pack: wasm-pack 0.14.0
 sha256:
   170eef5c8ff8452cfeddc3d3444cca5b9996825a29af5d4d248f9a592a1ba050  praatfan.js
-  407272e03d52fd9f1683f83b14dbd9ac73fdc16d1c7eaf0f1a3576c0b8125d83  praatfan_bg.wasm
+  408e31dcbae0634cdc2e55e6729bd433682a1b5e09773e4012c800c526e5f699  praatfan_bg.wasm
   1fa8faa2bfaf81e860dbd88b7afd92ded87870559e567325ae943af87b0748ea  shim.js
