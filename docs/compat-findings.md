@@ -327,6 +327,14 @@ ceiling matched Praat *worse* for CC, so the default kept 600 Hz. Under
 Praat's candidate rules the result reverses: on 32 TIMIT files, p99 fell from
 7.5 to 1.2 dB and state disagreements from 117 to 40.
 
+A later check (2026-12, 0.2.0, pure Python, 350 recorded words at 44.1, 48
+and 96 kHz against Praat 6.1.38) found that the Nyquist ceiling also matches
+Praat better in *default* mode: 95% of the HNR differences were within
+4.9 dB at 600 Hz, 1.5 dB at 4800 Hz and 0.33 dB at Nyquist, and frames more
+than 1 dB apart fell from 13% to 1.4%. The 2026-11 result was not reproduced
+or explained. The default ceiling stays at 600 Hz, because default values
+do not change; `compat = "praat"` uses Nyquist.
+
 ### AC eq. 22 past the end of r (review, 2026-12-09)
 
 With a high floor (window 3/floor, max lag 1/floor), eq. 22's 70 taps run

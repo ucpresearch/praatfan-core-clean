@@ -519,8 +519,10 @@ single-threaded run at any thread count.
   Transcendental functions come from the pure-Rust `libm` crate and FFTs from
   a vendored FFTPACK port. A given input therefore gives the same bits
   whichever CPU features the machine has (checked across glibc's FMA, AVX2
-  and AVX code paths). Builds for different CPU architectures have not been
-  compared bit for bit.
+  and AVX code paths). The 0.2.0 Linux builds for x86_64 and aarch64 were
+  compared bit for bit on 350 recorded words (pitch AC and CC, intensity,
+  HNR AC and CC, formants; glibc 2.28 to 2.43): no value differed. The macOS
+  and Windows builds have not been compared this way.
 - **WebAssembly** builds are single-threaded.
 
 ## Why Multiple Backends?
